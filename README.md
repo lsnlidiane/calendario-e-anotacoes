@@ -139,6 +139,11 @@ local. Para encerrar, `Ctrl+C` no terminal.
 
 Necessário para o login com Google e para o Google Agenda/Tasks.
 
+> **Login único:** o botão **Entrar com Google** pede numa só autorização a
+> conta do app + Google Agenda + Google Tasks. Não existe botão separado de
+> "conectar agenda" no uso normal: depois de autorizar uma vez, a
+> sincronização é automática e o acesso ao Google é renovado em silêncio.
+
 1. Entre em <https://console.cloud.google.com> e crie um projeto novo
    (ex.: `calendario-e-anotacoes`).
 2. Ative as APIs: menu **APIs e serviços** > **Biblioteca**, busque e clique

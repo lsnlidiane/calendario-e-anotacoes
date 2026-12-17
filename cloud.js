@@ -6,16 +6,19 @@
    sincronização do estado por usuário (tabela settings, RLS) + espelho
    normalizado em bases/items/relations/whiteboards/inbox_items/review_sets,
    e link de leitura pública via tabela shares + share.html.
-   Com GOOGLE_CLIENT_ID: Google Identity Services (OAuth no navegador),
-   leitura/escrita de Google Agenda (com lembretes e recorrência) e
-   Google Tarefas. Nenhum segredo aqui: só Client ID público e anon key.
+   LOGIN ÚNICO COM GOOGLE: "Entrar com Google" (Supabase OAuth) pede numa
+   só autorização a conta do app + Google Calendar + Google Tasks; o
+   provider_token da sessão é usado nas APIs. O GIS (Google Identity
+   Services) fica só como renovação silenciosa interna do access token
+   quando ele expira — sem segundo botão no uso normal. Nenhum segredo
+   aqui: só Client ID público e anon key.
    ============================================================================ */
 (function () {
   'use strict';
   var CFG = window.APP_CONFIG || {};
   var hasSupabase = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
   var hasGoogle = !!CFG.GOOGLE_CLIENT_ID;
-  var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pulling = null, pullingOwnerId = null, googleSyncing = null;
+  var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, googleTokenExpiresAt = 0, googleRenewTimer = null, userIsGoogle = false, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pulling = null, pullingOwnerId = null, googleSyncing = null;
 
   function loadScript(src) {
     return new Promise(function (res, rej) {
@@ -48,6 +51,8 @@
   function markGoogleConnected() { try { localStorage.setItem(googleFlagKey(), '1'); } catch (e) {} }
   function clearGoogleSession() {
     googleToken = null; googleTokenSource = null; googleNeedsReconnect = false;
+    googleTokenExpiresAt = 0;
+    if (googleRenewTimer) { clearTimeout(googleRenewTimer); googleRenewTimer = null; }
     googleScopeBlocked = false; googleScopeWarned = false;
     rejectedProviderToken = null; validatingProviderToken = null; googleSyncQueued = false;
     if (typeof googleAutoTimer !== 'undefined' && googleAutoTimer) clearTimeout(googleAutoTimer);
@@ -68,11 +73,15 @@
       if (window.AppState && window.AppState.setOwner) window.AppState.setOwner(nextId);
     }
     user = nextUser;
+    userIsGoogle = isGoogleIdentity(nextUser);
     renderCloudBtn();
     if (user) {
       var hasProviderToken = adoptProviderToken(session);
       pullState();
-      if (event === 'SIGNED_IN' && hasGoogle && !googleToken && !hasProviderToken) autoConnectGoogleAfterLogin();
+      /* Login único: se a sessão não trouxe token com Agenda/Tarefas,
+         renova em silêncio (GIS) e, se nunca autorizou os escopos,
+         refaz o login com Google uma vez — sem botão separado. */
+      if (hasGoogle && !googleToken && !hasProviderToken && userIsGoogle) autoConnectGoogleAfterLogin();
       else if (hasGoogle && !googleToken && !hasProviderToken && !googleScopeBlocked && googleWasConnected())
         setTimeout(function () { if (user) googleSync({ silent: true, auto: true }).catch(function () {}); }, 800);
     } else {
@@ -96,13 +105,74 @@
   }
 
   /* Login com Google já autoriza Agenda+Tarefas: o token do provedor da
-     sessão Supabase é usado direto nas APIs, sem segunda autorização. */
+     sessão Supabase é usado direto nas APIs, sem segunda autorização.
+     Rota escolhida: Supabase signInWithOAuth com scopes calendar/tasks.
+     (GIS sozinho não devolve ID token para signInWithIdToken — o token
+     client só entrega access token; juntar One Tap + token client seriam
+     duas autorizações. O GIS aqui só renova o access token em silêncio
+     depois que o consentimento já foi dado no login.) */
+  function isGoogleIdentity(u) {
+    if (!u) return false;
+    var md = u.app_metadata || {};
+    if (md.provider === 'google') return true;
+    if (Array.isArray(md.providers) && md.providers.indexOf('google') >= 0) return true;
+    return Array.isArray(u.identities) && u.identities.some(function (i) { return i && i.provider === 'google'; });
+  }
+  function googleSingleLoginOkKey() { return 'ca-google-single-login-ok:' + (activeOwnerId || 'guest'); }
+  function googleSingleLoginOk() { try { return localStorage.getItem(googleSingleLoginOkKey()) === '1'; } catch (e) { return false; } }
+  function markGoogleSingleLoginOk() {
+    markGoogleConnected();
+    try {
+      localStorage.setItem(googleSingleLoginOkKey(), '1');
+      sessionStorage.removeItem('ca-google-single-login-reauth:' + (activeOwnerId || 'guest'));
+    } catch (e) {}
+  }
+  /* Access token do Google dura ~1h e o Supabase não o renova (o
+     provider_refresh_token exigiria o client secret para trocar, que nunca
+     fica no navegador). Renovação silenciosa via GIS com prompt vazio:
+     consentimento já dado = sem tela nova, sempre que o Google permitir. */
+  function scheduleGoogleRenewal(expiresInSec) {
+    if (googleRenewTimer) { clearTimeout(googleRenewTimer); googleRenewTimer = null; }
+    var secs = +expiresInSec;
+    googleTokenExpiresAt = secs > 0 ? Date.now() + secs * 1000 : 0;
+    if (!googleTokenExpiresAt) return;
+    var delay = Math.max(30000, googleTokenExpiresAt - Date.now() - 5 * 60000);
+    googleRenewTimer = setTimeout(function () {
+      googleRenewTimer = null;
+      if (!user || !googleToken) return;
+      googleConnect(true).then(function () { return googleSync({ silent: true, auto: true }); })
+        .catch(function () {
+          googleNeedsReconnect = true;
+          setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
+        });
+    }, delay);
+  }
+  /* Sessão antiga (login sem escopos de Agenda/Tarefas): refaz o MESMO
+     login com Google uma única vez, já pedindo tudo. Guarda anti-loop:
+     se já autorizou com escopos antes, ou já tentou nesta sessão, não
+     redireciona de novo — fica só a reserva discreta no painel. */
+  function maybeAutoGoogleReauth() {
+    if (!hasSupabase || !hasGoogle || !user || !userIsGoogle || googleToken) return false;
+    if (googleSingleLoginOk()) return false;
+    var key = 'ca-google-single-login-reauth:' + (activeOwnerId || 'guest');
+    try {
+      if (sessionStorage.getItem(key) === '1') return false;
+      sessionStorage.setItem(key, '1');
+    } catch (e) { return false; }
+    toast('Sua conta Google já entra com Agenda e Tarefas. Só confirmar uma vez na tela do Google…');
+    setSyncIndicator('syncing', 'Conectando sua conta Google à Agenda e Tarefas…');
+    var ownerId = activeOwnerId;
+    Promise.resolve().then(function () { return pushState(true); }).catch(function () {})
+      .then(function () { if (isCurrentOwner(ownerId) && !googleToken) return signInWithGoogle(true); })
+      .catch(function () { warnGoogleScopeOnce(); });
+    return true;
+  }
   /* Aviso de escopo UMA vez por episódio: nada de toast repetido a cada
      modificação/foco. O estado fica no indicador da nuvem + painel. */
   function warnGoogleScopeOnce() {
     if (googleScopeWarned) return;
     googleScopeWarned = true;
-    toast('Para sincronizar Agenda e Tarefas, reconecte o Google uma vez: toque na nuvem → Reconectar Google. Suas pendências estão salvas no app.');
+    toast('Falta só confirmar sua conta Google uma vez para incluir Agenda e Tarefas: toque na nuvem → Entrar com Google de novo. Suas pendências estão salvas no app.');
   }
   function markGoogleScopeBlocked(usedToken) {
     if (usedToken && googleToken && usedToken !== googleToken) return; /* resposta atrasada de token já trocado */
@@ -111,8 +181,8 @@
     googleToken = null; googleTokenSource = null;
     googleScopeBlocked = true; googleNeedsReconnect = true; googleSyncQueued = false;
     if (typeof googleAutoTimer !== 'undefined' && googleAutoTimer) clearTimeout(googleAutoTimer);
-    setSyncIndicator('pending', 'Reconecte o Google Agenda e Tarefas (nuvem)');
-    setStatus('Falta autorizar Agenda e Tarefas no Google. Toque em Reconectar Google.');
+    setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
+    setStatus('Falta confirmar sua conta Google uma vez para incluir Agenda e Tarefas.');
     warnGoogleScopeOnce();
   }
   function adoptProviderToken(session) {
@@ -124,7 +194,7 @@
     if (googleToken && googleTokenSource === 'gis') return true;
     if (token === rejectedProviderToken) {
       googleScopeBlocked = true; googleNeedsReconnect = true;
-      setSyncIndicator('pending', 'Reconecte o Google Agenda e Tarefas (nuvem)');
+      setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
       return true; /* já sabemos que não serve: não tentar de novo */
     }
     validatingProviderToken = token;
@@ -140,7 +210,7 @@
         if (scope && (scope.indexOf('auth/calendar') < 0 || scope.indexOf('auth/tasks') < 0)) {
           rejectedProviderToken = token;
           googleScopeBlocked = true; googleNeedsReconnect = true;
-          setSyncIndicator('pending', 'Reconecte o Google Agenda e Tarefas (nuvem)');
+          setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
           /* cai para o GIS automaticamente (silencioso, 1x por sessão);
              se o navegador exigir gesto, o aviso único + painel resolvem */
           autoConnectGoogleAfterLogin();
@@ -148,7 +218,8 @@
         }
         googleToken = token; googleTokenSource = 'provider';
         googleNeedsReconnect = false; googleScopeBlocked = false; googleScopeWarned = false;
-        markGoogleConnected();
+        markGoogleSingleLoginOk();
+        scheduleGoogleRenewal(info && info.expires_in);
         setSyncIndicator('ok', 'Google Agenda e Tarefas conectados');
         if (hasGoogle) setTimeout(function () { googleSync({ silent: true, auto: true }).catch(function () {}); }, 600);
       })
@@ -171,16 +242,35 @@
     setTimeout(function () {
       googleConnect(true).then(function () { return googleSync({ silent: true, auto: true }); })
         .catch(function () {
-          setSyncIndicator('pending', 'Reconecte o Google Agenda e Tarefas');
+          /* silencioso não deu (ex.: sessão antiga sem escopos ou
+             navegador bloqueando): refaz o login com Google uma vez,
+             já com Agenda+Tarefas, em vez de pedir segundo botão */
+          if (maybeAutoGoogleReauth()) return;
+          googleNeedsReconnect = true;
+          setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
           warnGoogleScopeOnce();
         });
     }, 600);
   }
-  function googleOAuthOptions() {
+  function googleOAuthOptions(reauth) {
+    /* Uma autorização só: conta do app + Agenda + Tarefas. prompt=consent
+       só na reautorização (sessão antiga sem escopos); no login normal o
+       Google não pede consentimento de novo se já foi dado. */
+    var qp = { access_type: 'offline' };
+    if (reauth) qp.prompt = 'consent';
     return { provider: 'google', options: {
       redirectTo: location.href.split('#')[0],
-      scopes: 'https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks',
-      queryParams: { access_type: 'offline', prompt: 'consent' } } };
+      scopes: 'https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks', /* openid/email/profile o Supabase já pede */
+      queryParams: qp } };
+  }
+  function signInWithGoogle(reauth) {
+    return initSupabase().then(function () {
+      if (!sb) throw new Error('Supabase não configurado');
+      return sb.auth.signInWithOAuth(googleOAuthOptions(reauth));
+    }).then(function (r) {
+      if (r && r.error) throw r.error;
+      return r; /* navegador redireciona para o Google e volta já conectado */
+    });
   }
   function isGoogleRow(x) { return x && (x.source === 'google' || x.googleId); }
   /* Espelho/migração: veio do Google (ids ev-N/task-N da importação, ou
@@ -493,13 +583,15 @@
         googleSync({ auto: true }).catch(function () { /* erro já mostrado em toast/status */ });
       }, 1200);
     } else if (googleScopeBlocked) {
-      setSyncIndicator('pending', 'Reconecte o Google Agenda e Tarefas (nuvem)');
-    } else if (Date.now() - googleHintAt > 60000) {
-      googleHintAt = Date.now();
+      setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
+      maybeAutoGoogleReauth();
+    } else {
+      /* sem token na mão: renova em silêncio e envia sozinho */
       setSyncIndicator('pending', pending + (pending === 1 ? ' pendência para o Google' : ' pendências para o Google'));
-      toast('Salvo no app, mas ainda não subiu ao Google (' + pending + (pending === 1 ? ' pendência' : ' pendências') +
-        '). Toque na nuvem e ' + (googleWasConnected() ? 'reconecte' : 'conecte') +
-        ' o Google Agenda e Tarefas — as pendências sobem sozinhas, sem duplicar.');
+      clearTimeout(googleAutoTimer);
+      googleAutoTimer = setTimeout(function () {
+        googleSync({ silent: true, auto: true }).catch(function () {});
+      }, 1200);
     }
   });
 
@@ -565,13 +657,13 @@
             var granted = String(r.scope || '');
             if (granted && (granted.indexOf('auth/calendar') < 0 || granted.indexOf('auth/tasks') < 0))
               return rej(new Error('Faltou autorizar Agenda e/ou Tarefas na tela do Google. Conecte de novo e marque as duas permissões.'));
-            googleToken = r.access_token; googleTokenSource = 'gis'; googleNeedsReconnect = false; googleScopeBlocked = false; googleScopeWarned = false; markGoogleConnected(); setSyncIndicator('ok', 'Google Agenda e Tarefas conectados'); res(googleToken);
+            googleToken = r.access_token; googleTokenSource = 'gis'; googleNeedsReconnect = false; googleScopeBlocked = false; googleScopeWarned = false; markGoogleSingleLoginOk(); scheduleGoogleRenewal(r.expires_in); setSyncIndicator('ok', 'Google Agenda e Tarefas conectados pela sua conta Google'); res(googleToken);
           },
           error_callback: function (e) {
             rej(new Error('Conexão com o Google cancelada ou bloqueada' + (e && e.type ? ' (' + e.type + ')' : '') + '. Tente de novo.'));
           }
         });
-        client.requestAccessToken({ prompt: (silent || googleToken) ? '' : 'consent' });
+        client.requestAccessToken({ prompt: (silent || googleToken) ? '' : 'consent', hint: (user && user.email) || undefined });
       });
     });
   }
@@ -580,7 +672,7 @@
     opts = opts || {}; opts.headers = Object.assign({ Authorization: 'Bearer ' + usedToken, 'Content-Type': 'application/json' }, opts.headers || {});
     return fetch(url, opts).then(function (r) {
       if (r.status === 401) { if (googleToken === usedToken) { googleToken = null; googleTokenSource = null; } googleNeedsReconnect = true;
-        var e401 = new Error('Sessão do Google expirou; reconecte para enviar as pendências.'); e401.code = 401; throw e401; }
+        var e401 = new Error('Sessão do Google expirou; renovando em silêncio…'); e401.code = 401; throw e401; }
       if (!r.ok) return r.text().then(function (t) {
         var msg = t;
         try { var j = JSON.parse(t); msg = (j.error && (j.error.message || j.error.status)) || t; } catch (e) {}
@@ -703,9 +795,9 @@
     var syncOwnerId = activeOwnerId;
     if (googleScopeBlocked && !opts.fromSave && !opts.manual) {
       /* automático pausado até reconectar (Supabase continua); sem toast */
-      setSyncIndicator('pending', 'Reconecte o Google Agenda e Tarefas (nuvem)');
-      setStatus('Falta autorizar Agenda e Tarefas no Google. Toque em Reconectar Google.');
-      var blockedErr = new Error('Google sem autorização para Agenda/Tarefas; reconecte pela nuvem.');
+      setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
+      setStatus('Falta confirmar sua conta Google uma vez para incluir Agenda e Tarefas.');
+      var blockedErr = new Error('Google sem autorização para Agenda/Tarefas; entre com Google de novo pela nuvem.');
       blockedErr.insufficientScopes = true; blockedErr.quiet = true;
       return Promise.reject(blockedErr);
     }
@@ -1064,7 +1156,7 @@
             if (heldCount) msg += ' ' + heldCount + (heldCount === 1 ? ' item sem origem confirmada foi retido' : ' itens sem origem confirmada foram retidos') +
               ' e não foi enviado ao Google (abra e salve no app se quiser enviar).';
             failures = failures.filter(function (f) { return !/insufficient/i.test(String(f)); });
-            if (googleScopeBlocked) msg += ' Falta autorizar Agenda e Tarefas: toque na nuvem → Reconectar Google (pendências salvas).';
+            if (googleScopeBlocked) msg += ' Falta confirmar sua conta Google uma vez: nuvem → Entrar com Google de novo (pendências salvas).';
             if (failures.length) msg += ' ' + failures.length + (failures.length === 1 ? ' aviso: ' : ' avisos: ') +
               failures[0] + (failures.length > 1 ? ' (+' + (failures.length - 1) + ' outros — veja as pendências no painel da nuvem)' : '');
             var done = function () { toast(msg); setStatus(msg);
@@ -1080,16 +1172,16 @@
       if (e && e.code === 401 && !opts._retried) throw e; /* wrapper reconecta e tenta de novo */
       if (e && e.insufficientScopes) {
         /* token já descartado e aviso único já dado: sem toast repetido */
-        setStatus('Falta autorizar Agenda e Tarefas no Google. Toque em Reconectar Google.');
-        setSyncIndicator('pending', 'Reconecte o Google Agenda e Tarefas (nuvem)');
+        setStatus('Falta confirmar sua conta Google uma vez para incluir Agenda e Tarefas.');
+        setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
         throw e;
       }
       var msg = 'Falha ao sincronizar com o Google: ' + (e.message || e) +
-        (pendingGoogleRows() ? ' Suas pendências continuam salvas no app e sobem ao reconectar (nuvem → Reconectar Google).' : '');
+        (pendingGoogleRows() ? ' Suas pendências continuam salvas no app e sobem sozinhas ao entrar com Google de novo (nuvem).' : '');
       if (opts.auto && !opts.fromSave) {
         if (Date.now() - googleWarnAt > 10 * 60000) {
           googleWarnAt = Date.now();
-          toast('Não consegui atualizar do Google automaticamente. Toque na nuvem e reconecte o Google Agenda e Tarefas.');
+          toast('Não consegui atualizar do Google automaticamente. Toque na nuvem e entre com Google de novo.');
         }
         setStatus(msg);
       } else { toast(msg); setStatus(msg); }
@@ -1105,7 +1197,7 @@
         if (e && e.insufficientScopes && (opts.fromSave || opts.manual) && !opts._scopeRetried) {
           /* gesto da usuária: abre o consentimento GIS com escopos UMA vez
              e drena as pendências; se o popup for bloqueado, fica o aviso
-             único + botão Reconectar no painel, sem loop */
+             único + reserva discreta no painel, sem loop */
           return googleConnect(false).then(function () {
             return googleSyncOnce(Object.assign({}, opts, { _scopeRetried: true, silent: false }));
           });
@@ -1133,18 +1225,19 @@
   }
   function googleStatusText() {
     var pending = pendingGoogleRows();
-    var base = googleToken ? 'Google Agenda e Tarefas: conectado.'
-      : googleScopeBlocked ? 'Google Agenda e Tarefas: falta autorizar Agenda e Tarefas — toque em Reconectar Google.'
-      : googleNeedsReconnect ? 'Google Agenda e Tarefas: sessão expirada — reconecte para enviar.'
-      : googleWasConnected() ? 'Google Agenda e Tarefas: desconectado neste navegador — reconecte para enviar.'
-      : 'Google Agenda e Tarefas: ainda não conectado neste navegador.';
+    var base = googleToken ? 'Google Agenda e Tarefas: conectados automaticamente pela sua conta Google. Sincroniza sozinho a cada modificação.'
+      : googleScopeBlocked ? 'Google Agenda e Tarefas: falta confirmar sua conta Google uma vez para incluir os dois.'
+      : googleNeedsReconnect ? 'Google Agenda e Tarefas: sessão do Google expirada — entre com Google de novo para continuar.'
+      : googleWasConnected() ? 'Google Agenda e Tarefas: renovando a conexão em silêncio…'
+      : userIsGoogle ? 'Google Agenda e Tarefas: conectando automaticamente pela sua conta Google…'
+      : 'Google Agenda e Tarefas: entram junto ao entrar com Google.';
     var held = heldGoogleRows();
     return base + (pending ? ' ' + pending + (pending === 1 ? ' pendência aguardando envio.' : ' pendências aguardando envio.')
       : ' Nenhuma pendência de envio.') +
       (held ? ' ' + held + (held === 1 ? ' item sem origem confirmada retido' : ' itens sem origem confirmada retidos') +
         ' (não será enviado ao Google; abra e salve no app para enviar).' : '');
   }
-  window.GoogleAPI = { connect: googleConnect, syncNow: googleSync, eventToGoogle: eventToGoogle, pendingCount: pendingGoogleRows, heldCount: heldGoogleRows, statusText: googleStatusText };
+  window.GoogleAPI = { connect: googleConnect, syncNow: googleSync, eventToGoogle: eventToGoogle, pendingCount: pendingGoogleRows, heldCount: heldGoogleRows, statusText: googleStatusText, signInWithGoogle: signInWithGoogle, oauthOptions: googleOAuthOptions };
 
   /* ---------------- Interface discreta: botão + painel ---------------- */
   var statusEl = null;
@@ -1189,21 +1282,27 @@
     } else {
       if (hasSupabase && !user) {
         html += '<p>Você está <strong>sem conta</strong>, no modo local deste navegador — separado das contas. Entre para ver só os seus dados e sincronizar entre aparelhos.</p>' +
+          '<button id="cloud-google-login" style="width:100%;padding:11px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer;font-weight:600">Entrar com Google</button>' +
+          '<p style="color:var(--mut,#777);font-size:12px;margin:6px 0 0">Uma conta só: já inclui Google Agenda e Tarefas, sem conectar de novo depois.</p>' +
+          '<p style="color:var(--mut,#777);font-size:12px;margin:14px 0 0">Ou com e-mail e senha:</p>' +
           '<input id="cloud-email" type="email" placeholder="E-mail" style="width:100%;box-sizing:border-box;padding:9px;margin:6px 0;border:1px solid var(--bd,#ccc);border-radius:7px;background:transparent;color:inherit">' +
           '<input id="cloud-pass" type="password" placeholder="Senha" style="width:100%;box-sizing:border-box;padding:9px;margin:6px 0;border:1px solid var(--bd,#ccc);border-radius:7px;background:transparent;color:inherit">' +
-          '<div style="display:flex;gap:8px;margin-top:8px"><button id="cloud-login" style="flex:1;padding:9px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Entrar</button>' +
-          '<button id="cloud-signup" style="flex:1;padding:9px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Criar conta</button></div>' +
-          '<button id="cloud-google-login" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Entrar com Google</button>';
+          '<div style="display:flex;gap:8px;margin-top:8px"><button id="cloud-login" style="flex:1;padding:9px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Entrar</button>' +
+          '<button id="cloud-signup" style="flex:1;padding:9px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Criar conta</button></div>';
       }
       if (user) html += '<p>Conectado como <strong>' + esc(user.email || '') + '</strong>.</p>' +
         '<button id="cloud-sync" style="width:100%;padding:9px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Sincronizar agora</button>' +
         '<button id="cloud-logout" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Sair / trocar de conta</button>';
-      if (hasGoogle && (user || !hasSupabase)) html += '<p id="cloud-google-status" style="font-size:13px;margin:14px 0 0">' + esc(googleStatusText()) + '</p>' +
-        '<button id="cloud-google" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">' +
-        (googleToken ? 'Sincronizar Google Agenda e Tarefas'
-          : googleScopeBlocked ? 'Reconectar Google'
-          : pendingGoogleRows() ? 'Reconectar Google e enviar pendências' : 'Conectar Google Agenda e Tarefas') + '</button>' +
-        '<p style="color:var(--mut,#777);font-size:12px">Eventos levam lembretes e recorrência para o Google Agenda. Tarefas do Google não têm lembrete próprio; os lembretes delas ficam no app.</p>';
+      if (hasGoogle && (user || !hasSupabase)) {
+        html += '<p id="cloud-google-status" style="font-size:13px;margin:14px 0 0">' + esc(googleStatusText()) + '</p>';
+        /* Sem botão separado de Agenda no uso normal: o login com Google
+           já conecta tudo e sincroniza sozinho. Reserva discreta só se o
+           Google revogar/exigir nova confirmação. */
+        var googleReserve = !googleToken && (googleScopeBlocked || googleNeedsReconnect || !userIsGoogle);
+        if (googleReserve) html += '<button id="cloud-google" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">' +
+          (userIsGoogle ? 'Entrar com Google de novo' : 'Autorizar Agenda e Tarefas') + '</button>';
+        html += '<p style="color:var(--mut,#777);font-size:12px">Eventos levam lembretes e recorrência para o Google Agenda. Tarefas do Google não têm lembrete próprio; os lembretes delas ficam no app.</p>';
+      }
       html += '<p id="cloud-status" role="status" aria-live="polite" style="color:var(--tx,#37352f);font-size:13px;font-weight:600;margin-top:12px"></p>';
     }
     card.innerHTML = html; wrap.appendChild(card); document.body.appendChild(wrap);
@@ -1224,11 +1323,13 @@
         .catch(function (e) { setStatus(e.message); });
     };
     if (q('#cloud-google-login')) q('#cloud-google-login').onclick = function () {
-      initSupabase().then(function () {
-        return sb.auth.signInWithOAuth(googleOAuthOptions());
-      }).catch(function (e) { setStatus(e.message); });
+      setStatus('Abrindo o Google… uma autorização só, já com Agenda e Tarefas.');
+      signInWithGoogle(false).catch(function (e) { setStatus(e.message); });
     };
-    if (q('#cloud-sync')) q('#cloud-sync').onclick = function () { pullState().then(function () { return pushState(true); }); };
+    if (q('#cloud-sync')) q('#cloud-sync').onclick = function () {
+      pullState().then(function () { return pushState(true); })
+        .then(function () { if (hasGoogle && user) return googleSync({ silent: true, auto: true }).catch(function () {}); });
+    };
     if (q('#cloud-logout')) q('#cloud-logout').onclick = function () {
       sb.auth.signOut().then(function () {
         applyAuthSession(null, 'SIGNED_OUT');
@@ -1237,15 +1338,20 @@
       });
     };
     if (q('#cloud-google')) q('#cloud-google').onclick = function () {
+      /* Reserva de erro: para conta Google, é o mesmo login de novo
+         (já com Agenda+Tarefas), nunca um "conectar agenda" separado. */
+      if (userIsGoogle) {
+        setStatus('Abrindo o Google… só confirmar sua conta, já com Agenda e Tarefas.');
+        signInWithGoogle(true).catch(function (e) { setStatus(e.message); });
+        return;
+      }
       var btn = q('#cloud-google'); btn.disabled = true; btn.textContent = 'Sincronizando com o Google…';
       setStatus('Sincronizando com o Google…');
       googleSync({ manual: true }).then(function () {
-        btn.disabled = false; btn.textContent = 'Sincronizar Google Agenda e Tarefas';
+        btn.disabled = false; btn.textContent = 'Autorizar Agenda e Tarefas';
         var gs = q('#cloud-google-status'); if (gs) gs.textContent = googleStatusText();
-        /* painel fica aberto mostrando as contagens; o toast também aparece */
       }).catch(function () {
-        btn.disabled = false;
-        btn.textContent = googleScopeBlocked ? 'Reconectar Google' : pendingGoogleRows() ? 'Reconectar Google e enviar pendências' : 'Conectar Google Agenda e Tarefas';
+        btn.disabled = false; btn.textContent = 'Autorizar Agenda e Tarefas';
         var gs = q('#cloud-google-status'); if (gs) gs.textContent = googleStatusText();
       });
     };
@@ -1253,7 +1359,7 @@
   function closePanel() { var p = document.getElementById('cloud-panel'); if (p) p.remove(); statusEl = null; }
 
   function mount() {
-    window.CloudAPI = { mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions };
+    window.CloudAPI = { mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle };
     mountBtn();
     if (hasSupabase) initSupabase().catch(function (e) { console.warn(e); });
     if (hasGoogle) {
