@@ -15,7 +15,7 @@
 <meta property="og:type" content="website">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=20261217-1955"></script>
+<script src="config.js?v=20261217-2025"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -962,6 +962,34 @@ table.base th:first-child,table.base td:first-child{background:var(--bg);box-sha
  .btn,.seg button,.view-tab{min-height:36px}
 }
 
+/* ===== Início: cabeçalho em fluxo normal (print real 2026-12-17) =====
+   Saudação e resumo em largura total; ações em linha própria no celular,
+   sem flutuar sobre o texto nem espremer o resumo numa coluna estreita. */
+.home-head{display:flex;flex-direction:column;gap:14px;margin:2px 0 30px;min-width:0}
+.home-head-text{min-width:0}
+.home-head h1{font-size:30px;font-weight:650;letter-spacing:-.02em;line-height:1.15;margin:0}
+.home-resumo{font-size:14.5px;line-height:1.55;margin:6px 0 0;max-width:65ch;overflow-wrap:break-word}
+.home-head-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.home-head-actions .btn{min-height:42px;padding-inline:14px;white-space:nowrap}
+.home-inbox{border:none;color:var(--mut);font-weight:500}
+.home-sec>h2{font-size:16px;font-weight:650;letter-spacing:-.01em;margin:0 0 10px}
+@media(min-width:821px){
+ .home-head{flex-direction:row;align-items:flex-start;justify-content:space-between;gap:24px}
+ .home-head-text{flex:1 1 auto}
+ .home-head-actions{flex:none;padding-top:4px}
+}
+@media(max-width:520px){
+ .home-head{gap:12px;margin-bottom:26px}
+ .home-head h1{font-size:27px}
+ .home-resumo{font-size:14px}
+ .home-head-actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ .home-head-actions .btn{justify-content:center;padding-inline:8px}
+ .home-inbox{border:1px solid var(--bd);color:var(--tx)}
+}
+@media(max-width:340px){
+ .home-head-actions{grid-template-columns:minmax(0,1fr)}
+}
+
 </style>
 </head>
 <body>
@@ -1411,9 +1439,24 @@ function expandEvent(ev,from,to){
  }
  return out;
 }
+function dedupeEventsForDisplay(evs){
+ /* Exibição sem duplicar: mesmo googleId aparece uma vez; espelho local
+    sem googleId (ev-N/mirror) idêntico a evento já ligado ao Google
+    (título+início+fim exatos) é o mesmo compromisso, não um segundo.
+    Nada é apagado do estado nem do Google — só não desenha duas vezes.
+    Eventos distintos no Google (googleIds diferentes) continuam os dois. */
+ const seenGoogle=new Set(),boundKeys=new Set(),out=[];
+ const keyOf=ev=>[String(ev.title||'').trim().toLowerCase(),String(ev.startAt||ev.date||''),String(ev.endAt||ev.endDate||'')].join('|');
+ evs.forEach(ev=>{if(ev.googleId)boundKeys.add(keyOf(ev))});
+ evs.forEach(ev=>{
+  if(ev.googleId){if(seenGoogle.has(ev.googleId))return;seenGoogle.add(ev.googleId);out.push(ev);return}
+  if(isMirrorLocal(ev,'event')&&boundKeys.has(keyOf(ev)))return;
+  out.push(ev)});
+ return out;
+}
 function calItems(from,to,show){
  show=show||S.settings.calendarShow;const out=[];
- if(show.events!==false)liveEvents().forEach(ev=>expandEvent(ev,from,to).forEach(e=>out.push({kind:'event',id:e.id,title:e.title||'Evento',date:e._start,allDay:e.allDay,ev:e})));
+ if(show.events!==false)dedupeEventsForDisplay(liveEvents()).forEach(ev=>expandEvent(ev,from,to).forEach(e=>out.push({kind:'event',id:e.id,title:e.title||'Evento',date:e._start,allDay:e.allDay,ev:e})));
  if(show.tasks!==false)liveTasks().forEach(t=>{const d=parseDate(t.due);if(d&&d>=from&&d<=to){const dt=t.time?parseDate(String(t.due).slice(0,10)+'T'+t.time):d;out.push({kind:'task',id:t.id,title:t.title||'Tarefa',date:dt||d,task:t})}});
  if(show.notes!==false)liveItems().forEach(it=>{const d=parseDate(itemDate(it));if(d&&d>=from&&d<=to)out.push({kind:'note',id:it.id,title:it.title||'Sem título',date:d,item:it})});
  return out.sort((a,b)=>a.date-b.date);
@@ -1523,7 +1566,7 @@ function viewHome(){
  const secs=order.filter(id=>!hidden.includes(id)).map(id=>homeSection(id,content[id],id==='revisoes'||id==='sugestoes')).join('');
  const hiddenBar=hidden.length?'<div class="row wrap" style="margin-top:26px"><span class="small mut">Seções ocultas:</span>'+hidden.map(id=>'<button class="chip" data-action="sec-show" data-id="'+id+'" style="cursor:pointer">'+icon('eye')+' '+esc(HOME_SECTIONS[id]||id)+'</button>').join('')+'</div>':'';
  const resumo=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+evs.length+(evs.length===1?' evento':' eventos')+' · '+tks.length+(tks.length===1?' tarefa':' tarefas')+' · '+nts.length+(nts.length===1?' nota':' notas')+' hoje'+(overdue.length?' · '+overdue.length+' atrasada'+(overdue.length>1?'s':''):'')+' · '+upcoming.length+' prazo'+(upcoming.length===1?'':'s')+' próximos · '+dueSets.length+' revis'+(dueSets.length===1?'ão':'ões')+' para hoje'+(liveInbox().length?' · '+liveInbox().length+' na caixa de entrada':'');
- return '<div style="margin-bottom:24px;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1 style="font-size:28px;font-weight:600;letter-spacing:-.01em">'+esc(saudacao())+'</h1><p class="mut capfirst" style="font-size:14px;margin:2px 0 10px">'+esc(resumo)+'</p></div><div class="row" style="gap:4px"><button class="btn" style="border:none;color:var(--mut);font-weight:500" data-action="inbox-open">'+icon('inbox')+'Caixa de entrada'+(liveInbox().length?' ('+liveInbox().length+')':'')+'</button><button class="btn primary" data-action="new-page-menu">'+icon('page')+'Nova página</button></div></div>'+
+ return '<div class="home-head"><div class="home-head-text"><h1>'+esc(saudacao())+'</h1><p class="mut capfirst home-resumo">'+esc(resumo)+'</p></div><div class="home-head-actions"><button class="btn home-inbox" data-action="inbox-open">'+icon('inbox')+'Caixa de entrada'+(liveInbox().length?' ('+liveInbox().length+')':'')+'</button><button class="btn primary" data-action="new-page-menu">'+icon('page')+'Nova página</button></div></div>'+
   '<div class="home-grid">'+secs+'</div>'+hiddenBar+
   '';
 }
@@ -3440,6 +3483,6 @@ window.__enhanceControls=enhanceControls;
 
 render();
 </script>
-<script src="cloud.js?v=20261217-1955"></script>
+<script src="cloud.js?v=20261217-2025"></script>
 </body>
 </html>
