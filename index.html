@@ -173,6 +173,32 @@ table.base td select:hover,table.base td input:hover{border-color:var(--bd)}
 .trash-row,.inbox-row{align-items:flex-start}
 .share-result{word-break:break-all;background:var(--bg2);border:1px solid var(--bd);border-radius:5px;padding:10px 12px;margin-top:12px;font-size:13.5px}
 #bottomnav{display:none}
+.filter-panel{border:1px solid var(--bd);border-radius:6px;padding:14px;margin:-4px 0 16px;background:var(--bg)}
+.filter-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.filter-grid label{font-size:12.5px;color:var(--mut);display:block;margin-bottom:4px}
+.filter-grid select,.filter-grid input{width:100%}
+.section-label{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 0 7px}
+.inline-select{border-color:transparent;background:transparent;padding:4px 5px;max-width:170px}
+.inline-select:hover{border-color:var(--bd)}
+body[data-view="pagina"] #main{max-width:none;padding:0 16px 60px}
+.page-screen{min-height:calc(100vh - 58px)}
+.breadcrumb{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px;max-width:1024px;margin:0 auto;padding:10px 0;background:color-mix(in srgb,var(--bg) 94%,transparent);backdrop-filter:blur(8px);font-size:13.5px;color:var(--mut);white-space:nowrap;overflow-x:auto}
+.breadcrumb button{color:var(--mut);padding:4px 6px;border-radius:4px}.breadcrumb button:hover{background:var(--hov);color:var(--tx)}
+.breadcrumb .crumb-current{color:var(--tx);font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.props summary{display:flex;align-items:center;gap:6px}.props summary:before{content:"›";font-size:17px;transition:transform .15s}.props[open] summary:before{transform:rotate(90deg)}
+.quick-task{display:flex;gap:8px;align-items:center;margin:0 0 18px}.quick-task input[type=text]{flex:1;min-width:0;padding:9px 11px}.quick-task input[type=date]{width:150px}
+.graph-layout{display:grid;grid-template-columns:1fr 248px;gap:14px;align-items:stretch}
+.graph-panel{border:1px solid var(--bd);border-radius:6px;padding:14px;background:var(--bg)}
+.graph-panel h3{font-size:14px;margin-bottom:10px}.graph-panel label{display:block;font-size:12.5px;color:var(--mut);margin:11px 0 3px}
+.graph-panel input[type=range]{width:100%;padding:0;border:none}.graph-panel select{width:100%}
+.legend-row{display:flex;align-items:center;gap:8px;font-size:13px;padding:3px 0}.legend-dot{width:10px;height:10px;border-radius:50%;flex:none}
+.board-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.board-toolbar .btn.on{background:var(--acc);color:var(--onacc);border-color:var(--acc)}
+.base-toolbar,.view-tabs{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.view-tab{padding:5px 9px;border-radius:4px;color:var(--mut);font-size:13.5px}.view-tab:hover{background:var(--hov);color:var(--tx)}.view-tab.on{color:var(--tx);font-weight:600;background:var(--bg2)}
+.prop-config-row{display:grid;grid-template-columns:1fr 130px auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd)}
+@media(max-width:820px){.graph-layout{grid-template-columns:1fr}.quick-task{flex-wrap:wrap}.quick-task input[type=text]{flex-basis:100%}.quick-task input[type=date]{flex:1}body[data-view="pagina"] #main{padding:0 12px 112px}.prop-config-row{grid-template-columns:1fr}.pagerow{align-items:flex-start;flex-wrap:wrap}.pagerow .pt{flex-basis:calc(100% - 80px)}}
+
 @media(max-width:820px){
  #main{padding:18px 14px 60px}.home-grid{grid-template-columns:1fr;gap:30px}
  #topbar{padding:10px 12px 0}#topbar nav{display:none!important}.iconbtn{width:40px;height:40px}
@@ -282,7 +308,7 @@ function rich(text){
 function plainText(s){return String(s==null?'':s).replace(/<[^>]+>/g,'').replace(/\[\[([^\]]+)\]\]/g,'$1')}
 /* ============ Estado ============ */
 function emptyState(){return{version:2,exportedAt:null,bases:[],items:[],relations:[],boards:[],
- settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null},
+ settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{}},
  reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],
  calendars:[{id:'cal-padrao',name:'Pessoal',color:'azul'}],events:[],
  taskLists:[{id:'lista-padrao',title:'Tarefas'}],tasks:[]}}
@@ -293,6 +319,10 @@ function normalize(st){
  st.settings.calendarShow=Object.assign({},e.settings.calendarShow,st.settings.calendarShow||{});
  st.settings.homeSections=Object.assign({hidden:[],order:[]},st.settings.homeSections||{});
  st.settings.quickLinks=Object.assign({added:[],order:null,removed:[]},st.settings.quickLinks||{});
+ st.settings.graph=Object.assign({force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,local:false},st.settings.graph||{});
+ if(!st.settings.defaultTemplate)st.settings.defaultTemplate='sem-modelo';
+ if(!st.settings.tasksMode)st.settings.tasksMode='lista';
+ if(!st.settings.baseViews||typeof st.settings.baseViews!=='object')st.settings.baseViews={};
  if(!Array.isArray(st.settings.navOrder)||!st.settings.navOrder.length)st.settings.navOrder=e.settings.navOrder;
  if(!Array.isArray(st.settings.navPinned))st.settings.navPinned=e.settings.navPinned;
  st.reviews=Object.assign({sets:[],cards:[],attempts:[],topics:[]},st.reviews||{});
@@ -320,14 +350,14 @@ window.AppState={
  setState(state,opts){opts=opts||{};S=normalize(JSON.parse(JSON.stringify(state||{})));saveNow(opts.source||'external');if(opts.render!==false&&typeof render==='function')render()}
 };
 /* UI transitória */
-const UI={view:'inicio',pageId:null,boardId:null,theme:null,history:[],pagesFilter:'todas',pagesSearch:'',
- calCursor:new Date(),homeCalCursor:new Date(),tasksMode:'lista',baseId:null,baseView:'tabela',baseSearch:'',baseFilterOpen:false,
+const UI={view:'inicio',pageId:null,boardId:null,theme:null,history:[],pagesFilter:'todas',pagesSearch:'',pagesFilterOpen:false,pagesBase:'',pagesStatus:'',pagesTag:'',pagesSort:'atualizadas',
+ calCursor:new Date(),homeCalCursor:new Date(),tasksMode:null,baseId:null,baseView:'tabela',baseSearch:'',baseFilterOpen:false,baseStatus:'',baseSavedView:'',boardMode:'select',boardPan:{x:0,y:0},boardColor:'amarelo',
  graphSearch:'',trashSearch:'',boardZoom:1,boardConnect:null,boardSel:null,reviewSession:null,lastColor:localStorage.getItem('ca-last-color')||'azul'};
 const itemById=id=>S.items.find(i=>String(i.id)===String(id));
 const baseById=id=>S.bases.find(b=>String(b.id)===String(id));
 function itemStatus(it){return STATUS_LABEL[it.status]?it.status:'sem_status'}
 function itemDate(it){if(it.date)return it.date;const b=baseById(it.baseId);if(b){const p=b.properties.find(p=>p.type==='date');if(p&&it.props[p.key])return it.props[p.key]}return null}
-function applyTheme(){document.documentElement.dataset.theme=S.settings.colorMode==='escuro'?'dark':'light'}
+function applyTheme(){const dark=S.settings.colorMode==='escuro'||(S.settings.colorMode==='sistema'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light'}
 
 /* ============ Status, matéria, lembretes, lixeira, caixa de entrada, compartilhar ============ */
 const STATUS_COLORS={'em andamento':'amarelo','nao iniciada':'cinza','nao iniciado':'cinza','a fazer':'azul','rever':'roxo','em exame':'vermelho','concluido':'verde','concluida':'verde','arquivado':'marrom','arquivada':'marrom'};
@@ -601,15 +631,16 @@ function calGridHtml(cursor,view,compact){
    if(addDays(start,w*7+6).getMonth()!==cursor.getMonth()&&w>=4)break}
   return '<table class="minical"><thead><tr>'+DIAS.map(d=>'<th>'+d+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table>';
  }
- const n=view==='3dias'?3:7;
- const start=view==='3dias'?new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate()):addDays(cursor,-cursor.getDay());
+ const n=view==='dia'?1:view==='3dias'?3:7;
+ const start=(view==='3dias'||view==='dia')?new Date(cursor.getFullYear(),cursor.getMonth(),cursor.getDate()):addDays(cursor,-cursor.getDay());
  let cols='';
  for(let i=0;i<n;i++){const d=addDays(start,i),k=todayStr(d),list=byDay[k]||[];
   cols+='<div class="daycol'+(k===todayStr()?' today':'')+'" data-action="cal-day" data-date="'+k+'"><div class="dh">'+DIAS[d.getDay()]+' · '+d.getDate()+'/'+(d.getMonth()+1)+'</div>'+
    (list.length?list.map(pillHtml).join(''):'<div class="small mut">—</div>')+'</div>'}
- return '<div class="weekgrid'+(n===3?' c3':'')+'">'+cols+'</div>';
+ return '<div class="weekgrid'+(n===3?' c3':n===1?' c1':'')+'" '+(n===1?'style="grid-template-columns:1fr"':'')+'>'+cols+'</div>';
 }
 function calTitle(cursor,view){
+ if(view==='dia')return cursor.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  if(view==='mes')return MESES[cursor.getMonth()]+' de '+cursor.getFullYear();
  if(view==='3dias'){const e=addDays(cursor,2);return cursor.getDate()+'/'+(cursor.getMonth()+1)+' – '+e.getDate()+'/'+(e.getMonth()+1)+'/'+e.getFullYear()}
  const s=addDays(cursor,-cursor.getDay()),e=addDays(s,6);
@@ -673,17 +704,17 @@ function viewHome(){
  const dueSets=S.reviews.sets.filter(s=>!s.dueDate||s.dueDate<=todayStr());
  const revisoes=dueSets.length?dueSets.slice(0,6).map(s=>reviewSetRow(s)).join(''):'<p class="mut small" style="padding:0 8px">Nenhuma revisão vencendo hoje.</p>';
  const sugg=liveItems().filter(i=>itemStatus(i)!=='concluido').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,6);
- const sugestoes=sugg.length?sugg.map(noteRow).join(''):'<p class="mut small" style="padding:0 8px">Crie páginas para ver sugestões aqui.</p>';
+ const sugestoes=sugg.length?sugg.map(it=>{const reason=itemStatusText(it)==='Em andamento'?'Em andamento':it.pinned?'Favoritada':'Editada recentemente';return '<div>'+noteRow(it)+'<div class="small mut" style="padding:0 8px 5px 39px">'+esc(reason)+'</div></div>'}).join(''):'<p class="mut small" style="padding:0 8px">Nenhuma sugestão por enquanto.</p>';
  const content={hoje,calendario:cal,prazos,acessos,revisoes,sugestoes};
  const order=(S.settings.homeSections.order||[]).filter(id=>HOME_SECTIONS[id]);
  Object.keys(HOME_SECTIONS).forEach(id=>{if(!order.includes(id))order.push(id)});
  const hidden=S.settings.homeSections.hidden||[];
  const secs=order.filter(id=>!hidden.includes(id)).map(id=>homeSection(id,content[id],id==='revisoes'||id==='sugestoes')).join('');
  const hiddenBar=hidden.length?'<div class="row wrap" style="margin-top:26px"><span class="small mut">Seções ocultas:</span>'+hidden.map(id=>'<button class="chip" data-action="sec-show" data-id="'+id+'" style="cursor:pointer">'+icon('eye')+' '+esc(HOME_SECTIONS[id]||id)+'</button>').join('')+'</div>':'';
- const resumo=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+' · '+evs.length+' evento(s) hoje · '+tks.length+' tarefa(s) hoje'+(overdue.length?' ('+overdue.length+' vencida(s))':'')+' · '+dueSets.length+' revisão(ões) para hoje';
- return '<div style="margin-bottom:24px"><h1 style="font-size:28px;font-weight:600;letter-spacing:-.01em">'+esc(saudacao())+'</h1><p class="mut" style="font-size:14px;margin:2px 0 10px;text-transform:capitalize">'+esc(resumo)+'</p><div class="row" style="gap:4px"><button class="btn" style="border:none;color:var(--mut);font-weight:500" data-action="inbox-open">'+icon('inbox')+'Caixa de entrada'+(liveInbox().length?' ('+liveInbox().length+')':'')+'</button><button class="btn primary" data-action="new-page-menu">'+icon('page')+'Nova página</button></div></div>'+
+ const resumo=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+evs.length+(evs.length===1?' evento':' eventos')+' · '+tks.length+(tks.length===1?' tarefa':' tarefas')+' · '+nts.length+(nts.length===1?' nota':' notas')+' hoje'+(overdue.length?' · '+overdue.length+' atrasada'+(overdue.length>1?'s':''):'')+' · '+upcoming.length+' prazo'+(upcoming.length===1?'':'s')+' próximos · '+dueSets.length+' revis'+(dueSets.length===1?'ão':'ões')+' para hoje'+(liveInbox().length?' · '+liveInbox().length+' na caixa de entrada':'');
+ return '<div style="margin-bottom:24px;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap"><div style="flex:1;min-width:240px"><h1 style="font-size:28px;font-weight:600;letter-spacing:-.01em">'+esc(saudacao())+'</h1><p class="mut" style="font-size:14px;margin:2px 0 10px;text-transform:capitalize">'+esc(resumo)+'</p></div><div class="row" style="gap:4px"><button class="btn" style="border:none;color:var(--mut);font-weight:500" data-action="inbox-open">'+icon('inbox')+'Caixa de entrada'+(liveInbox().length?' ('+liveInbox().length+')':'')+'</button><button class="btn primary" data-action="new-page-menu">'+icon('page')+'Nova página</button></div></div>'+
   '<div class="home-grid">'+secs+'</div>'+hiddenBar+
-  '<p class="foot-note">Seus dados ficam neste navegador e, ao entrar na nuvem pelo ícone no topo, sincronizam entre seus aparelhos.</p>';
+  '';
 }
 function saudacao(){const h=new Date().getHours();return h<6?'Boa madrugada':h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'}
 /* ============ Páginas ============ */
@@ -703,26 +734,42 @@ function viewPages(){
  const f=UI.pagesFilter,q=UI.pagesSearch.toLowerCase();
  if(f==='favoritas')list=list.filter(i=>i.pinned);
  if(f==='sem_base')list=list.filter(i=>!i.baseId);
- if(f==='recentes')list.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
- else list.sort((a,b)=>(b.pinned-a.pinned)||String(a.title).localeCompare(String(b.title)));
- if(q)list=list.filter(i=>(i.title+' '+(i.tags||[]).join(' ')).toLowerCase().includes(q));
+ if(UI.pagesBase)list=list.filter(i=>String(i.baseId||'')===String(UI.pagesBase));
+ if(UI.pagesStatus)list=list.filter(i=>itemStatusText(i)===UI.pagesStatus);
+ if(UI.pagesTag)list=list.filter(i=>(i.tags||[]).some(t=>normTxt(t)===normTxt(UI.pagesTag))||extractTags((i.body||'')+' '+i.blocks.map(b=>b.text||'').join(' ')).some(t=>normTxt(t)===normTxt(UI.pagesTag)));
+ if(q)list=list.filter(i=>(i.title+' '+(i.tags||[]).join(' ')+' '+(i.body||'')+' '+i.blocks.map(b=>(b.text||'')+' '+(b.text2||'')).join(' ')+' '+JSON.stringify(i.props||{})).toLowerCase().includes(q));
+ if(UI.pagesSort==='titulo')list.sort((a,b)=>String(a.title).localeCompare(String(b.title)));
+ else if(UI.pagesSort==='criadas')list.sort((a,b)=>String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+ else if(UI.pagesSort==='data')list.sort((a,b)=>String(itemDate(a)||'9999').localeCompare(String(itemDate(b)||'9999')));
+ else list.sort((a,b)=>(b.pinned-a.pinned)||String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
+ const statuses=[...new Set(liveItems().map(itemStatusText).filter(Boolean))].sort();
+ const tags=[...new Set(liveItems().flatMap(i=>[...(i.tags||[]),...extractTags((i.body||'')+' '+i.blocks.map(b=>b.text||'').join(' '))]))].sort();
+ const active=[f!=='todas',UI.pagesBase,UI.pagesStatus,UI.pagesTag].filter(Boolean).length;
+ const panel=UI.pagesFilterOpen?'<div class="filter-panel"><div class="filter-grid">'+
+  '<div><label>Mostrar</label><select data-change="pages-filter-select">'+[['todas','Todas as páginas'],['favoritas','Favoritas'],['recentes','Recentes'],['sem_base','Sem base']].map(v=>'<option value="'+v[0]+'" '+(f===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></div>'+
+  '<div><label>Base</label><select data-change="pages-base"><option value="">Todas as bases</option>'+S.bases.map(b=>'<option value="'+b.id+'" '+(String(UI.pagesBase)===String(b.id)?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select></div>'+
+  '<div><label>Status</label><select data-change="pages-status"><option value="">Todos os status</option>'+statuses.map(x=>'<option '+(UI.pagesStatus===x?'selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></div>'+
+  '<div><label>Etiqueta / tema @</label><select data-change="pages-tag"><option value="">Todas</option>'+tags.map(x=>'<option '+(UI.pagesTag===x?'selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></div>'+
+  '<div><label>Ordenar por</label><select data-change="pages-sort">'+[['atualizadas','Editadas recentemente'],['titulo','Título'],['data','Data'],['criadas','Criadas recentemente']].map(v=>'<option value="'+v[0]+'" '+(UI.pagesSort===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></div>'+
+  '</div><div class="row wrap" style="margin-top:12px"><span class="small mut">'+list.length+' página(s)</span><span class="spacer"></span><button class="btn sm" data-action="pages-filter-clear">Limpar filtros</button></div></div>':'';
  const rows=list.map(it=>{
   const st=itemStatusText(it);const sp=statusPastel(st);
   const p=sp||pastel(it.bgColor||it.color),pt=sp||pastel(it.textColor);
   const style=p?'background:'+p[1]+';':'';
   const tstyle=pt?'color:'+pt[0]+';font-weight:600':p?'color:'+p[0]:'';
   const base=baseById(it.baseId);
+  const statusOpts=base&&base.properties.find(x=>x.key==='status')?(base.properties.find(x=>x.key==='status').options||[]).map(o=>typeof o==='string'?o:o.value):Object.values(STATUS_LABEL);
   return '<div class="pagerow" style="'+style+'" data-action="open-page" data-id="'+it.id+'" data-ctx="page" data-ctxid="'+it.id+'">'+
    '<span class="picon">'+pageIcon(it.icon)+'</span><span class="pt" style="'+tstyle+'">'+esc(it.title||'Sem título')+'</span>'+
-   (it.pinned?icon('star'):'')+
-   (base?'<span class="chip">'+esc(base.name)+'</span>':'')+
-   materiaChipHtml(materiaForItem(it))+statusChipHtml(st)+
-   (itemDate(it)?'<span class="small mut">'+esc(fmtDate(itemDate(it)))+'</span>':'')+
+   (it.pinned?icon('star'):'')+materiaChipHtml(materiaForItem(it))+
+   '<select class="inline-select" data-change="page-base" data-item="'+it.id+'" title="Base" onclick="event.stopPropagation()"><option value="">Sem base</option>'+S.bases.map(b=>'<option value="'+b.id+'" '+(String(it.baseId||'')===String(b.id)?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select>'+
+   '<select class="inline-select" data-change="page-status" data-item="'+it.id+'" title="Status" onclick="event.stopPropagation()" '+(sp?'style="background:'+sp[1]+';color:'+sp[0]+';font-weight:600"':'')+'><option value="">Sem status</option>'+[...new Set(statusOpts)].map(o=>'<option '+(o===st?'selected':'')+' value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>'+
+   '<input class="inline-select" type="date" data-change="item-date" data-item="'+it.id+'" value="'+esc(String(itemDate(it)||'').slice(0,10))+'" title="Data" onclick="event.stopPropagation()">'+
    '<button class="iconbtn" data-action="page-menu" data-id="'+it.id+'" title="Ações">'+icon('dots')+'</button></div>'}).join('');
  return '<div class="pagehead"><h1>Páginas</h1><span class="spacer"></span><button class="btn primary" data-action="new-page-menu">'+icon('plus')+'Nova página</button></div>'+
-  '<div class="row wrap" style="margin-bottom:16px"><div class="searchbox" style="flex:1;min-width:200px">'+icon('search')+'<input id="pages-search" placeholder="Buscar páginas..." value="'+esc(UI.pagesSearch)+'"></div>'+
-  '<span class="seg">'+[['todas','Todas'],['favoritas','Favoritas'],['recentes','Recentes'],['sem_base','Sem base']].map(v=>'<button class="'+(f===v[0]?'on':'')+'" data-action="pages-filter" data-f="'+v[0]+'">'+v[1]+'</button>').join('')+'</span></div>'+
-  (rows||'<div class="empty">Nenhuma página aqui ainda.</div>');
+  '<div class="row wrap" style="margin-bottom:14px"><div class="searchbox" style="flex:1;min-width:200px">'+icon('search')+'<input id="pages-search" placeholder="Buscar por título, texto, @tema ou #tag..." value="'+esc(UI.pagesSearch)+'"></div>'+
+  '<button class="btn" data-action="pages-filter-toggle">'+icon('filter')+'Filtrar'+(active?' · '+active:'')+'</button></div>'+panel+
+  '<div class="section-label">Todas as páginas</div>'+(rows||'<div class="empty">Nenhuma página encontrada.</div>');
 }
 function pageMenu(id,x,y){
  const it=itemById(id);if(!it)return;
@@ -848,7 +895,10 @@ function viewPage(){
  const sets=S.reviews.sets.filter(s=>s.itemId===it.id);
  const bl=backlinks(it);
  const children=liveItems().filter(i=>i.parentId===it.id);
- return '<div class="doc'+(it.width==='wide'||it.width==='larga'?' wide':'')+'"'+(it.smallText?' style="font-size:14px"':'')+'>'+
+ const ancestors=[];let cur=it;while(cur&&cur.parentId){cur=itemById(cur.parentId);if(cur)ancestors.unshift(cur)}
+ const base=baseById(it.baseId);
+ const crumb='<nav class="breadcrumb" aria-label="Caminho da página"><button data-action="nav" data-view="notas">Páginas</button>'+(base?'<span>›</span><button data-action="open-base" data-id="'+base.id+'">'+esc(base.name)+'</button>':'')+ancestors.map(a=>'<span>›</span><button data-action="open-page" data-id="'+a.id+'">'+esc(a.title||'Sem título')+'</button>').join('')+'<span>›</span><span class="crumb-current">'+esc(it.title||'Sem título')+'</span><span class="spacer"></span><button class="iconbtn" data-action="back" title="Fechar página" aria-label="Fechar página">'+icon('x')+'</button></nav>';
+ return '<div class="page-screen">'+crumb+'<div class="doc'+(it.width==='wide'||it.width==='larga'?' wide':'')+'"'+(it.smallText?' style="font-size:14px"':'')+'>'+
   coverHtml(it)+
   '<div class="doc-icon'+(it.cover?'':' no-cover')+'" data-action="icon-menu" data-id="'+it.id+'" title="Trocar ícone">'+pageIcon(it.icon||'📄')+'</div>'+
   '<div id="doc-title" contenteditable="true" spellcheck="true" data-title-edit="'+it.id+'">'+esc(it.title)+'</div>'+
@@ -867,7 +917,7 @@ function viewPage(){
    '<div class="row wrap" style="padding:8px 6px"><button class="btn sm" data-action="review-create" data-item="'+it.id+'">'+icon('plus')+'Criar revisão manual</button>'+
    '<button class="btn sm" data-action="review-import" data-item="'+it.id+'">'+icon('upload')+'Colar JSON de questões</button></div></details>'+
   (bl.length?'<div style="margin-top:26px"><h3 style="font-size:14px;color:var(--mut);margin:0 6px 6px">Mencionada em</h3>'+bl.map(noteRow).join('')+'</div>':'')+
-  '</div>';
+  '</div></div>';
 }
 function slashMenu(itemId,blockId,x,y){
  showMenu(x,y,'<div class="mhead">Blocos</div>'+
@@ -887,13 +937,13 @@ function blockMenu(itemId,blockId,x,y){
 /* ============ Calendário ============ */
 function viewCalendar(){
  const v=S.settings.calendarView||'mes';const show=S.settings.calendarShow;
- return '<div class="pagehead"><h1>Calendário</h1><span class="spacer"></span>'+
+ return '<div class="pagehead"><h1 style="text-transform:capitalize">'+esc(calTitle(UI.calCursor,v))+'</h1><span class="spacer"></span>'+
   '<button class="btn" data-action="new-event">'+icon('plus')+'Evento</button><button class="btn" data-action="new-task">'+icon('plus')+'Tarefa</button><button class="btn primary" data-action="new-page-menu">'+icon('plus')+'Nota</button></div>'+
-  '<div class="row wrap" style="margin-bottom:14px"><strong style="font-size:18px;text-transform:capitalize">'+esc(calTitle(UI.calCursor,v))+'</strong>'+
+  '<div class="row wrap" style="margin-bottom:14px"><span class="small mut">Calendário</span>'+
   '<button class="iconbtn" data-action="cal-nav" data-dir="-1">'+icon('chevL')+'</button><button class="btn sm" data-action="cal-today">Hoje</button><button class="iconbtn" data-action="cal-nav" data-dir="1">'+icon('chevR')+'</button>'+
-  '<span class="spacer"></span><span class="seg">'+[['mes','Mês'],['semana','Semana'],['3dias','3 dias']].map(x=>'<button class="'+(v===x[0]?'on':'')+'" data-action="cal-view" data-view="'+x[0]+'">'+x[1]+'</button>').join('')+'</span></div>'+
+  '<span class="spacer"></span><span class="seg">'+[['mes','Mês'],['semana','Semana'],['3dias','3 dias'],['dia','Dia']].map(x=>'<button class="'+(v===x[0]?'on':'')+'" data-action="cal-view" data-view="'+x[0]+'">'+x[1]+'</button>').join('')+'</span></div>'+
   '<div class="row wrap small" style="margin-bottom:12px"><span class="mut">Mostrar:</span>'+
-  [['events','Eventos'],['tasks','Tarefas'],['notes','Notas']].map(x=>'<label class="row" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="cal-show" data-key="'+x[0]+'" '+(show[x[0]]!==false?'checked':'')+'>'+x[1]+'</label>').join('')+'</div>'+
+  [['events','Eventos'],['tasks','Tarefas'],['notes','Anotações']].map(x=>'<label class="row" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="cal-show" data-key="'+x[0]+'" '+(show[x[0]]!==false?'checked':'')+'>'+x[1]+'</label>').join('')+'</div>'+
   '<div class="calwrap">'+calGridHtml(UI.calCursor,v,false)+'</div>'+
   '<p class="small mut" style="margin-top:12px">Clique em um dia para criar nota, tarefa ou evento. Clique em um item para editar.</p>';
 }
@@ -920,7 +970,7 @@ function taskModal(t,dateStr){
   field('tk-title','Título','<input id="tk-title" value="'+esc(t.title||'')+'" placeholder="O que precisa ser feito?">')+
   '<div class="row wrap"><div style="flex:1;min-width:160px">'+field('tk-due','Data','<input id="tk-due" type="date" value="'+esc(String(t.due||'').slice(0,10))+'">')+'</div>'+
   '<div style="flex:1;min-width:160px">'+field('tk-list','Lista','<select id="tk-list">'+S.taskLists.map(l=>'<option value="'+l.id+'" '+(l.id===t.listId?'selected':'')+'>'+esc(l.title)+'</option>').join('')+'</select>')+'</div></div>'+
-  field('tk-kanban','Etapa (quadro)','<select id="tk-kanban">'+[['a_fazer','A fazer'],['em_andamento','Em andamento'],['concluido','Concluído']].map(k=>'<option value="'+k[0]+'" '+(((t.kanban||(t.status==='completed'?'concluido':'a_fazer')))===k[0]?'selected':'')+'>'+k[1]+'</option>').join('')+'</select>')+
+  field('tk-kanban','Etapa (Kanban)','<select id="tk-kanban">'+[['a_fazer','A fazer'],['em_andamento','Em andamento'],['concluido','Concluído']].map(k=>'<option value="'+k[0]+'" '+(((t.kanban||(t.status==='completed'?'concluido':'a_fazer')))===k[0]?'selected':'')+'>'+k[1]+'</option>').join('')+'</select>')+
   field('tk-notes','Notas','<textarea id="tk-notes">'+esc(t.notes||'')+'</textarea>')+
   (materiaForTask(t)?'<div class="frow">'+materiaLinkHtml(materiaForTask(t))+'</div>':'')+
   remindersFieldHtml(t.reminders)+
@@ -929,7 +979,7 @@ function taskModal(t,dateStr){
 }
 /* ============ Tarefas ============ */
 function viewTasks(){
- const mode=UI.tasksMode;
+ const mode=UI.tasksMode||S.settings.tasksMode||'lista';UI.tasksMode=mode;
  let body='';
  if(mode==='kanban'){
   const cols=[['a_fazer','A fazer'],['em_andamento','Em andamento'],['concluido','Concluído']];
@@ -951,8 +1001,9 @@ function viewTasks(){
   const orphans=liveTasks().filter(t=>!S.taskLists.some(l=>l.id===t.listId));
   if(orphans.length)body+='<h2 style="font-size:17px;margin:22px 0 8px">Outras</h2>'+orphans.map(t=>taskRow(t)).join('');
  }
- return '<div class="pagehead"><h1>Tarefas</h1><span class="spacer"></span><span class="seg"><button class="'+(mode==='lista'?'on':'')+'" data-action="tasks-mode" data-mode="lista">Lista</button><button class="'+(mode==='kanban'?'on':'')+'" data-action="tasks-mode" data-mode="kanban">Quadro</button></span>'+
-  '<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button></div>'+body;
+ return '<div class="pagehead"><h1>Tarefas</h1><span class="spacer"></span><span class="seg"><button class="'+(mode==='lista'?'on':'')+'" data-action="tasks-mode" data-mode="lista">Lista</button><button class="'+(mode==='kanban'?'on':'')+'" data-action="tasks-mode" data-mode="kanban">Kanban</button></span>'+
+  '<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button></div>'+
+  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><button class="btn primary" data-action="task-quick-add">'+icon('plus')+'Adicionar</button></div>'+body;
 }
 /* ============ Bases ============ */
 function baseCell(it,p){
@@ -975,9 +1026,14 @@ function viewBases(){
  if(!UI.baseId||!baseById(UI.baseId))UI.baseId=S.bases[0].id;
  const base=baseById(UI.baseId);
  let items=liveItems().filter(i=>String(i.baseId)===String(base.id));
+ const saved=(base.views||[]).find(v=>String(v.id)===String(UI.baseSavedView));
+ if(saved){if(saved.filterProp&&saved.filterValue)items=items.filter(i=>String(Array.isArray(i.props[saved.filterProp])?i.props[saved.filterProp][0]:i.props[saved.filterProp]||'')===String(saved.filterValue));
+  if(saved.sortProp)items.sort((a,b)=>String(a.props[saved.sortProp]||a.title).localeCompare(String(b.props[saved.sortProp]||b.title)))}
+ if(UI.baseStatus)items=items.filter(i=>itemStatusText(i)===UI.baseStatus);
  const q=UI.baseSearch.toLowerCase();
  if(q)items=items.filter(i=>(i.title+' '+JSON.stringify(i.props)).toLowerCase().includes(q));
- const props=base.properties.filter(p=>!['title','titulo','nome'].includes(String(p.key).toLowerCase()));
+ const allProps=base.properties.filter(p=>!['title','titulo','nome'].includes(String(p.key).toLowerCase()));
+ const props=saved&&Array.isArray(saved.showProps)&&saved.showProps.length?allProps.filter(p=>saved.showProps.includes(p.key)):allProps.filter(p=>p.visible!==false);
  let body='';
  if(UI.baseView==='tabela'){
   body='<div style="overflow-x:auto"><table class="base"><thead><tr><th>Nome</th>'+props.map(p=>'<th>'+esc(p.name||p.key)+'</th>').join('')+'<th></th></tr></thead><tbody>'+
@@ -1009,11 +1065,16 @@ function viewBases(){
     '<div class="gbody"'+(sp?' style="background:'+sp[1]+'"':'')+'><strong'+(sp?' style="color:'+sp[0]+'"':'')+'>'+esc(it.title||'Sem título')+'</strong> '+statusChipHtml(st)+props.slice(0,3).map(pr=>'<div class="small mut">'+esc(pr.name||pr.key)+': '+esc(propText(it,pr))+'</div>').join('')+'</div></div>'}).join('')+'</div>'+
    (items.length?'':'<div class="empty">Nenhum item.</div>');
  }
- return '<div class="pagehead"><h1>Bases</h1><span class="spacer"></span><button class="btn primary" data-action="base-new-item" data-id="'+base.id+'">'+icon('plus')+'Novo item</button></div>'+
+ const statusOpts=[...new Set(liveItems().filter(i=>String(i.baseId)===String(base.id)).map(itemStatusText).filter(Boolean))];
+ const savedTabs=(base.views||[]).length?'<div class="view-tabs" style="margin-bottom:12px">'+base.views.map(v=>'<button class="view-tab'+(String(UI.baseSavedView)===String(v.id)?' on':'')+'" data-action="base-saved-view" data-id="'+v.id+'">'+esc(v.name||v.type)+'</button>').join('')+'<button class="view-tab" data-action="base-view-save">+ Salvar visualização</button></div>':'';
+ return '<div class="pagehead"><h1>Bases</h1><span class="spacer"></span><button class="btn" data-action="base-new">'+icon('plus')+'Nova base</button><button class="btn" data-action="base-template-menu" data-id="'+base.id+'">'+icon('copy')+'Modelos</button><button class="btn" data-action="base-config" data-id="'+base.id+'">'+icon('gear')+'Editar base</button><button class="btn primary" data-action="base-new-item" data-id="'+base.id+'">'+icon('plus')+'Novo item</button></div>'+savedTabs+
   '<div class="row wrap" style="margin-bottom:14px"><button class="btn" data-action="base-filter-toggle">'+icon('filter')+'Filtrar · '+esc(base.name)+'</button>'+
   '<div class="searchbox" style="flex:1;min-width:180px">'+icon('search')+'<input id="base-search" placeholder="Buscar nesta base..." value="'+esc(UI.baseSearch)+'"></div>'+
   '<span class="seg">'+[['tabela','Tabela'],['lista','Lista'],['quadro','Quadro'],['galeria','Galeria']].map(v=>'<button class="'+(UI.baseView===v[0]?'on':'')+'" data-action="base-view" data-view="'+v[0]+'">'+v[1]+'</button>').join('')+'</span></div>'+
-  (UI.baseFilterOpen?'<div class="row wrap" style="margin-bottom:16px">'+S.bases.map(b=>'<button class="chip" data-action="base-select" data-id="'+b.id+'" style="cursor:pointer;padding:5px 12px;'+(b.id===base.id?'background:var(--acc);color:var(--onacc)':'')+'">'+esc(b.name)+' · '+liveItems().filter(i=>String(i.baseId)===String(b.id)).length+'</button>').join('')+'</div>':'')+
+  (UI.baseFilterOpen?'<div class="filter-panel"><div class="section-label" style="margin-top:0">Base</div><div class="row wrap">'+S.bases.map(b=>'<button class="chip" data-action="base-select" data-id="'+b.id+'" style="cursor:pointer;padding:5px 12px;'+(String(b.id)===String(base.id)?'background:var(--acc);color:var(--onacc)':'')+'">'+esc(b.name)+' · '+liveItems().filter(i=>String(i.baseId)===String(b.id)).length+'</button>').join('')+'</div>'+
+   '<div class="filter-grid" style="margin-top:14px"><div><label>Status</label><select data-change="base-status"><option value="">Todos os status</option>'+statusOpts.map(x=>'<option '+(UI.baseStatus===x?'selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></div>'+
+   '<div><label>Visualização</label><select data-change="base-view-select">'+[['tabela','Tabela'],['lista','Lista'],['quadro','Quadro'],['galeria','Galeria']].map(v=>'<option value="'+v[0]+'" '+(UI.baseView===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></div></div>'+
+   '<div class="row wrap" style="margin-top:12px"><button class="btn sm" data-action="base-config" data-id="'+base.id+'">'+icon('gear')+'Propriedades e visualizações</button><span class="spacer"></span><button class="btn sm" data-action="base-filter-clear">Limpar filtros</button></div></div>':'')+
   '<h2 style="font-size:19px;margin-bottom:12px">'+esc(base.name)+' <span class="chip">'+items.length+' itens</span></h2>'+body;
 }
 function propText(it,p){
@@ -1042,7 +1103,7 @@ function viewThemes(){
 function viewTheme(){
  const name=UI.theme;const map=extractThemes();const mentions=map[name]||[];
  const page=liveItems().find(i=>(i.title||'').toLowerCase()===String(name).toLowerCase());
- return '<div class="pagehead"><h1><span class="themechip" style="font-size:24px">@'+esc(name)+'</span></h1><span class="spacer"></span>'+
+ return '<div class="pagehead"><h1><span class="themechip" style="font-size:20px">@'+esc(name)+'</span></h1><span class="spacer"></span>'+
   (page?'<button class="btn" data-action="open-page" data-id="'+page.id+'">Abrir página do tema</button>':'<button class="btn" data-action="theme-create-page" data-name="'+esc(name)+'">'+icon('plus')+'Criar página do tema</button>')+
   '<button class="btn" data-action="theme-rename" data-name="'+esc(name)+'">'+icon('edit')+'Renomear</button></div>'+
   '<p class="mut" style="margin-bottom:16px">'+mentions.length+' menç'+(mentions.length!==1?'ões':'ão')+'</p>'+
@@ -1069,25 +1130,40 @@ function graphData(){
 }
 let G=null;
 function viewGraph(){
- return '<div class="pagehead"><h1>Mapa de conexões</h1><span class="spacer"></span><div class="searchbox" style="min-width:200px">'+icon('search')+'<input id="graph-search" placeholder="Buscar no grafo..." value="'+esc(UI.graphSearch)+'"></div></div>'+
-  '<div id="graphwrap"><canvas id="graph"></canvas><div class="graph-tools"><button data-action="graph-zoom" data-dir="1" title="Aproximar">+</button><button data-action="graph-zoom" data-dir="-1" title="Afastar">−</button><button data-action="graph-reset" title="Recentralizar">◎</button></div></div>'+
-  '<p class="small mut" style="margin-top:10px">Arraste nós e o fundo, use a roda do mouse para zoom e clique em um nó para abrir. Linhas ligam relações, [[links]], subpáginas e @temas.</p>';
+ const g=S.settings.graph;
+ const local=g.local&&UI.pageId?' · local':'';
+ return '<div class="pagehead"><h1>Grafo'+local+'</h1><span class="spacer"></span><div class="searchbox" style="min-width:200px">'+icon('search')+'<input id="graph-search" placeholder="Buscar no grafo..." value="'+esc(UI.graphSearch)+'"></div></div>'+
+  '<div class="graph-layout"><div id="graphwrap"><canvas id="graph"></canvas><div class="graph-tools"><button data-action="graph-zoom" data-dir="1" title="Aproximar">+</button><button data-action="graph-zoom" data-dir="-1" title="Afastar">−</button><button data-action="graph-reset" title="Recentralizar">◎</button></div></div>'+
+  '<aside class="graph-panel"><h3>Ajustes</h3>'+
+  '<label>Força de repulsão · '+Number(g.force).toFixed(1)+'</label><input type="range" min="0.2" max="2.5" step="0.1" value="'+g.force+'" data-change="graph-setting" data-key="force">'+
+  '<label>Distância das ligações · '+g.distance+'</label><input type="range" min="60" max="240" step="10" value="'+g.distance+'" data-change="graph-setting" data-key="distance">'+
+  '<label>Tamanho dos pontos · '+Number(g.nodeSize).toFixed(1)+'</label><input type="range" min="0.5" max="2" step="0.1" value="'+g.nodeSize+'" data-change="graph-setting" data-key="nodeSize">'+
+  '<label class="row" style="gap:7px;cursor:pointer"><input type="checkbox" data-change="graph-setting" data-key="labels" '+(g.labels?'checked':'')+'>Mostrar rótulos</label>'+
+  '<label class="row" style="gap:7px;cursor:pointer"><input type="checkbox" data-change="graph-setting" data-key="local" '+(g.local?'checked':'')+'>Grafo local da página atual</label>'+
+  '<h3 style="margin-top:18px">Mostrar</h3>'+
+  [['showPages','Páginas e itens','#8a8a8a'],['showBases','Bases','#787774'],['showThemes','Temas @','#9065B0']].map(x=>'<label class="legend-row" style="cursor:pointer"><input type="checkbox" data-change="graph-setting" data-key="'+x[0]+'" '+(g[x[0]]?'checked':'')+'><span class="legend-dot" style="background:'+x[2]+'"></span>'+x[1]+'</label>').join('')+
+  '<div class="legend-row"><span class="legend-dot" style="background:#448361"></span>Tarefas e eventos ficam no calendário</div>'+
+  '<button class="btn sm" style="margin-top:12px" data-action="graph-settings-reset">'+icon('refresh')+'Restaurar ajustes</button></aside></div>'+
+  '<p class="small mut" style="margin-top:10px">Arraste nós e o fundo, use a roda do mouse ou pinça para zoom e clique em um nó para abrir. Linhas ligam relações, [[links]], subpáginas e @temas.</p>';
 }
 function initGraph(){
  const cv=$('#graph');if(!cv)return;
  const wrap=$('#graphwrap');const W=wrap.clientWidth,H=wrap.clientHeight;
  cv.width=W*devicePixelRatio;cv.height=H*devicePixelRatio;
- const{nodes,edges}=graphData();
+ let{nodes,edges}=graphData();const gs=S.settings.graph;
+ if(!gs.showThemes){nodes=nodes.filter(n=>n.kind!=='theme');edges=edges.filter(e=>!String(e[0]).startsWith('theme:')&&!String(e[1]).startsWith('theme:'))}
+ if(!gs.showPages){nodes=nodes.filter(n=>n.kind==='theme');edges=[]}
+ if(gs.local&&UI.pageId){const keep=new Set([UI.pageId]);edges.forEach(e=>{if(e[0]===UI.pageId)keep.add(e[1]);if(e[1]===UI.pageId)keep.add(e[0])});nodes=nodes.filter(n=>keep.has(n.id));edges=edges.filter(e=>keep.has(e[0])&&keep.has(e[1]))}
  const deg={};edges.forEach(e=>{deg[e[0]]=(deg[e[0]]||0)+1;deg[e[1]]=(deg[e[1]]||0)+1});
  nodes.forEach((n,i)=>{const a=i/Math.max(1,nodes.length)*Math.PI*2;const r=Math.min(W,H)*0.36;
-  n.x=W/2+Math.cos(a)*r*(0.55+((i*37)%40)/80);n.y=H/2+Math.sin(a)*r*(0.55+((i*53)%40)/80);n.r=4+Math.min(7,(deg[n.id]||0)*1.1)});
+  n.x=W/2+Math.cos(a)*r*(0.55+((i*37)%40)/80);n.y=H/2+Math.sin(a)*r*(0.55+((i*53)%40)/80);n.r=(4+Math.min(7,(deg[n.id]||0)*1.1))*(S.settings.graph.nodeSize||1)});
  const byId={};nodes.forEach(n=>byId[n.id]=n);
  for(let iter=0;iter<90;iter++){
   for(let i=0;i<nodes.length;i++)for(let j=i+1;j<nodes.length;j++){
    const a=nodes[i],b=nodes[j];let dx=a.x-b.x,dy=a.y-b.y;let d2=dx*dx+dy*dy||1;let d=Math.sqrt(d2);
-   const f=Math.min(2600/d2,2.2);dx/=d;dy/=d;a.x+=dx*f;a.y+=dy*f;b.x-=dx*f;b.y-=dy*f}
+   const f=Math.min(2600*(S.settings.graph.force||1)/d2,2.2*(S.settings.graph.force||1));dx/=d;dy/=d;a.x+=dx*f;a.y+=dy*f;b.x-=dx*f;b.y-=dy*f}
   edges.forEach(e=>{const a=byId[e[0]],b=byId[e[1]];if(!a||!b)return;
-   const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-130)*0.008;
+   const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,f=(d-(S.settings.graph.distance||130))*0.008;
    a.x+=dx/d*f*8;a.y+=dy/d*f*8;b.x-=dx/d*f*8;b.y-=dy/d*f*8});
   nodes.forEach(n=>{n.x+=(W/2-n.x)*0.004;n.y+=(H/2-n.y)*0.004});
  }
@@ -1127,7 +1203,7 @@ function drawGraph(){
   ctx.fillStyle=n.kind==='theme'?(dark?'#b18fc9':'#9065B0'):p?p[0]:(dark?'#c9c9c5':'#55534e');
   ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);ctx.fill();
   if(q&&n.label.toLowerCase().includes(q)){ctx.strokeStyle=dark?'#fff':'#1a1a1a';ctx.lineWidth=1.6/G.scale;ctx.stroke()}
-  ctx.fillStyle=dark?'#d8d8d4':'#37352f';ctx.font=(11.5/G.scale+2)+'px "Helvetica Neue",Arial';
+  if(S.settings.graph.labels===false||G.scale<0.45)return;ctx.fillStyle=dark?'#d8d8d4':'#37352f';ctx.font=(11.5/G.scale+2)+'px "Helvetica Neue",Arial';
   ctx.textAlign='center';ctx.fillText(n.label.slice(0,34),n.x,n.y+n.r+13/G.scale+3);
   ctx.globalAlpha=1});
 }
@@ -1152,7 +1228,8 @@ function viewBoard(){
  if(!b)return '<div class="empty">Quadro não encontrado.</div>';
  const arrows=b.elements.filter(e=>e.kind==='seta');
  const byId={};b.elements.forEach(e=>byId[e.id]=e);
- const lines=arrows.map(a=>{const f=byId[a.fromId],t=byId[a.toId];if(!f||!t)return'';
+ const drawings=b.elements.filter(e=>e.kind==='desenho'&&Array.isArray(e.points)).map(e=>'<polyline points="'+e.points.map(pt=>pt.x+','+pt.y).join(' ')+'" fill="none" stroke="'+(pastel(e.color)?pastel(e.color)[0]:'var(--tx)')+'" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>').join('');
+ const lines=drawings+arrows.map(a=>{const f=byId[a.fromId],t=byId[a.toId];if(!f||!t)return'';
   return '<line x1="'+((f.x||0)+(f.w||140)/2)+'" y1="'+((f.y||0)+(f.h||80)/2)+'" x2="'+((t.x||0)+(t.w||140)/2)+'" y2="'+((t.y||0)+(t.h||80)/2)+'" stroke="var(--mut)" stroke-width="1.6" marker-end="url(#arr)"/>'}).join('');
  const els=b.elements.filter(e=>e.kind!=='seta').map(e=>{
   const p=pastel(e.color);
@@ -1163,18 +1240,40 @@ function viewBoard(){
    '<div contenteditable="true" data-belem-text="'+e.id+'" style="outline:none;min-height:20px">'+esc(txt)+'</div>'+
    (card?'<button class="btn sm" data-action="open-page" data-id="'+card.id+'" style="margin-top:6px">Abrir página</button>':'')+
    '<button class="bdel" data-action="board-del-elem" data-id="'+e.id+'" title="Excluir elemento">'+icon('x')+'</button></div>'}).join('');
- return '<div class="pagehead"><input id="board-name" value="'+esc(b.name||'')+'" style="font-size:22px;font-weight:700;border-color:transparent;padding:2px 6px;min-width:220px" data-change="board-name" data-id="'+b.id+'"><span class="spacer"></span>'+
+ const mode=UI.boardMode||'select';
+ return '<div class="pagehead"><button class="btn sm" data-action="nav" data-view="quadros">‹ Quadros</button><input id="board-name" value="'+esc(b.name||'')+'" style="font-size:22px;font-weight:700;border-color:transparent;padding:2px 6px;min-width:220px" data-change="board-name" data-id="'+b.id+'"><span class="spacer"></span>'+
+  '<button class="btn sm danger" data-action="board-delete" data-id="'+b.id+'">'+icon('trash')+'Excluir quadro</button></div>'+
+  '<div class="board-toolbar" role="toolbar" aria-label="Ferramentas do quadro">'+
+  [['select','Selecionar','edit'],['pan','Mão','grip'],['draw','Desenhar','edit']].map(m=>'<button class="btn sm'+(mode===m[0]?' on':'')+'" data-action="board-mode" data-mode="'+m[0]+'">'+icon(m[2])+m[1]+'</button>').join('')+
   '<button class="btn sm" data-action="board-add" data-kind="adesivo">'+icon('plus')+'Adesivo</button><button class="btn sm" data-action="board-add" data-kind="texto">'+icon('plus')+'Texto</button>'+
-  '<button class="btn sm" data-action="board-add" data-kind="forma">'+icon('plus')+'Forma</button><button class="btn sm" data-action="board-add-card">'+icon('plus')+'Cartão de página</button>'+
+  '<button class="btn sm" data-action="board-add" data-kind="forma">'+icon('plus')+'Forma</button><button class="btn sm" data-action="board-add-card">'+icon('plus')+'Cartão vivo</button>'+
   '<button class="btn sm'+(UI.boardConnect?' primary':'')+'" data-action="board-connect">'+icon('arrow')+(UI.boardConnect?'Clique em 2 elementos...':'Seta')+'</button>'+
-  '<button class="iconbtn" data-action="board-zoom" data-dir="-1">−</button><span class="small mut">'+Math.round(UI.boardZoom*100)+'%</span><button class="iconbtn" data-action="board-zoom" data-dir="1">+</button>'+
-  '<button class="btn sm danger" data-action="board-delete" data-id="'+b.id+'">'+icon('trash')+'</button></div>'+
-  '<div id="boardwrap"><div id="boardcanvas" style="transform:scale('+UI.boardZoom+');width:2400px;height:1600px">'+
+  '<span class="swatches" style="padding:0">'+Object.keys(PASTEL).map(c=>'<button class="sw" title="Cor '+c+'" data-action="board-color" data-color="'+c+'" style="background:'+pastel(c)[1]+';color:'+pastel(c)[0]+';width:22px;height:22px">A</button>').join('')+'</span>'+
+  '<button class="btn sm" data-action="board-duplicate-selected">'+icon('copy')+'Duplicar</button><button class="btn sm" data-action="board-front-selected">Trazer para frente</button>'+
+  '<span class="spacer"></span><button class="iconbtn" data-action="board-zoom" data-dir="-1" title="Afastar">−</button><span class="small mut">'+Math.round(UI.boardZoom*100)+'%</span><button class="iconbtn" data-action="board-zoom" data-dir="1" title="Aproximar">+</button><button class="btn sm" data-action="board-zoom-reset">Recentralizar</button></div>'+
+  '<div id="boardwrap"><div id="boardcanvas" style="transform:translate('+(UI.boardPan.x||0)+'px,'+(UI.boardPan.y||0)+'px) scale('+UI.boardZoom+');width:2400px;height:1600px">'+
   '<svg width="2400" height="1600" style="position:absolute;inset:0;pointer-events:none"><defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0L7 3L0 6z" fill="var(--mut)"/></marker></defs>'+lines+'</svg>'+els+'</div></div>'+
   '<p class="small mut" style="margin-top:10px">Arraste os elementos para mover; clique no texto para editar. Salva automaticamente.</p>';
 }
 function initBoard(){
  const wrap=$('#boardwrap');if(!wrap)return;
+ wrap.onwheel=e=>{e.preventDefault();UI.boardZoom=Math.min(2.5,Math.max(.25,UI.boardZoom*(e.deltaY<0?1.1:.9)));render()};
+ wrap.onpointerdown=e=>{
+  if(e.target.closest('[data-belem],button,input'))return;
+  const b=S.boards.find(x=>x.id===UI.boardId);const rect=wrap.getBoundingClientRect();
+  const pt=ev=>({x:(ev.clientX-rect.left-(UI.boardPan.x||0))/UI.boardZoom,y:(ev.clientY-rect.top-(UI.boardPan.y||0))/UI.boardZoom});
+  if(UI.boardMode==='draw'){
+   const elem={id:uid(),kind:'desenho',points:[pt(e)],color:UI.boardColor||'amarelo',x:0,y:0,w:1,h:1};b.elements.push(elem);
+   const mv=ev=>{elem.points.push(pt(ev))};const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);b.updatedAt=new Date().toISOString();save();render()};
+   document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);return;
+  }
+  if(UI.boardMode==='pan'||e.target===wrap||e.target.id==='boardcanvas'){
+   const sx=e.clientX,sy=e.clientY,ox=UI.boardPan.x||0,oy=UI.boardPan.y||0;
+   const mv=ev=>{UI.boardPan={x:ox+ev.clientX-sx,y:oy+ev.clientY-sy};const c=$('#boardcanvas');if(c)c.style.transform='translate('+UI.boardPan.x+'px,'+UI.boardPan.y+'px) scale('+UI.boardZoom+')'};
+   const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up)};
+   document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
+  }
+ };
  wrap.querySelectorAll('[data-belem]').forEach(el=>{
   el.addEventListener('pointerdown',e=>{
    if(e.target.closest('button')||e.target.isContentEditable&&document.activeElement===e.target)return;
@@ -1288,13 +1387,19 @@ function viewSettings(){
   '<label class="row small" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="nav-pin" data-id="'+id+'" '+(st.navPinned.includes(id)?'checked':'')+'>fixar no topo</label>'+
   '<button class="iconbtn" data-action="nav-move" data-id="'+id+'" data-dir="-1" title="Subir">'+icon('back')+'</button>'+
   '<button class="iconbtn" data-action="nav-move" data-id="'+id+'" data-dir="1" title="Descer" style="transform:rotate(180deg)">'+icon('back')+'</button></div>').join('');
- const secRows=Object.keys(HOME_SECTIONS).map(id=>'<div class="listrow"><span style="flex:1">'+esc(HOME_SECTIONS[id])+'</span><label class="row small" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="sec-visible" data-id="'+id+'" '+(!(st.homeSections.hidden||[]).includes(id)?'checked':'')+'>visível no Início</label></div>').join('');
- const qlRows=quickLinks().map(q=>'<div class="listrow"><span style="flex:1">'+esc(q.name)+' <span class="small mut">'+esc(q.url)+'</span></span><button class="btn sm" data-action="ql-remove" data-id="'+q.id+'">Remover</button></div>').join('');
+ const secOrder=(st.homeSections.order||[]).filter(id=>HOME_SECTIONS[id]);Object.keys(HOME_SECTIONS).forEach(id=>{if(!secOrder.includes(id))secOrder.push(id)});
+ const secRows=secOrder.map(id=>'<div class="listrow"><span style="flex:1">'+esc(HOME_SECTIONS[id])+'</span><label class="row small" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="sec-visible" data-id="'+id+'" '+(!(st.homeSections.hidden||[]).includes(id)?'checked':'')+'>visível no Início</label><button class="iconbtn" data-action="sec-move" data-id="'+id+'" data-dir="-1" title="Mover para cima">'+icon('back')+'</button><button class="iconbtn" data-action="sec-move" data-id="'+id+'" data-dir="1" title="Mover para baixo" style="transform:rotate(180deg)">'+icon('back')+'</button></div>').join('');
+ const qlRows=quickLinks().map(q=>'<div class="listrow"><span style="flex:1">'+esc(q.name)+' <span class="small mut">'+esc(q.url)+'</span></span><button class="iconbtn" data-action="ql-move" data-id="'+q.id+'" data-dir="-1" title="Subir">'+icon('back')+'</button><button class="iconbtn" data-action="ql-move" data-id="'+q.id+'" data-dir="1" title="Descer" style="transform:rotate(180deg)">'+icon('back')+'</button><button class="btn sm" data-action="ql-remove" data-id="'+q.id+'">Remover</button></div>').join('');
  return '<div class="doc"><div class="pagehead"><h1>Configurações</h1></div>'+
-  '<div class="notice" style="margin-bottom:24px"><strong>Versão pública.</strong> Sem conta, seus dados ficam salvos só neste navegador (localStorage). Para sincronizar entre aparelhos, gerar links de leitura e conectar Google Agenda/Tasks, use o botão ☁ no canto inferior direito e configure Supabase/Google conforme o README do repositório.</div>'+
+  '<div class="notice" style="margin-bottom:24px"><strong>Versão pública.</strong> Sem conta, seus dados ficam salvos só neste navegador. Para sincronizar entre aparelhos, gerar links de leitura e conectar Google Agenda/Tasks, use o ícone de nuvem no topo.</div>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Aparência</h2>'+
-  '<div class="setrow"><span>Tema</span><span class="seg"><button class="'+(st.colorMode!=='escuro'?'on':'')+'" data-action="set-theme" data-mode="claro">Claro</button><button class="'+(st.colorMode==='escuro'?'on':'')+'" data-action="set-theme" data-mode="escuro">Escuro</button></span></div>'+
-  '<div class="setrow"><span>Visualização do Início</span><span class="row wrap"><span class="small mut">Use o ícone de salvar no topo, ao lado da seta de voltar.</span>'+(st.viewSavedAt?'<span class="small mut">salva em '+esc(fmtDate(st.viewSavedAt))+' '+esc(fmtTime(st.viewSavedAt))+'</span>':'')+'</span></div>'+
+  '<div class="setrow"><span>Tema</span><span class="seg"><button class="'+(st.colorMode!=='escuro'?'on':'')+'" data-action="set-theme" data-mode="claro">Claro</button><button class="'+(st.colorMode==='escuro'?'on':'')+'" data-action="set-theme" data-mode="escuro">Escuro</button><button class="'+(st.colorMode==='sistema'?'on':'')+'" data-action="set-theme" data-mode="sistema">Sistema</button></span></div>'+
+  '<div class="setrow"><span>Visualização</span><span class="row wrap"><span class="small mut">Para salvar, toque no ícone de salvar lá em cima, do lado da seta de voltar: ele fixa seções, ordem, calendários, menu e tema exatamente como estão.</span>'+(st.viewSavedAt?'<span class="small mut">Último salvamento: '+esc(fmtDate(st.viewSavedAt))+' '+esc(fmtTime(st.viewSavedAt))+'</span>':'')+'</span></div>'+
+  '<h2 style="font-size:18px;margin:26px 0 6px">Calendários</h2>'+
+  '<div class="setrow"><span>Calendário do Início</span><span class="seg">'+[['3dias','3 dias'],['semana','Semana'],['mes','Mês']].map(v=>'<button class="'+(st.homeCalView===v[0]?'on':'')+'" data-action="home-cal-view" data-view="'+v[0]+'">'+v[1]+'</button>').join('')+'</span></div>'+
+  '<div class="setrow"><span>Aba Calendário</span><span class="seg">'+[['3dias','3 dias'],['semana','Semana'],['mes','Mês'],['dia','Dia']].map(v=>'<button class="'+(st.calendarView===v[0]?'on':'')+'" data-action="cal-view" data-view="'+v[0]+'">'+v[1]+'</button>').join('')+'</span></div>'+
+  '<div class="setrow"><span>Mostrar no calendário</span><span class="row wrap">'+[['events','Eventos'],['tasks','Tarefas'],['notes','Anotações']].map(x=>'<label class="row small" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="cal-show" data-key="'+x[0]+'" '+(st.calendarShow[x[0]]!==false?'checked':'')+'>'+x[1]+'</label>').join('')+'</span></div>'+
+  '<div class="setrow"><span>Modelo padrão de nova página</span><select data-change="default-template"><option value="sem-modelo" '+(st.defaultTemplate==='sem-modelo'?'selected':'')+'>Sem modelo</option>'+TEMPLATES.map(t=>'<option value="'+t.id+'" '+(st.defaultTemplate===t.id?'selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select></div>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Abas do menu</h2>'+navRows+
   '<h2 style="font-size:18px;margin:26px 0 6px">Seções do Início</h2>'+secRows+
   '<h2 style="font-size:18px;margin:26px 0 6px">Acessos rápidos</h2>'+qlRows+'<button class="btn sm" style="margin-top:8px" data-action="ql-add">'+icon('plus')+'Adicionar acesso</button>'+
@@ -1303,14 +1408,41 @@ function viewSettings(){
   '<h2 style="font-size:18px;margin:26px 0 10px">Dados</h2>'+
   '<div class="row wrap"><button class="btn" data-action="export-json">'+icon('download')+'Exportar JSON</button>'+
   '<label class="btn" style="cursor:pointer">'+icon('upload')+'Importar JSON<input type="file" accept=".json,application/json" id="import-file" hidden></label>'+
-  '<button class="btn" data-action="download-html">'+icon('download')+'Baixar este arquivo HTML</button>'+
+  '<button class="btn" data-action="export-md">'+icon('download')+'Exportar Markdown (.md)</button><button class="btn" data-action="sync-cloud">'+icon('refresh')+'Sincronizar</button><button class="btn" data-action="download-html">'+icon('download')+'Baixar este arquivo HTML</button>'+
   '<button class="btn danger" data-action="restore-original">'+icon('refresh')+'Restaurar dados originais</button></div>'+
   '<p class="small mut" style="margin-top:14px">Restaurar apaga as edições feitas neste navegador e volta aos dados que vieram embutidos neste arquivo.</p>'+
   '</div>';
 }
+function baseConfigModal(base){
+ if(!base)return;
+ const propRows=base.properties.map((pr,i)=>'<div class="prop-config-row"><span><strong>'+esc(pr.name||pr.key)+'</strong><br><span class="small mut">'+esc(pr.type)+'</span></span>'+
+  '<label class="row small" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="base-prop-visible" data-base="'+base.id+'" data-key="'+esc(pr.key)+'" '+(pr.visible===false?'':'checked')+'>visível</label>'+
+  '<span class="row"><button class="iconbtn" data-action="base-prop-move" data-base="'+base.id+'" data-key="'+esc(pr.key)+'" data-dir="-1" title="Subir">'+icon('back')+'</button><button class="iconbtn" data-action="base-prop-move" data-base="'+base.id+'" data-key="'+esc(pr.key)+'" data-dir="1" title="Descer" style="transform:rotate(180deg)">'+icon('back')+'</button><button class="iconbtn" data-action="base-prop-delete" data-base="'+base.id+'" data-key="'+esc(pr.key)+'" title="Excluir propriedade">'+icon('trash')+'</button></span></div>').join('');
+ const viewRows=(base.views||[]).map(v=>'<div class="listrow"><span style="flex:1"><strong>'+esc(v.name||v.type)+'</strong> <span class="small mut">'+esc(v.type)+'</span></span><button class="btn sm" data-action="base-saved-view" data-id="'+v.id+'">Abrir</button><button class="iconbtn" data-action="base-view-delete" data-base="'+base.id+'" data-id="'+v.id+'" title="Excluir visualização">'+icon('trash')+'</button></div>').join('');
+ const tplRows=(base.templates||[]).map(t=>'<div class="listrow"><span style="flex:1">'+pageIcon(t.icon)+' '+esc(t.name)+'</span><button class="btn sm" data-action="base-template-use" data-base="'+base.id+'" data-id="'+t.id+'">Usar modelo</button><button class="iconbtn" data-action="base-template-delete" data-base="'+base.id+'" data-id="'+t.id+'" title="Excluir modelo">'+icon('trash')+'</button></div>').join('');
+ showModal('<h2>Editar base</h2>'+
+  field('base-name','Nome da base','<input id="base-name" value="'+esc(base.name)+'">')+
+  '<h3 style="font-size:16px;margin:20px 0 8px">Propriedades</h3>'+(propRows||'<p class="mut small">Nenhuma propriedade.</p>')+
+  '<div class="filter-grid" style="margin-top:12px"><div><label>Nova propriedade</label><input id="base-prop-name" placeholder="Ex.: Prazo"></div>'+
+  '<div><label>Tipo</label><select id="base-prop-type">'+[['text','Texto'],['status','Status'],['select','Seleção'],['date','Data'],['url','URL'],['checkbox','Caixa de seleção'],['number','Número'],['person','Pessoa']].map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></div>'+
+  '<div><label>Opções (separadas por vírgula)</label><input id="base-prop-options" placeholder="Não iniciada, Em andamento, Concluído"></div></div>'+
+  '<button class="btn sm" style="margin-top:10px" data-action="base-prop-add" data-base="'+base.id+'">'+icon('plus')+'Adicionar propriedade</button>'+
+  '<h3 style="font-size:16px;margin:24px 0 8px">Visualizações salvas</h3>'+(viewRows||'<p class="mut small">Nenhuma visualização salva.</p>')+
+  '<button class="btn sm" data-action="base-view-save">'+icon('save')+'Salvar visualização atual</button>'+
+  '<h3 style="font-size:16px;margin:24px 0 8px">Modelos de item</h3>'+(tplRows||'<p class="mut small">Nenhum modelo.</p>')+
+  '<div class="row wrap" style="margin-top:10px"><input id="base-template-name" placeholder="Nome do novo modelo" style="flex:1;min-width:180px"><button class="btn sm" data-action="base-template-add" data-base="'+base.id+'">'+icon('plus')+'Adicionar modelo</button></div>'+
+  '<div class="factions"><button class="btn" data-action="base-duplicate" data-id="'+base.id+'">'+icon('copy')+'Duplicar estrutura</button><button class="btn danger" data-action="base-delete" data-id="'+base.id+'">Excluir base (itens ficam)</button><button class="btn" data-action="close-modal">Cancelar</button><button class="btn primary" data-action="base-save" data-id="'+base.id+'">Salvar nome</button></div>');
+}
+function baseTemplateMenu(base){
+ if(!base)return;
+ showModal('<h2>Modelos de '+esc(base.name)+'</h2>'+
+  '<div class="listrow" style="cursor:pointer" data-action="base-new-item" data-id="'+base.id+'"><span class="picon">'+icon('page')+'</span><span style="flex:1"><strong>Sem modelo</strong><br><span class="small mut">Item em branco</span></span></div>'+
+  (base.templates||[]).map(t=>'<div class="listrow" style="cursor:pointer" data-action="base-template-use" data-base="'+base.id+'" data-id="'+t.id+'"><span class="picon">'+pageIcon(t.icon)+'</span><span style="flex:1"><strong>'+esc(t.name)+'</strong></span></div>').join('')+
+  '<div class="factions"><button class="btn" data-action="base-config" data-id="'+base.id+'">'+icon('gear')+'Configurar modelos</button><button class="btn" data-action="close-modal">Fechar</button></div>');
+}
 /* ============ Render ============ */
 function render(){
- applyTheme();renderTop();
+ applyTheme();document.body.dataset.view=UI.view;renderTop();
  const v=UI.view;let html='';
  if(v==='inicio')html=viewHome();
  else if(v==='notas')html=viewPages();
@@ -1336,6 +1468,7 @@ function render(){
  const bs=$('#base-search');if(bs)bs.addEventListener('input',e=>{UI.baseSearch=e.target.value;const pos=e.target.selectionStart;render();const n=$('#base-search');n.focus();n.setSelectionRange(pos,pos)});
  const gs=$('#graph-search');if(gs)gs.addEventListener('input',e=>{UI.graphSearch=e.target.value;drawGraph()});
  const ts=$('#trash-search');if(ts)ts.addEventListener('input',e=>{UI.trashSearch=e.target.value;const pos=e.target.selectionStart;render();const n=$('#trash-search');n.focus();n.setSelectionRange(pos,pos)});
+ const tq=$('#task-quick');if(tq)tq.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const btn=document.querySelector('[data-action="task-quick-add"]');if(btn)btn.click()}});
  const iq=$('#inbox-quick');if(iq)iq.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addCapture(iq.value,[]);render()}});
  const imp=$('#import-file');if(imp)imp.addEventListener('change',importJsonFile);
 }
@@ -1365,11 +1498,18 @@ document.addEventListener('click',e=>{
   case 'toggle-theme':S.settings.colorMode=S.settings.colorMode==='escuro'?'claro':'escuro';save();render();break;
   case 'set-theme':S.settings.colorMode=el.dataset.mode;save();render();break;
   case 'top-menu':{const un=navOrder().filter(x=>!S.settings.navPinned.includes(x));
-   showMenu(rect.right-230,rect.bottom+6,
+   showMenu(rect.right-260,rect.bottom+6,
     (un.length?un.map(x=>mi('nav',NAVS[x],NAV_ICON[x],'data-view="'+x+'"')).join('')+'<div class="msep"></div>':'')+
+    mi('toggle-theme',S.settings.colorMode==='escuro'?'Tema claro':'Tema escuro',S.settings.colorMode==='escuro'?'sun':'moon')+
+    mi('nav','Configurações','gear','data-view="config"')+
     mi('inbox-open','Caixa de entrada'+(liveInbox().length?' ('+liveInbox().length+')':''),'inbox')+
     mi('trash-open','Lixeira'+(trashCount()?' ('+trashCount()+')':''),'trash')+
-    mi('nav','Configurações','gear','data-view="config"'));break}
+    '<div class="msep"></div>'+
+    mi('sync-cloud','Sincronizar','refresh')+
+    mi('export-md','Exportar Markdown (.md)','download')+
+    mi('export-json','Exportar JSON (backup)','download')+
+    mi('import-json-open','Importar JSON','upload')+
+    mi('save-view','Salvar visualização','save'));break}
   case 'save-view':S.settings.viewSavedAt=new Date().toISOString();saveNow();closeMenu();toast('Visualização salva');if(UI.view==='config'||UI.view==='inicio')render();break;
   case 'close-modal':closeModal();break;
   /* Início */
@@ -1471,7 +1611,7 @@ document.addEventListener('click',e=>{
   case 'cal-view':S.settings.calendarView=el.dataset.view;save();render();break;
   case 'cal-today':UI.calCursor=new Date();render();break;
   case 'cal-nav':{const d=Number(el.dataset.dir),v=S.settings.calendarView;
-   UI.calCursor=v==='mes'?new Date(UI.calCursor.getFullYear(),UI.calCursor.getMonth()+d,1):addDays(UI.calCursor,d*(v==='3dias'?3:7));render();break}
+   UI.calCursor=v==='mes'?new Date(UI.calCursor.getFullYear(),UI.calCursor.getMonth()+d,1):addDays(UI.calCursor,d*(v==='dia'?1:v==='3dias'?3:7));render();break}
   case 'cal-day':dayModal(el.dataset.date);break;
   case 'cal-item':e.stopPropagation();
    if(el.dataset.kind==='event')eventModal(S.events.find(x=>x.id===id));
@@ -1498,13 +1638,55 @@ document.addEventListener('click',e=>{
    t.kanban=t.status==='completed'?'concluido':'a_fazer';save();render();break}
   case 'task-move':{const t=S.tasks.find(x=>x.id===id);t.kanban=el.dataset.to;
    t.status=el.dataset.to==='concluido'?'completed':'needsAction';save();render();break}
-  case 'tasks-mode':UI.tasksMode=el.dataset.mode;render();break;
+  case 'tasks-mode':UI.tasksMode=el.dataset.mode;S.settings.tasksMode=el.dataset.mode;save();render();break;
+  case 'pages-filter-toggle':UI.pagesFilterOpen=!UI.pagesFilterOpen;render();break;
+  case 'pages-filter-clear':UI.pagesFilter='todas';UI.pagesBase='';UI.pagesStatus='';UI.pagesTag='';render();break;
+  case 'task-quick-add':{const inp=$('#task-quick');const title=inp?inp.value.trim():'';if(!title){toast('Dê um título para a tarefa.');break}
+   S.tasks.push({id:uid(),title,notes:'',due:($('#task-quick-date')||{}).value||'',status:'needsAction',kanban:'a_fazer',listId:(S.taskLists[0]||{}).id,reminders:[],tags:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+   save();render();toast('Tarefa adicionada.');break}
+  case 'ql-move':{const list=quickLinks();const i=list.findIndex(x=>x.id===id),j=i+Number(el.dataset.dir);
+   if(i>=0&&j>=0&&j<list.length){[list[i],list[j]]=[list[j],list[i]];S.settings.quickLinks.order=list.map(x=>x.id);save();render()}break}
+  case 'sync-cloud':{closeMenu();const btn=$('#cloud-btn');if(btn)btn.click();else toast('Entre na nuvem pelo ícone no topo para sincronizar.');break}
+  case 'import-json-open':{closeMenu();const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>importJsonFile({target:inp});inp.click();break}
+  case 'export-md':{const md=liveItems().map(it=>pageToMarkdown(it)).join('\n\n---\n\n');downloadBlob(md,'calendario-e-anotacoes.md','text/markdown');toast('Markdown exportado.');break}
   /* Bases */
   case 'base-filter-toggle':UI.baseFilterOpen=!UI.baseFilterOpen;render();break;
   case 'base-select':UI.baseId=id;UI.baseFilterOpen=false;render();break;
   case 'base-view':UI.baseView=el.dataset.view;render();break;
   case 'base-new-item':{const base=baseById(id);const it=newItem({baseId:base.id,icon:base.icon||null});
    base.properties.forEach(p=>{if(p.defaultValue!=null)it.props[p.key]=p.defaultValue});save();openPage(it.id);break}
+  case 'base-filter-clear':UI.baseStatus='';UI.baseSearch='';UI.baseSavedView='';render();break;
+  case 'base-saved-view':{const base=baseById(UI.baseId);const v=base&&(base.views||[]).find(x=>String(x.id)===String(id));
+   UI.baseSavedView=id;if(v&&v.type)UI.baseView=v.type==='board'?'quadro':v.type==='gallery'?'galeria':v.type==='list'?'lista':'tabela';closeModal();render();break}
+  case 'base-view-save':{const base=baseById(UI.baseId);if(!base)break;
+   const name=prompt('Nome da visualização',UI.baseView==='tabela'?'Tabela':UI.baseView==='quadro'?'Quadro':UI.baseView==='galeria'?'Galeria':'Lista');if(!name)break;
+   base.views=base.views||[];const v={id:uid(),name,type:UI.baseView==='quadro'?'board':UI.baseView==='galeria'?'gallery':UI.baseView==='lista'?'list':'table',showProps:base.properties.filter(pr=>pr.visible!==false).map(pr=>pr.key),filterProp:UI.baseStatus?'status':null,filterValue:UI.baseStatus||null};
+   base.views.push(v);UI.baseSavedView=v.id;save();closeModal();render();toast('Visualização salva.');break}
+  case 'base-view-delete':{const base=baseById(el.dataset.base);if(base)base.views=(base.views||[]).filter(v=>String(v.id)!==String(id));save();baseConfigModal(base);break}
+  case 'base-new':{const name=prompt('Nome da nova base','Nova base');if(!name)break;
+   const base={id:uid(),name,icon:'line:database',color:'#787774',properties:[{id:'nome',key:'nome',name:'Nome',type:'title'},{id:'status',key:'status',name:'Status',type:'status',options:[{value:'Não iniciada'},{value:'Em andamento'},{value:'Concluído'}]},{id:'data',key:'data',name:'Data',type:'date'}],views:[{id:uid(),name:'Tabela',type:'table',showProps:['status','data']}],templates:[]};
+   S.bases.push(base);UI.baseId=base.id;save();render();toast('Base criada.');break}
+  case 'base-config':baseConfigModal(baseById(id));break;
+  case 'base-save':{const base=baseById(id);if(base){base.name=$('#base-name').value.trim()||base.name;save();closeModal();render();toast('Base salva.')}break}
+  case 'base-duplicate':{const base=baseById(id);if(!base)break;const copy=JSON.parse(JSON.stringify(base));copy.id=uid();copy.name=base.name+' (cópia)';S.bases.push(copy);UI.baseId=copy.id;save();closeModal();render();toast('Estrutura duplicada, sem itens.');break}
+  case 'base-delete':confirmModal('Excluir base','Excluir esta base? Os itens ficam e passam a ficar sem base.','base-delete-confirm','data-id="'+id+'"');break;
+  case 'base-delete-confirm':{liveItems().forEach(it=>{if(String(it.baseId)===String(id))it.baseId=null});S.bases=S.bases.filter(b=>String(b.id)!==String(id));UI.baseId=S.bases[0]&&S.bases[0].id;save();closeModal();render();toast('Base excluída. Os itens ficaram.');break}
+  case 'base-prop-add':{const base=baseById(el.dataset.base);const name=$('#base-prop-name').value.trim();if(!base||!name){toast('Dê um nome para a propriedade.');break}
+   const key=normTxt(name).replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||uid();const type=$('#base-prop-type').value;
+   const opts=$('#base-prop-options').value.split(',').map(x=>x.trim()).filter(Boolean).map(value=>({value}));
+   base.properties.push({id:key,key,name,type,options:opts.length?opts:(type==='status'?[{value:'Não iniciada'},{value:'Em andamento'},{value:'Concluído'}]:undefined),visible:true});
+   save();baseConfigModal(base);toast('Propriedade adicionada.');break}
+  case 'base-prop-delete':{const base=baseById(el.dataset.base);if(base)base.properties=base.properties.filter(pr=>pr.key!==el.dataset.key);save();baseConfigModal(base);break}
+  case 'base-prop-move':{const base=baseById(el.dataset.base);if(!base)break;const i=base.properties.findIndex(pr=>pr.key===el.dataset.key),j=i+Number(el.dataset.dir);
+   if(i>=0&&j>=0&&j<base.properties.length){[base.properties[i],base.properties[j]]=[base.properties[j],base.properties[i]];save();baseConfigModal(base)}break}
+  case 'base-template-menu':baseTemplateMenu(baseById(id));break;
+  case 'base-template-add':{const base=baseById(el.dataset.base);const name=$('#base-template-name').value.trim();if(!base||!name){toast('Dê um nome para o modelo.');break}
+   base.templates=base.templates||[];base.templates.push({id:uid(),name,icon:base.icon||'line:page',props:{}});save();baseConfigModal(base);break}
+  case 'base-template-delete':{const base=baseById(el.dataset.base);if(base)base.templates=(base.templates||[]).filter(t=>String(t.id)!==String(id));save();baseConfigModal(base);break}
+  case 'base-template-use':{const base=baseById(el.dataset.base);const tpl=base&&(base.templates||[]).find(t=>String(t.id)===String(id));if(!base||!tpl)break;
+   const it=newItem({baseId:base.id,icon:tpl.icon||base.icon||null,props:Object.assign({},tpl.props||{})});
+   base.properties.forEach(pr=>{if(pr.defaultValue!=null&&it.props[pr.key]==null)it.props[pr.key]=pr.defaultValue});
+   save();closeModal();openPage(it.id);break}
   /* Temas */
   case 'theme-create-page':{const it=newItem({title:el.dataset.name,icon:'line:tag'});openPage(it.id);break}
   case 'theme-rename':promptModal('Renomear tema','Novo nome (sem @)',el.dataset.name,'theme-rename-save','data-name="'+esc(el.dataset.name)+'"');break;
@@ -1516,7 +1698,8 @@ document.addEventListener('click',e=>{
    save();closeModal();UI.theme=nn;render();toast('Tema renomeado para @'+nn);break}
   /* Grafo */
   case 'graph-zoom':if(G){G.scale*=Number(el.dataset.dir)>0?1.2:0.83;drawGraph()}break;
-  case 'graph-reset':UI.graphSearch='';render();break;
+  case 'graph-reset':UI.graphSearch='';if(G){G.scale=1;G.ox=0;G.oy=0;drawGraph()}render();break;
+  case 'graph-settings-reset':S.settings.graph={force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,local:false};save();render();break;
   /* Quadros */
   case 'board-new':{const b={id:uid(),name:'Novo quadro',elements:[],updatedAt:new Date().toISOString()};
    S.boards.push(b);save();UI.boardZoom=1;go('quadro',{boardId:b.id});break}
@@ -1524,12 +1707,22 @@ document.addEventListener('click',e=>{
   case 'board-add':{const b=S.boards.find(x=>x.id===UI.boardId);const kind=el.dataset.kind;
    const colors=['amarelo','rosa','azul','verde','roxo','laranja'];
    b.elements.push({id:uid(),kind,x:60+Math.random()*220,y:60+Math.random()*160,w:kind==='forma'?130:170,h:kind==='forma'?130:100,
-    text:kind==='adesivo'?'Adesivo':kind==='forma'?'Forma':'Texto',color:kind==='texto'?null:colors[b.elements.length%colors.length]});
+    text:kind==='adesivo'?'Adesivo':kind==='forma'?'Forma':'Texto',color:kind==='texto'?null:(UI.boardColor||colors[b.elements.length%colors.length])});
    b.updatedAt=new Date().toISOString();save();render();break}
-  case 'board-add-card':showModal('<h2>Cartão de página</h2>'+(liveItems().length?liveItems().slice(0,60).map(i=>'<div class="listrow" style="cursor:pointer" data-action="board-card-pick" data-id="'+i.id+'"><span class="picon" style="font-size:16px;width:22px">'+pageIcon(i.icon)+'</span><span style="flex:1">'+esc(i.title||'Sem título')+'</span></div>').join(''):'<p class="mut">Nenhuma página.</p>')+'<div class="factions"><button class="btn" data-action="close-modal">Cancelar</button></div>');break;
-  case 'board-card-pick':{const b=S.boards.find(x=>x.id===UI.boardId);const it=itemById(id);
-   b.elements.push({id:uid(),kind:'cartao',refKind:'page',refId:id,x:80+Math.random()*200,y:80+Math.random()*140,w:190,h:100,text:it?it.title:'',color:it?colorName(it.bgColor||it.color):null,snapshot:{title:it?it.title:''}});
+  case 'board-add-card':showModal('<h2>Cartão vivo</h2><div class="section-label">Páginas e itens</div>'+(liveItems().length?liveItems().slice(0,40).map(i=>'<div class="listrow" style="cursor:pointer" data-action="board-card-pick" data-kind="page" data-id="'+i.id+'"><span class="picon" style="font-size:16px;width:22px">'+pageIcon(i.icon)+'</span><span style="flex:1">'+esc(i.title||'Sem título')+'</span></div>').join(''):'<p class="mut">Nenhuma página.</p>')+
+   '<div class="section-label">Tarefas</div>'+(liveTasks().length?liveTasks().slice(0,30).map(t=>'<div class="listrow" style="cursor:pointer" data-action="board-card-pick" data-kind="task" data-id="'+t.id+'">'+icon('task')+'<span style="flex:1">'+esc(t.title||'Sem título')+'</span></div>').join(''):'<p class="mut">Nenhuma tarefa.</p>')+
+   '<div class="section-label">Eventos</div>'+(liveEvents().length?liveEvents().slice(0,30).map(ev=>'<div class="listrow" style="cursor:pointer" data-action="board-card-pick" data-kind="event" data-id="'+ev.id+'">'+icon('cal')+'<span style="flex:1">'+esc(ev.title||'Evento')+'</span></div>').join(''):'<p class="mut">Nenhum evento.</p>')+
+   '<div class="factions"><button class="btn" data-action="close-modal">Cancelar</button></div>');break;
+  case 'board-card-pick':{const b=S.boards.find(x=>x.id===UI.boardId);const kind=el.dataset.kind||'page';const it=kind==='page'?itemById(id):kind==='task'?S.tasks.find(x=>x.id===id):S.events.find(x=>x.id===id);
+   b.elements.push({id:uid(),kind:'cartao',refKind:kind,refId:id,x:80+Math.random()*200,y:80+Math.random()*140,w:190,h:100,text:it?it.title:'',color:it?colorName(it.bgColor||it.color):null,snapshot:{title:it?it.title:''}});
    b.updatedAt=new Date().toISOString();save();closeModal();render();break}
+  case 'board-mode':UI.boardMode=el.dataset.mode;render();break;
+  case 'board-color':UI.boardColor=el.dataset.color;{const b=S.boards.find(x=>x.id===UI.boardId);const elem=b&&b.elements.find(x=>x.id===UI.boardSel);if(elem){elem.color=UI.boardColor;b.updatedAt=new Date().toISOString();save();render()}else toast('Cor escolhida para o próximo desenho/elemento.')}break;
+  case 'board-duplicate-selected':{const b=S.boards.find(x=>x.id===UI.boardId);const elem=b&&b.elements.find(x=>x.id===UI.boardSel);if(!elem){toast('Selecione um elemento primeiro.');break}
+   const copy=JSON.parse(JSON.stringify(elem));copy.id=uid();copy.x=(copy.x||0)+24;copy.y=(copy.y||0)+24;b.elements.push(copy);UI.boardSel=copy.id;b.updatedAt=new Date().toISOString();save();render();break}
+  case 'board-front-selected':{const b=S.boards.find(x=>x.id===UI.boardId);const i=b?b.elements.findIndex(x=>x.id===UI.boardSel):-1;if(i<0){toast('Selecione um elemento primeiro.');break}
+   const[elem]=b.elements.splice(i,1);b.elements.push(elem);b.updatedAt=new Date().toISOString();save();render();break}
+  case 'board-zoom-reset':UI.boardZoom=1;UI.boardPan={x:0,y:0};render();break;
   case 'board-connect':UI.boardConnect=UI.boardConnect?null:'pick1';if(UI.boardConnect)toast('Clique no primeiro elemento da seta');render();break;
   case 'board-zoom':UI.boardZoom=Math.min(2,Math.max(.4,UI.boardZoom*(Number(el.dataset.dir)>0?1.2:0.83)));render();break;
   case 'board-del-elem':{const b=S.boards.find(x=>x.id===UI.boardId);
@@ -1699,6 +1892,18 @@ document.addEventListener('change',e=>{
   if(el.checked)hidden.delete(el.dataset.id);else hidden.add(el.dataset.id);
   S.settings.homeSections.hidden=[...hidden];save()}
  else if(c==='auto-review'){S.settings.autoReview=el.checked;save()}
+ else if(c==='pages-filter-select'){UI.pagesFilter=el.value;render()}
+ else if(c==='pages-base'){UI.pagesBase=el.value;render()}
+ else if(c==='pages-status'){UI.pagesStatus=el.value;render()}
+ else if(c==='pages-tag'){UI.pagesTag=el.value;render()}
+ else if(c==='pages-sort'){UI.pagesSort=el.value;render()}
+ else if(c==='page-base'){e.stopPropagation();const it=itemById(el.dataset.item);it.baseId=el.value||null;it.updatedAt=new Date().toISOString();save();render()}
+ else if(c==='page-status'){e.stopPropagation();const it=itemById(el.dataset.item);it.props.status=el.value||null;const rev=Object.keys(STATUS_LABEL).find(k=>STATUS_LABEL[k]===el.value);if(rev)it.status=rev;it.updatedAt=new Date().toISOString();save();render()}
+ else if(c==='base-status'){UI.baseStatus=el.value;render()}
+ else if(c==='base-view-select'){UI.baseView=el.value;render()}
+ else if(c==='base-prop-visible'){const base=baseById(el.dataset.base);const pr=base&&base.properties.find(x=>x.key===el.dataset.key);if(pr){pr.visible=el.checked;save()}}
+ else if(c==='graph-setting'){const k=el.dataset.key;S.settings.graph[k]=el.type==='checkbox'?el.checked:Number(el.value);save();render()}
+ else if(c==='default-template'){S.settings.defaultTemplate=el.value;save();toast('Modelo padrão salvo.')}
  else if(c==='board-name'){const b=S.boards.find(x=>x.id===el.dataset.id);b.name=el.value;b.updatedAt=new Date().toISOString();save()}
 });
 /* Edição de blocos */
