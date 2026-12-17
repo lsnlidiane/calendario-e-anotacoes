@@ -71,10 +71,31 @@ function isTransient(err) {
   return ["transient", "rate_limit", "token_expired", "sync_token_expired"]
     .includes(classifyError(err));
 }
+const MAX_BACKOFF_MS = 60 * 60 * 1000; // teto de 1h p/ backoff e Retry-After
+const HELD_RETRY_MS = 24 * 60 * 60 * 1000; // held volta a tentar em 1 dia
 function backoffMs(attempt, retryAfterMs, base) {
-  const exp = Math.min(60 * 60 * 1000, (base || 30000) * Math.pow(2, Math.max(0, attempt - 1)));
+  const exp = Math.min(MAX_BACKOFF_MS,
+    (base || 30000) * Math.pow(2, Math.max(0, attempt - 1)));
   const jitter = Math.floor(Math.random() * Math.min(5000, exp * 0.15));
-  return Math.max(retryAfterMs || 0, exp + jitter);
+  // Retry-After absurdo (ex.: ano) nunca prende a fila: teto de 1h no total.
+  const retryAfter = Math.min(MAX_BACKOFF_MS, Math.max(0, retryAfterMs || 0));
+  return Math.min(MAX_BACKOFF_MS, Math.max(retryAfter, exp + jitter));
+}
+// Decide o next_attempt_at ao reenfileirar um item já existente com o mesmo
+// payload. Backoff legítimo é respeitado (pending até 1h, held até 1 dia),
+// mas um prazo absurdamente futuro (legado, ex.: +365 dias) é resetado para
+// agora, senão nem o cron nem o "sincronizar agora" pegam o item. Sincronização
+// manual (force) reativa held na hora; a trava anti-fantasma continua no
+// processOutbox, que confere adoção exata/ambígua antes de qualquer POST.
+function clampedNextAttemptAt(existing, nowMs, force) {
+  const t = existing && existing.next_attempt_at
+    ? Date.parse(existing.next_attempt_at) : NaN;
+  if (!Number.isFinite(t)) return iso(nowMs);
+  if (existing.status === "held") {
+    if (force) return iso(nowMs);
+    return t <= nowMs + HELD_RETRY_MS ? existing.next_attempt_at : iso(nowMs);
+  }
+  return t <= nowMs + MAX_BACKOFF_MS ? existing.next_attempt_at : iso(nowMs);
 }
 function safeErrorCode(err) { return classifyError(err); }
 
@@ -276,7 +297,13 @@ async function googleFetch(ctx, accessToken, url, opts, refreshAccessToken) {
       /insufficient[^]*scope|scope[^]*insufficient|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i
         .test(String(msg) + " " + text);
     const ra = res.headers && res.headers.get && res.headers.get("Retry-After");
-    if (ra) err.retryAfterMs = (parseInt(ra, 10) || 0) * 1000;
+    if (ra) {
+      // Segundos ou data HTTP; o teto de 1h é aplicado em backoffMs.
+      const secs = parseInt(ra, 10);
+      err.retryAfterMs = Number.isFinite(secs) && String(secs) === String(ra).trim()
+        ? Math.max(0, secs) * 1000
+        : Math.max(0, (Date.parse(ra) || 0) - ctx.now());
+    }
     if (res.status === 401 && refreshAccessToken && !refreshed) {
       refreshed = true;
       token = await refreshAccessToken(true);
@@ -613,7 +640,7 @@ function desiredOutbox(state) {
   }
   return desired;
 }
-async function enqueueDesired(ctx, ownerId, desired) {
+async function enqueueDesired(ctx, ownerId, desired, force) {
   const nowIso = iso(ctx.now());
   for (const item of desired) {
     let existing = null;
@@ -634,10 +661,12 @@ async function enqueueDesired(ctx, ownerId, desired) {
     const row = Object.assign({}, item, {
       owner_id: ownerId,
       status: "pending",
-      // Nova edição acorda a fila; retry já agendado de erro transitório é
-      // respeitado quando o payload não mudou.
-      next_attempt_at: existing && existing.payload_hash === item.payload_hash &&
-        existing.next_attempt_at ? existing.next_attempt_at : nowIso,
+      // Nova edição acorda a fila; retry já agendado é respeitado quando o
+      // payload não mudou, mas só dentro do teto (pending 1h, held 1 dia).
+      // Prazo absurdamente futuro é resetado para agora (ver
+      // clampedNextAttemptAt) e held é reativado na sincronização manual.
+      next_attempt_at: existing && existing.payload_hash === item.payload_hash
+        ? clampedNextAttemptAt(existing, ctx.now(), force) : nowIso,
       updated_at: nowIso,
     });
     if (existing) {
@@ -823,7 +852,9 @@ async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pull
         : null;
       await dbPatch(ctx, "google_outbox", { id: job.id }, {
         status: transient ? "pending" : "held",
-        next_attempt_at: next || iso(ctx.now() + 365 * 864e5),
+        // Held (ambíguo/permanente) volta a tentar em 1 dia — ou na hora,
+        // numa sincronização manual — nunca daqui a um ano.
+        next_attempt_at: next || iso(ctx.now() + HELD_RETRY_MS),
         last_error_code: kind,
         updated_at: iso(ctx.now()),
       }).catch(() => {});
@@ -1074,7 +1105,7 @@ async function syncOwner(ctx, ownerId, opts) {
       tasks: syncState.task_cursors || {},
     };
     const pulled = await pullGoogle(ctx, accessToken, refresh, state, cursors);
-    await enqueueDesired(ctx, ownerId, desiredOutbox(state));
+    await enqueueDesired(ctx, ownerId, desiredOutbox(state), !!opts.force);
     const processed = await processOutbox(ctx, ownerId, accessToken, refresh, pulled, state);
     const failures = pulled.failures.concat(processed.failures);
 
@@ -1109,8 +1140,10 @@ async function syncOwner(ctx, ownerId, opts) {
     const hasFailures = failures.length > 0;
     const failuresCount = hasFailures
       ? Number(syncState.consecutive_failures || 0) + 1 : 0;
+    // Teto de 1h também aqui: um pending órfão com prazo absurdo não pode
+    // empurrar a próxima sincronização do cron para um futuro distante.
     const nextAttempt = nextPending && nextPending > ctx.now()
-      ? nextPending
+      ? Math.min(nextPending, ctx.now() + MAX_BACKOFF_MS)
       : ctx.now() + (hasFailures
           ? backoffMs(failuresCount, 0, ctx.backoffBaseMs)
           : 5 * 60000);
@@ -1380,6 +1413,10 @@ export function createHandler(deps) {
 }
 
 export const __test = {
+  backoffMs,
+  clampedNextAttemptAt,
+  MAX_BACKOFF_MS,
+  HELD_RETRY_MS,
   classifyError,
   isEligibleCreate,
   isMirrorRow,
