@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calendário e Anotações</title>
-<script src="config.js?v=20261217-1748"></script>
+<script src="config.js?v=20261217-1805"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -637,7 +637,7 @@ input[type="number"]{-moz-appearance:textfield;appearance:textfield}
 <div id="toast" hidden></div>
 <script>
 "use strict";
-const SEED = /*__SEED__*/{"version":2,"exportedAt":null,"bases":[{"id":1,"name":"Projetos","color":"#171717","icon":null,"properties":[],"views":[],"templates":[]},{"id":2,"name":"Notas","color":"#787774","icon":null,"properties":[],"views":[],"templates":[]},{"id":3,"name":"Áreas e pessoas","color":"#787774","icon":null,"properties":[],"views":[],"templates":[]},{"id":4,"name":"Cursos","color":"#787774","icon":"💻","properties":[{"id":"nome","key":"nome","name":"Nome","type":"title"},{"id":"materias","key":"materias","name":"Matérias","relationBaseId":5,"relationPropKey":"curso","type":"relation"},{"id":"acesso","key":"acesso","name":"Acesso","type":"text"},{"id":"curso","key":"curso","name":"Curso","type":"url"},{"id":"professora","key":"professora","name":"Professora","type":"text"},{"defaultValue":"Não iniciada","id":"status","key":"status","name":"Status","options":[{"group":"a_fazer","value":"Não iniciada"},{"group":"em_andamento","value":"Em andamento"},{"group":"concluido","value":"Concluído"}],"type":"status"},{"id":"area","key":"area","name":"Área","options":[{"value":"Estudos"},{"value":"Profissional"},{"value":"Pessoal"},{"value":"Referências"}],"type":"select"}],"views":[],"templates":[]},{"id":5,"name":"Matérias","color":"#171717","icon":"☰","properties":[{"id":"nome","key":"nome","name":"Nome","type":"title"},{"id":"curso","key":"curso","name":"Curso","pinned":true,"relationBaseId":4,"relationPropKey":"materias","type":"relation"},{"formula":{"dateKey":"data","kind":"bimestre"},"id":"bimestre","key":"bimestre","name":"Bimestre","pinned":true,"type":"formula"},{"id":"data","key":"data","name":"Data","type":"date"},{"id":"status","key":"status","name":"Status","options":[{"group":"em_andamento","value":"Rever"},{"group":"a_fazer","value":"Não iniciada"},{"group":"em_andamento","value":"Em exame"},{"group":"em_andamento","value":"Em andamento"},{"group":"concluido","value":"Concluído"},{"group":"concluido","value":"Arquivado"}],"type":"status"},{"id":"tipo","key":"tipo","name":"Tipo","options":[{"value":"Uninter"},{"value":"Inglês"}],"type":"select"},{"id":"notebook_gemini","key":"notebook_gemini","name":"Notebook Gemini","type":"url"},{"id":"apostila_audio","key":"apostila_audio","name":"Apostila/Áudio","type":"url"},{"id":"plano_ensino","key":"plano_ensino","name":"Plano de Ensino","type":"url"},{"id":"livro","key":"livro","name":"Livro","type":"url"},{"id":"material","key":"material","name":"Material","type":"url"},{"id":"area","key":"area","name":"Área","options":[{"value":"Estudos"},{"value":"Profissional"},{"value":"Pessoal"},{"value":"Referências"}],"type":"select"},{"id":"acao","key":"acao","name":"Ação","relationBaseId":6,"relationPropKey":"conteudo","type":"relation"}],"views":[{"filterProp":"status","filterValue":"Em andamento","id":"galeria","name":"Todas as matérias","showProps":["nome","curso","status"],"sortProp":"status","type":"gallery"},{"id":"lista","name":"Todas as matérias","showProps":["nome","status","tipo"],"type":"list"},{"groupOrder":["Em andamento","Rever","Não iniciada","Em exame","Concluído","Arquivado"],"groupProp":"status","id":"quadro","name":"Quadro","showProps":["nome","curso","tipo"],"type":"board"}],"templates":[{"icon":"📓","id":"aula","name":"Aula","props":{"status":"Em andamento"}}]},{"id":6,"name":"All In One","color":"#787774","icon":"🗃️","properties":[{"id":"nome","key":"nome","name":"Nome","type":"title"},{"id":"conteudo","key":"conteudo","name":"Conteúdo","relationBaseId":5,"relationPropKey":"acao","type":"relation"},{"id":"curso","key":"curso","name":"Curso","rollup":{"relationKey":"conteudo","targetKey":"tipo"},"type":"rollup"},{"id":"inicio","key":"inicio","name":"Início","type":"datetime"},{"id":"entrega","key":"entrega","name":"Entrega","type":"date"},{"formula":{"endKey":"entrega","kind":"prazo","startKey":"inicio","statusKey":"status"},"id":"sinalizacao","key":"sinalizacao","name":"Sinalização do prazo","type":"formula"},{"defaultValue":"Não iniciada","id":"status","key":"status","name":"Status","options":[{"group":"a_fazer","value":"Não iniciada"},{"group":"em_andamento","value":"Em andamento"},{"group":"concluido","value":"Concluído"}],"type":"status"},{"id":"tipo","key":"tipo","name":"Tipo","options":[{"value":"Prova Online"},{"value":"Aula"},{"value":"Trabalho"},{"value":"Aula Ao Vivo"},{"value":"Prova Presencial"}],"type":"select"},{"id":"area","key":"area","name":"Área","options":[{"value":"Estudos"},{"value":"Profissional"},{"value":"Pessoal"},{"value":"Referências"}],"type":"select"},{"id":"responsavel","key":"responsavel","name":"Responsável","type":"person"}],"views":[],"templates":[{"icon":"💻","id":"prova-online","name":"Prova Online","props":{"area":"Estudos","status":"Não iniciada","tipo":"Prova Online"}},{"icon":"📕","id":"aula","name":"Aula","props":{"area":"Estudos","status":"Não iniciada","tipo":"Aula"}},{"icon":"🖊️","id":"trabalho","name":"Trabalho","props":{"area":"Estudos","status":"Não iniciada","tipo":"Trabalho"}},{"icon":"📹","id":"aula-ao-vivo","name":"Aula Ao Vivo","props":{"area":"Estudos","status":"Não iniciada","tipo":"Aula Ao Vivo"}},{"icon":"🎓","id":"prova-presencial","name":"Prova Presencial","props":{"area":"Estudos","status":"Não iniciada","tipo":"Prova Presencial"}}]},{"id":7,"name":"Nova fonte de dados","color":"#787774","icon":null,"properties":[{"id":"name","key":"name","name":"Name","type":"title"}],"views":[],"templates":[]},{"id":8,"name":"Nova base","color":"#787774","icon":"line:database","properties":[{"id":"nome","key":"nome","name":"Nome","type":"title"},{"defaultValue":"Não iniciada","id":"status","key":"status","name":"Status","options":[{"group":"a_fazer","value":"Não iniciada"},{"group":"em_andamento","value":"Em andamento"},{"group":"em_andamento","value":"Rever"},{"group":"concluido","value":"Concluído"},{"group":"concluido","value":"Arquivado"}],"type":"status"},{"id":"data","key":"data","name":"Data","type":"date"},{"id":"tipo","key":"tipo","name":"Tipo","options":[{"value":"Trabalho"},{"value":"Prova"},{"value":"Estudos"},{"value":"Pessoal"}],"type":"select"},{"id":"notas","key":"notas","name":"Notas","type":"text"}],"views":[{"id":"tabela","name":"Tabela","showProps":["nome","status","data","tipo","notas"],"type":"table"},{"groupOrder":["Não iniciada","Em andamento","Rever","Concluído","Arquivado"],"groupProp":"status","id":"quadro","name":"Quadro","showProps":["data","tipo"],"type":"board"},{"id":"galeria","name":"Galeria","showProps":["status","data","tipo"],"type":"gallery"},{"id":"lista","name":"Lista","showProps":["status","data"],"type":"list"}],"templates":[]}],"items":[],"relations":[],"boards":[],"settings":{"autoReview":true,"calendarShow":{"events":true,"notes":true,"tasks":true},"calendarView":"mes","colorMode":"claro","homeCalView":"3dias","homeSections":{"hidden":["revisoes","sugestoes"],"order":["hoje","revisoes","calendario","prazos","acessos","sugestoes"]},"navOrder":["inicio","tarefas","calendario","revisoes","notas","bases","quadros","grafo","temas"],"navPinned":["calendario","revisoes","tarefas","inicio","notas"],"quickLinks":{"added":[],"order":null,"removed":[]},"viewSavedAt":null},"reviews":{"sets":[],"cards":[],"attempts":[],"topics":[]},"calendars":[{"id":"cal-padrao","name":"Pessoal","color":"azul"}],"events":[],"taskLists":[{"id":"lista-padrao","title":"Tarefas"}],"tasks":[]};
+const SEED = /*__SEED__*/{"version":2,"exportedAt":null,"bases":[{"id":1,"name":"Projetos","color":"#171717","icon":null,"properties":[],"views":[],"templates":[]},{"id":2,"name":"Notas","color":"#787774","icon":null,"properties":[],"views":[],"templates":[]},{"id":3,"name":"Áreas e pessoas","color":"#787774","icon":null,"properties":[],"views":[],"templates":[]}],"items":[],"relations":[],"boards":[],"settings":{"autoReview":true,"calendarShow":{"events":true,"notes":true,"tasks":true},"calendarView":"mes","colorMode":"claro","homeCalView":"3dias","homeSections":{"hidden":[],"order":["hoje","calendario","prazos","acessos","revisoes","sugestoes"]},"navOrder":["inicio","notas","calendario","revisoes","tarefas","bases","quadros","grafo","temas"],"navPinned":["inicio","notas","calendario","revisoes","tarefas"],"quickLinks":{"added":[],"order":null,"removed":[]},"viewSavedAt":null},"reviews":{"sets":[],"cards":[],"attempts":[],"topics":[]},"inbox":[],"calendars":[{"id":"cal-padrao","name":"Pessoal","color":"azul"}],"events":[],"taskLists":[{"id":"lista-padrao","title":"Tarefas"}],"tasks":[]};
 /* ============ Constantes ============ */
 const LS_KEY='calendario-anotacoes-publico-v1';
 const PASTEL={cinza:['#787774','#F1F1EF'],marrom:['#9F6B53','#F4EEEE'],laranja:['#D9730D','#FBECDD'],amarelo:['#CB912F','#FBF3DB'],verde:['#448361','#EDF3EC'],azul:['#337EA9','#E7F3F8'],roxo:['#9065B0','#F6F3F9'],rosa:['#C14C8A','#FAF1F5'],vermelho:['#D44C47','#FDEBEC']};
@@ -647,11 +647,7 @@ const NAVS={inicio:'Início',notas:'Páginas',calendario:'Calendário',revisoes:
 const STATUS_LABEL={sem_status:'Sem status',a_fazer:'A fazer',em_andamento:'Em andamento',concluido:'Concluído'};
 const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
-const QL_DEFAULTS=[
- {id:'elevenreader',name:'ElevenReader',url:'https://elevenreader.io'},
- {id:'gdrive',name:'Google Drive',url:'https://drive.google.com'},
- {id:'agenda',name:'Google Agenda',url:'https://calendar.google.com'},
- {id:'gtasks',name:'Google Tasks',url:'https://tasks.google.com'}];
+const QL_DEFAULTS=[]; /* nenhum acesso pessoal embutido: cada conta adiciona os seus */
 const HOME_SECTIONS={hoje:'Hoje',calendario:'Calendário',prazos:'Próximos prazos',acessos:'Acessos rápidos',revisoes:'Revisões de hoje',sugestoes:'Sugestões de notas'};
 const ICON_PATHS={
  home:'M3 11l9-8 9 8M5 9v11h14V9M9 20v-6h6v6',page:'M6 2h9l5 5v15H6zM14 2v6h6',cal:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
@@ -753,10 +749,12 @@ function normalize(st){
  st.calendars.forEach(c=>{c.name=c.name||c.title||'Calendário';c.title=c.title||c.name});
  st.taskLists.forEach(l=>{l.title=l.title||l.name||'Tarefas';l.name=l.name||l.title});
  st.tasks.forEach(t=>{if(!Array.isArray(t.reminders))t.reminders=[];if(!Array.isArray(t.tags))t.tags=[];
+  if(t.googleId)t.source='google';else if(/^(task|gtask)-\d+$/.test(String(t.id))||t.source==='google')t._mirror=true;
   if(!t.due&&t.date)t.due=String(t.date).slice(0,10);
   if(t.status==='concluido'||t.done===true)t.status='completed';else if(t.status==='a_fazer'||t.status==='em_andamento'||!t.status)t.status='needsAction';
   if(!t.kanban)t.kanban=t.status==='completed'?'concluido':'a_fazer';t.done=t.status==='completed';if(t.parentId===undefined)t.parentId=null});
  st.events.forEach(ev=>{if(!Array.isArray(ev.reminders))ev.reminders=[];
+  if(ev.googleId)ev.source='google';else if(/^ev-\d+$/.test(String(ev.id))||ev.source==='google')ev._mirror=true;
   if(!ev.startAt&&ev.date)ev.startAt=String(ev.date).slice(0,10)+'T'+(ev.startTime||ev.time||'00:00');
   if(!ev.endAt&&(ev.endDate||ev.date))ev.endAt=String(ev.endDate||ev.date).slice(0,10)+'T'+(ev.endTime||ev.startTime||ev.time||'00:00');
   if(ev.allDay===undefined)ev.allDay=!(ev.startTime||ev.time);
@@ -764,21 +762,60 @@ function normalize(st){
  st.inbox.forEach(c=>{c.text=c.text||'';if(!Array.isArray(c.tags))c.tags=[]});
  st.bases.forEach(b=>{b.properties=Array.isArray(b.properties)?b.properties:[];b.views=b.views||[];b.templates=b.templates||[]});
  st.boards.forEach(b=>{b.elements=Array.isArray(b.elements)?b.elements:[]});
+ /* contas criadas com o padrão antigo (estrutura pessoal vazia) são limpas;
+    quem tem itens nessas bases não perde nada */
+ if(!st.items.length){const legacySeedBases={4:'Cursos',5:'Matérias',6:'All In One',7:'Nova fonte de dados',8:'Nova base'};
+  st.bases=st.bases.filter(b=>legacySeedBases[b.id]!==b.name)}
  if(!st.calendars.length)st.calendars=e.calendars;
  if(!st.taskLists.length)st.taskLists=e.taskLists;
  return st;
 }
 let S;
-try{const raw=localStorage.getItem(LS_KEY);S=normalize(raw?JSON.parse(raw):(SEED?JSON.parse(JSON.stringify(SEED)):emptyState()));
- if(!raw)localStorage.setItem(LS_KEY,JSON.stringify(S));}
-catch(err){S=normalize(SEED?JSON.parse(JSON.stringify(SEED)):emptyState())}
-function emitStateChanged(source){try{window.dispatchEvent(new CustomEvent('app-state-changed',{detail:{state:JSON.parse(JSON.stringify(S)),source:source||'local'}}))}catch(e){}}
-const save=debounce(()=>{try{localStorage.setItem(LS_KEY,JSON.stringify(S));emitStateChanged('local')}catch(e){toast('Não foi possível salvar neste navegador (armazenamento cheio?)')}},250);
-function saveNow(source){try{localStorage.setItem(LS_KEY,JSON.stringify(S));emitStateChanged(source||'local')}catch(e){}}
+/* Isolamento multiusuário: cada conta tem sua própria cópia local
+   (LS_KEY:user-<id>) e o modo sem conta usa LS_KEY:guest. A chave antiga
+   sem dono (LS_KEY) é ignorada de propósito — ela podia conter dados de
+   outra pessoa neste navegador e nunca deve aparecer para visitante ou
+   para outra conta. */
+let currentOwnerId=null;
+function storageKey(ownerId){return LS_KEY+':'+(ownerId?'user-'+ownerId:'guest')}
+function loadStateFor(ownerId){
+ try{const raw=localStorage.getItem(storageKey(ownerId));
+  const st=normalize(raw?JSON.parse(raw):(SEED?JSON.parse(JSON.stringify(SEED)):emptyState()));
+  if(!raw)localStorage.setItem(storageKey(ownerId),JSON.stringify(st));
+  return st;}
+ catch(err){return normalize(SEED?JSON.parse(JSON.stringify(SEED)):emptyState())}
+}
+S=loadStateFor(null);
+function emitStateChanged(source){try{window.dispatchEvent(new CustomEvent('app-state-changed',{detail:{state:JSON.parse(JSON.stringify(S)),source:source||'local',ownerId:currentOwnerId}}))}catch(e){}}
+let saveTimer=null;
+function save(){const owner=currentOwnerId,snap=JSON.stringify(S);clearTimeout(saveTimer);
+ saveTimer=setTimeout(()=>{try{localStorage.setItem(storageKey(owner),snap);
+  if(owner===currentOwnerId)emitStateChanged('local')}catch(e){toast('Não foi possível salvar neste navegador (armazenamento cheio?)')}},250)}
+function saveNow(source){try{localStorage.setItem(storageKey(currentOwnerId),JSON.stringify(S));emitStateChanged(source||'local')}catch(e){}}
 /* Hooks para a camada de dados (Supabase/Google, outro agente). Sem config, o app segue 100% local. */
 window.AppState={
  getState(){return JSON.parse(JSON.stringify(S))},
- setState(state,opts){opts=opts||{};S=normalize(JSON.parse(JSON.stringify(state||{})));saveNow(opts.source||'external');if(opts.render!==false&&typeof render==='function')render()}
+ getOwner(){return currentOwnerId},
+ /* Troca a conta ativa: grava o estado atual na chave do dono anterior e
+    carrega só a cópia local do novo dono (ou o padrão genérico). Logout
+    (ownerId null) volta ao modo local limpo, sem mostrar dados da conta. */
+ setOwner(ownerId){
+  const next=ownerId?String(ownerId):null;
+  if(next===currentOwnerId)return false;
+  try{localStorage.setItem(storageKey(currentOwnerId),JSON.stringify(S))}catch(e){}
+  currentOwnerId=next;
+  S=loadStateFor(next);
+  try{UI.view='inicio';UI.pageId=null;UI.boardId=null;UI.theme=null;UI.history=[];UI.reviewSession=null}catch(e){}
+  ['#modal-root','#sheet-root'].forEach(sel=>{const el=$(sel);if(el)el.innerHTML=''});
+  const menu=$('#menu');if(menu)menu.hidden=true;
+  try{applyTheme()}catch(e){}
+  if(typeof render==='function')render();
+  return true;
+ },
+ setState(state,opts){opts=opts||{};
+  if(opts.ownerId!==undefined&&(opts.ownerId?String(opts.ownerId):null)!==currentOwnerId)return false;
+  S=normalize(JSON.parse(JSON.stringify(state||{})));saveNow(opts.source||'external');
+  if(opts.render!==false&&typeof render==='function')render();return true}
 };
 /* UI transitória */
 const UI={view:'inicio',pageId:null,boardId:null,theme:null,history:[],pagesFilter:'todas',pagesSearch:'',pagesFilterOpen:false,pagesBase:'',pagesStatus:'',pagesTag:'',pagesSort:'atualizadas',
@@ -1131,7 +1168,7 @@ function viewHome(){
   '<div class="row wrap" style="margin-top:10px"><button class="btn sm" data-action="new-page-menu">'+icon('plus')+'Nota</button><button class="btn sm" data-action="new-task">'+icon('plus')+'Tarefa</button><button class="btn sm" data-action="new-event">'+icon('plus')+'Evento</button></div>';
  const upcoming=calItems(t0,addDays(t0,30)).filter(i=>todayStr(i.date)!==todayStr()).slice(0,8);
  const prazos=upcoming.length?upcoming.map(ci=>ci.kind==='task'?taskRow(ci.task):ci.kind==='event'?eventRow(ci):noteRow(ci.item)).join(''):'<p class="mut small" style="padding:0 8px">Nenhum prazo nos próximos 30 dias.</p>';
- const acessos='<div class="qlinks">'+quickLinks().map(q=>{let host='';try{host=new URL(q.url).hostname.replace(/^www\./,'')}catch(e){host=q.url}return '<div class="row" style="min-width:0"><a class="qlink" href="'+esc(q.url)+'" target="_blank" rel="noopener" style="flex:1;text-decoration:none">'+faviconHtml(q.url)+'<span style="flex:1;min-width:0"><span class="qname">'+esc(q.name)+'</span><span class="qsub">'+esc(host)+'</span></span></a><button class="iconbtn" style="width:28px;height:28px" data-action="ql-remove" data-id="'+q.id+'" title="Remover acesso">'+icon('x')+'</button></div>'}).join('')+'</div>'+
+ const acessos=(quickLinks().length?'':'<p class="mut small" style="padding:0 8px">Nenhum acesso rápido ainda. Adicione os seus.</p>')+'<div class="qlinks">'+quickLinks().map(q=>{let host='';try{host=new URL(q.url).hostname.replace(/^www\./,'')}catch(e){host=q.url}return '<div class="row" style="min-width:0"><a class="qlink" href="'+esc(q.url)+'" target="_blank" rel="noopener" style="flex:1;text-decoration:none">'+faviconHtml(q.url)+'<span style="flex:1;min-width:0"><span class="qname">'+esc(q.name)+'</span><span class="qsub">'+esc(host)+'</span></span></a><button class="iconbtn" style="width:28px;height:28px" data-action="ql-remove" data-id="'+q.id+'" title="Remover acesso">'+icon('x')+'</button></div>'}).join('')+'</div>'+
   '<button class="btn sm" style="margin-top:8px" data-action="ql-add">'+icon('plus')+'Adicionar acesso</button>';
  const dueSets=S.reviews.sets.filter(s=>!s.dueDate||s.dueDate<=todayStr());
  const revisoes=dueSets.length?dueSets.slice(0,6).map(s=>reviewSetRow(s)).join(''):'<p class="mut small" style="padding:0 8px">Nenhuma revisão vencendo hoje.</p>';
@@ -1864,7 +1901,7 @@ function viewSettings(){
  const secRows=secOrder.map(id=>'<div class="listrow"><span style="flex:1">'+esc(HOME_SECTIONS[id])+'</span><label class="row small" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="sec-visible" data-id="'+id+'" '+(!(st.homeSections.hidden||[]).includes(id)?'checked':'')+'>visível no Início</label><button class="iconbtn" data-action="sec-move" data-id="'+id+'" data-dir="-1" title="Mover para cima">'+icon('back')+'</button><button class="iconbtn" data-action="sec-move" data-id="'+id+'" data-dir="1" title="Mover para baixo" style="transform:rotate(180deg)">'+icon('back')+'</button></div>').join('');
  const qlRows=quickLinks().map(q=>'<div class="listrow"><span style="flex:1">'+esc(q.name)+' <span class="small mut">'+esc(q.url)+'</span></span><button class="iconbtn" data-action="ql-move" data-id="'+q.id+'" data-dir="-1" title="Subir">'+icon('back')+'</button><button class="iconbtn" data-action="ql-move" data-id="'+q.id+'" data-dir="1" title="Descer" style="transform:rotate(180deg)">'+icon('back')+'</button><button class="btn sm" data-action="ql-remove" data-id="'+q.id+'">Remover</button></div>').join('');
  return '<div class="doc"><div class="pagehead"><h1>Configurações</h1></div>'+
-  '<div class="notice" style="margin-bottom:24px"><strong>Versão pública.</strong> Sem conta, seus dados ficam salvos só neste navegador. Para sincronizar entre aparelhos, gerar links de leitura e conectar Google Agenda/Tasks, use o ícone de nuvem no topo.</div>'+
+  '<div class="notice" style="margin-bottom:24px"><strong>Versão pública.</strong> Cada conta vê só os próprios dados. Sem conta, você está no modo local deste navegador, separado das contas. Para sincronizar entre aparelhos, gerar links de leitura e conectar Google Agenda/Tasks, entre pelo ícone de nuvem no topo.</div>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Aparência</h2>'+
   '<div class="setrow"><span>Tema</span><span class="seg"><button class="'+(st.colorMode!=='escuro'?'on':'')+'" data-action="set-theme" data-mode="claro">Claro</button><button class="'+(st.colorMode==='escuro'?'on':'')+'" data-action="set-theme" data-mode="escuro">Escuro</button><button class="'+(st.colorMode==='sistema'?'on':'')+'" data-action="set-theme" data-mode="sistema">Sistema</button></span></div>'+
   '<div class="setrow"><span>Visualização</span><span class="row wrap"><span class="small mut">Para salvar, toque no ícone de salvar lá em cima, do lado da seta de voltar: ele fixa seções, ordem, calendários, menu e tema exatamente como estão.</span>'+(st.viewSavedAt?'<span class="small mut">Último salvamento: '+esc(fmtDate(st.viewSavedAt))+' '+esc(fmtTime(st.viewSavedAt))+'</span>':'')+'</span></div>'+
@@ -2099,7 +2136,7 @@ document.addEventListener('click',e=>{
     allDay,calendarId:$('#ev-cal').value,recurrence:$('#ev-rec').value||null,
     location:$('#ev-loc').value.trim(),description:$('#ev-desc').value,reminders:readReminders()};
    if(id)Object.assign(S.events.find(x=>x.id===id),data);else S.events.push(Object.assign({id:uid()},data));
-   save();closeModal();render();toast('Evento salvo.');if(window.GoogleAPI&&localStorage.getItem('ca-google-connected')==='1')GoogleAPI.syncNow({silent:true,auto:true}).catch(()=>{});break}
+   save();closeModal();render();toast('Evento salvo. Enviando ao Google Agenda…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
   case 'delete-event':{const ev=S.events.find(x=>x.id===id);if(ev)ev.deletedAt=new Date().toISOString();save();closeModal();render();toast('Evento movido para a lixeira.');break}
   case 'new-task':closeMenu();taskModal(el.dataset.kanban?{kanban:el.dataset.kanban}:null,el.dataset.date);break;
   case 'edit-task':taskModal(S.tasks.find(x=>x.id===id));break;
@@ -2108,7 +2145,7 @@ document.addEventListener('click',e=>{
     notes:$('#tk-notes').value,kanban,status:kanban==='concluido'?'completed':'needsAction',reminders:readReminders()};
    if(id)Object.assign(S.tasks.find(x=>x.id===id),data);
    else S.tasks.push(Object.assign({id:uid(),parentId:null},data));
-   save();closeModal();render();toast('Tarefa salva.');if(window.GoogleAPI&&localStorage.getItem('ca-google-connected')==='1')GoogleAPI.syncNow({silent:true,auto:true}).catch(()=>{});break}
+   save();closeModal();render();toast('Tarefa salva. Enviando ao Google Tasks…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
   case 'delete-task':{const t=S.tasks.find(x=>x.id===id);if(t)t.deletedAt=new Date().toISOString();save();closeModal();render();toast('Tarefa movida para a lixeira.');break}
   case 'toggle-task':e.stopPropagation();{const t=S.tasks.find(x=>x.id===id);
    t.status=t.status==='completed'?'needsAction':'completed';
@@ -2243,7 +2280,7 @@ document.addEventListener('click',e=>{
    downloadBlob(JSON.stringify(data,null,2),'calendario-e-anotacoes.json');toast('JSON exportado.');break}
   case 'download-html':downloadHtml();break;
   case 'restore-original':confirmModal('Restaurar dados originais','Isso apaga todas as edições feitas neste navegador e volta aos dados embutidos neste arquivo. Continuar?','confirm-restore');break;
-  case 'confirm-restore':localStorage.removeItem(LS_KEY);location.reload();break;
+  case 'confirm-restore':localStorage.removeItem(storageKey(currentOwnerId));location.reload();break;
   /* Lembretes / caixa de entrada / lixeira / compartilhar */
   case 'rem-add':{const list=$('#rem-list');if(list)list.insertAdjacentHTML('beforeend',reminderRowHtml({method:'popup',minutes:30}));break}
   case 'rem-remove':{const row=el.closest('.rem-row');if(row)row.remove();break}
@@ -3061,6 +3098,6 @@ window.__enhanceControls=enhanceControls;
 
 render();
 </script>
-<script src="cloud.js?v=20261217-1748"></script>
+<script src="cloud.js?v=20261217-1805"></script>
 </body>
 </html>
