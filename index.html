@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calendário e Anotações</title>
-<script src="config.js?v=20261217-1805"></script>
+<script src="config.js?v=20261217-1810"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -730,6 +730,8 @@ function emptyState(){return{version:2,exportedAt:null,bases:[],items:[],relatio
  reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],
  calendars:[{id:'cal-padrao',name:'Pessoal',color:'azul'}],events:[],
  taskLists:[{id:'lista-padrao',title:'Tarefas'}],tasks:[]}}
+function markLocalCreate(x){const now=new Date().toISOString();x._origin='local-create';x._googleUpload='pending';x._clientMutationId=String(x.id);x._localCreatedAt=now;return x}
+function isMirrorLocal(x,kind){return !!(x&&!x.googleId&&(x._mirror||x.source==='google'||(kind==='task'?/^(task|gtask)-\d+$/:kind==='event'?/^ev-\d+$/: /^(ev|task|gtask)-\d+$/).test(String(x.id))))}
 function normalize(st){
  const e=emptyState();st=st&&typeof st==='object'?st:{};
  for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox'])if(!Array.isArray(st[k]))st[k]=e[k];
@@ -749,12 +751,16 @@ function normalize(st){
  st.calendars.forEach(c=>{c.name=c.name||c.title||'Calendário';c.title=c.title||c.name});
  st.taskLists.forEach(l=>{l.title=l.title||l.name||'Tarefas';l.name=l.name||l.title});
  st.tasks.forEach(t=>{if(!Array.isArray(t.reminders))t.reminders=[];if(!Array.isArray(t.tags))t.tags=[];
-  if(t.googleId)t.source='google';else if(/^(task|gtask)-\d+$/.test(String(t.id))||t.source==='google')t._mirror=true;
+  if(t.googleId){t.source='google';t._googleUpload='uploaded'}else if(/^(task|gtask)-\d+$/.test(String(t.id))||t.source==='google'){t._mirror=true;t._origin=t._origin||'mirror';t._googleUpload='blocked-mirror'}
+  else if(t._origin==='import')t._googleUpload='blocked-import';
+  else if(!(t._origin==='local-create'&&t._clientMutationId&&(t._googleUpload==='pending'||t._googleUpload==='sending'))){t._googleUpload='held-unknown-origin'}
   if(!t.due&&t.date)t.due=String(t.date).slice(0,10);
   if(t.status==='concluido'||t.done===true)t.status='completed';else if(t.status==='a_fazer'||t.status==='em_andamento'||!t.status)t.status='needsAction';
   if(!t.kanban)t.kanban=t.status==='completed'?'concluido':'a_fazer';t.done=t.status==='completed';if(t.parentId===undefined)t.parentId=null});
  st.events.forEach(ev=>{if(!Array.isArray(ev.reminders))ev.reminders=[];
-  if(ev.googleId)ev.source='google';else if(/^ev-\d+$/.test(String(ev.id))||ev.source==='google')ev._mirror=true;
+  if(ev.googleId){ev.source='google';ev._googleUpload='uploaded'}else if(/^ev-\d+$/.test(String(ev.id))||ev.source==='google'){ev._mirror=true;ev._origin=ev._origin||'mirror';ev._googleUpload='blocked-mirror'}
+  else if(ev._origin==='import')ev._googleUpload='blocked-import';
+  else if(!(ev._origin==='local-create'&&ev._clientMutationId&&(ev._googleUpload==='pending'||ev._googleUpload==='sending'))){ev._googleUpload='held-unknown-origin'}
   if(!ev.startAt&&ev.date)ev.startAt=String(ev.date).slice(0,10)+'T'+(ev.startTime||ev.time||'00:00');
   if(!ev.endAt&&(ev.endDate||ev.date))ev.endAt=String(ev.endDate||ev.date).slice(0,10)+'T'+(ev.endTime||ev.startTime||ev.time||'00:00');
   if(ev.allDay===undefined)ev.allDay=!(ev.startTime||ev.time);
@@ -1993,7 +1999,7 @@ function downloadBlob(content,name,type){
 }
 function importJsonFile(e){
  const f=e.target.files[0];if(!f)return;
- f.text().then(txt=>{try{const data=JSON.parse(txt);S=normalize(data);saveNow();UI.history=[];go('inicio',{replace:true});toast('Dados importados com sucesso.')}
+ f.text().then(txt=>{try{const data=JSON.parse(txt);['tasks','events'].forEach(k=>{(data[k]||[]).forEach(x=>{if(!x.googleId){x._origin='import';x._googleUpload='blocked-import';delete x._clientMutationId}})});S=normalize(data);saveNow();UI.history=[];go('inicio',{replace:true});toast('Dados importados com sucesso.')}
  catch(err){toast('Arquivo inválido: não consegui ler o JSON.')}});
 }
 document.addEventListener('click',e=>{
@@ -2135,7 +2141,7 @@ document.addEventListener('click',e=>{
    const data={title:$('#ev-title').value.trim()||'Evento',startAt,endAt,
     allDay,calendarId:$('#ev-cal').value,recurrence:$('#ev-rec').value||null,
     location:$('#ev-loc').value.trim(),description:$('#ev-desc').value,reminders:readReminders()};
-   if(id)Object.assign(S.events.find(x=>x.id===id),data);else S.events.push(Object.assign({id:uid()},data));
+   if(id){const _ev=S.events.find(x=>x.id===id);Object.assign(_ev,data);if(_ev&&!_ev.googleId&&!isMirrorLocal(_ev,'event')&&_ev._origin!=='import'&&_ev._googleUpload==='held-unknown-origin')markLocalCreate(_ev)}else S.events.push(markLocalCreate(Object.assign({id:uid()},data)));
    save();closeModal();render();toast('Evento salvo. Enviando ao Google Agenda…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
   case 'delete-event':{const ev=S.events.find(x=>x.id===id);if(ev)ev.deletedAt=new Date().toISOString();save();closeModal();render();toast('Evento movido para a lixeira.');break}
   case 'new-task':closeMenu();taskModal(el.dataset.kanban?{kanban:el.dataset.kanban}:null,el.dataset.date);break;
@@ -2143,8 +2149,8 @@ document.addEventListener('click',e=>{
   case 'save-task':{const kanban=$('#tk-kanban').value;
    const data={title:$('#tk-title').value.trim()||'Tarefa',due:$('#tk-due').value||null,time:$('#tk-time').value||null,listId:$('#tk-list').value,
     notes:$('#tk-notes').value,kanban,status:kanban==='concluido'?'completed':'needsAction',reminders:readReminders()};
-   if(id)Object.assign(S.tasks.find(x=>x.id===id),data);
-   else S.tasks.push(Object.assign({id:uid(),parentId:null},data));
+   if(id){const _tk=S.tasks.find(x=>x.id===id);Object.assign(_tk,data);if(_tk&&!_tk.googleId&&!isMirrorLocal(_tk,'task')&&_tk._origin!=='import'&&_tk._googleUpload==='held-unknown-origin')markLocalCreate(_tk)}
+   else S.tasks.push(markLocalCreate(Object.assign({id:uid(),parentId:null},data)));
    save();closeModal();render();toast('Tarefa salva. Enviando ao Google Tasks…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
   case 'delete-task':{const t=S.tasks.find(x=>x.id===id);if(t)t.deletedAt=new Date().toISOString();save();closeModal();render();toast('Tarefa movida para a lixeira.');break}
   case 'toggle-task':e.stopPropagation();{const t=S.tasks.find(x=>x.id===id);
@@ -2156,7 +2162,7 @@ document.addEventListener('click',e=>{
   case 'pages-filter-toggle':UI.pagesFilterOpen=!UI.pagesFilterOpen;render();break;
   case 'pages-filter-clear':UI.pagesFilter='todas';UI.pagesBase='';UI.pagesStatus='';UI.pagesTag='';render();break;
   case 'task-quick-add':{const inp=$('#task-quick');const title=inp?inp.value.trim():'';if(!title){toast('Dê um título para a tarefa.');break}
-   S.tasks.push({id:uid(),title,notes:'',due:($('#task-quick-date')||{}).value||'',time:($('#task-quick-time')||{}).value||null,status:'needsAction',kanban:'a_fazer',listId:(S.taskLists[0]||{}).id,reminders:[],tags:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});
+   S.tasks.push(markLocalCreate({id:uid(),title,notes:'',due:($('#task-quick-date')||{}).value||'',time:($('#task-quick-time')||{}).value||null,status:'needsAction',kanban:'a_fazer',listId:(S.taskLists[0]||{}).id,reminders:[],tags:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
    save();render();toast('Tarefa adicionada.');break}
   case 'ql-move':{const list=quickLinks();const i=list.findIndex(x=>x.id===id),j=i+Number(el.dataset.dir);
    if(i>=0&&j>=0&&j<list.length){[list[i],list[j]]=[list[j],list[i]];S.settings.quickLinks.order=list.map(x=>x.id);save();render()}break}
@@ -2301,9 +2307,9 @@ document.addEventListener('click',e=>{
    const title=$('#cat-title').value.trim()||String(c.text||'').split('\n')[0]||'Sem título';
    const type=$('#cat-type').value,date=$('#cat-date').value||null,catTime=($('#cat-time')||{}).value||null;
    const tags=[...new Set([...$('#cat-tags').value.split(',').map(t=>t.trim().replace(/^@/,'')).filter(Boolean),...extractTags(c.text)])];
-   if(type==='task'){S.tasks.push({id:uid(),parentId:null,title,due:date,time:catTime,listId:(S.taskLists[0]||{}).id,notes:c.text,tags,kanban:'a_fazer',status:'needsAction',reminders:[],deletedAt:null});toast('Captura virou tarefa.')}
+   if(type==='task'){S.tasks.push(markLocalCreate({id:uid(),parentId:null,title,due:date,time:catTime,listId:(S.taskLists[0]||{}).id,notes:c.text,tags,kanban:'a_fazer',status:'needsAction',reminders:[],deletedAt:null}));toast('Captura virou tarefa.')}
    else if(type==='event'){const day=date||todayStr();
-    S.events.push({id:uid(),title,startAt:day+'T'+(catTime||'09:00'),endAt:day+'T'+(catTime?String(Number(catTime.slice(0,2))+1).padStart(2,'0')+catTime.slice(2):'10:00'),allDay:false,calendarId:(S.calendars[0]||{}).id,description:c.text,location:'',recurrence:null,tags,reminders:[],deletedAt:null});toast('Captura virou evento.')}
+    S.events.push(markLocalCreate({id:uid(),title,startAt:day+'T'+(catTime||'09:00'),endAt:day+'T'+(catTime?String(Number(catTime.slice(0,2))+1).padStart(2,'0')+catTime.slice(2):'10:00'),allDay:false,calendarId:(S.calendars[0]||{}).id,description:c.text,location:'',recurrence:null,tags,reminders:[],deletedAt:null}));toast('Captura virou evento.')}
    else{const base=baseById($('#cat-base').value||null);const baseId=base?base.id:null;const st=$('#cat-status').value;
     const it=newItem({title,baseId,icon:base?base.icon||null:null,date,tags,blocks:[{id:uid(),type:'text',text:c.text}]});
     if(base)base.properties.forEach(pr=>{if(pr.defaultValue!=null)it.props[pr.key]=pr.defaultValue});
@@ -2870,9 +2876,9 @@ document.addEventListener('click',e=>{
  else if(a==='sel-task'||a==='sel-event'){const txt=String(getSelection()).trim();hideSelbar();
   const it=itemById(UI.pageId);const note=it?'Da página [['+(it.title||'Sem título')+']]':'';
   if(a==='sel-task'){const t={id:uid(),parentId:null,title:txt,due:null,listId:(S.taskLists[0]||{}).id,notes:note,kanban:'a_fazer',status:'needsAction',reminders:[],sourceItemId:UI.pageId};
-   S.tasks.push(t);save();render();taskModal(t)}
+   S.tasks.push(markLocalCreate(t));save();render();taskModal(t)}
   else{const ev={id:uid(),title:txt,startAt:todayStr()+'T09:00',endAt:todayStr()+'T10:00',allDay:false,calendarId:(S.calendars[0]||{}).id,description:note,location:'',recurrence:null,reminders:[],sourceItemId:UI.pageId};
-   S.events.push(ev);save();render();eventModal(ev)}}
+   S.events.push(markLocalCreate(ev));save();render();eventModal(ev)}}
  else if(a==='arq-save'){const it=itemById(el.dataset.item);const b=it.blocks.find(x=>x.id===el.dataset.block);
   const url=$('#arq-url').value.trim();const f=$('#arq-file').files[0];
   const done=()=>{save();closeModal();render()};
@@ -3098,6 +3104,6 @@ window.__enhanceControls=enhanceControls;
 
 render();
 </script>
-<script src="cloud.js?v=20261217-1805"></script>
+<script src="cloud.js?v=20261217-1810"></script>
 </body>
 </html>
