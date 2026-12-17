@@ -329,9 +329,9 @@
   function openPanel() {
     closePanel();
     var wrap = document.createElement('div'); wrap.id = 'cloud-panel';
-    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px';
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.42);backdrop-filter:blur(3px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;animation:cloudFade .17s ease both'; if(!document.getElementById('cloud-anim')){var st=document.createElement('style');st.id='cloud-anim';st.textContent='@keyframes cloudFade{from{opacity:0}to{opacity:1}}@keyframes cloudIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}@media(max-width:640px){#cloud-panel{align-items:flex-end!important;padding:0!important}#cloud-panel>div{max-width:none!important;border-radius:16px 16px 0 0!important;padding:20px 20px calc(22px + env(safe-area-inset-bottom))!important}}@media(prefers-reduced-motion:reduce){#cloud-panel,#cloud-panel>div{animation-duration:.01ms!important}}';document.head.appendChild(st)}
     var card = document.createElement('div');
-    card.style.cssText = 'background:var(--bg,#fff);color:var(--tx,#111);border:1px solid var(--bd,#ddd);border-radius:8px;max-width:380px;width:100%;padding:20px;font:14px/1.5 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+    card.style.cssText = 'background:var(--bg,#fff);color:var(--tx,#37352f);border:1px solid var(--bd,#e9e9e7);border-radius:10px;box-shadow:0 16px 44px rgba(15,15,15,.18);max-width:400px;width:100%;padding:22px;font:14px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;animation:cloudIn .21s cubic-bezier(.22,.61,.36,1) both';
     var html = '<div style="display:flex;justify-content:space-between;align-items:center"><strong>Conta e sincronização</strong>' +
       '<button id="cloud-close" style="background:none;border:0;font-size:18px;cursor:pointer;color:inherit">×</button></div>';
     if (!hasSupabase && !hasGoogle) {
@@ -341,16 +341,16 @@
     } else {
       if (hasSupabase && !user) {
         html += '<p>Entre para sincronizar suas notas entre aparelhos.</p>' +
-          '<input id="cloud-email" type="email" placeholder="E-mail" style="width:100%;box-sizing:border-box;padding:9px;margin:6px 0;border:1px solid var(--bd,#ccc);border-radius:6px;background:transparent;color:inherit">' +
-          '<input id="cloud-pass" type="password" placeholder="Senha" style="width:100%;box-sizing:border-box;padding:9px;margin:6px 0;border:1px solid var(--bd,#ccc);border-radius:6px;background:transparent;color:inherit">' +
-          '<div style="display:flex;gap:8px;margin-top:8px"><button id="cloud-login" style="flex:1;padding:9px;border-radius:6px;border:0;background:#111;color:#fff;cursor:pointer">Entrar</button>' +
-          '<button id="cloud-signup" style="flex:1;padding:9px;border-radius:6px;border:1px solid var(--bd,#ccc);background:transparent;color:inherit;cursor:pointer">Criar conta</button></div>' +
-          '<button id="cloud-google-login" style="width:100%;padding:9px;margin-top:8px;border-radius:6px;border:1px solid var(--bd,#ccc);background:transparent;color:inherit;cursor:pointer">Entrar com Google</button>';
+          '<input id="cloud-email" type="email" placeholder="E-mail" style="width:100%;box-sizing:border-box;padding:9px;margin:6px 0;border:1px solid var(--bd,#ccc);border-radius:7px;background:transparent;color:inherit">' +
+          '<input id="cloud-pass" type="password" placeholder="Senha" style="width:100%;box-sizing:border-box;padding:9px;margin:6px 0;border:1px solid var(--bd,#ccc);border-radius:7px;background:transparent;color:inherit">' +
+          '<div style="display:flex;gap:8px;margin-top:8px"><button id="cloud-login" style="flex:1;padding:9px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Entrar</button>' +
+          '<button id="cloud-signup" style="flex:1;padding:9px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Criar conta</button></div>' +
+          '<button id="cloud-google-login" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Entrar com Google</button>';
       }
       if (user) html += '<p>Conectado como <strong>' + esc(user.email || '') + '</strong>.</p>' +
-        '<button id="cloud-sync" style="width:100%;padding:9px;border-radius:6px;border:0;background:#111;color:#fff;cursor:pointer">Sincronizar agora</button>' +
-        '<button id="cloud-logout" style="width:100%;padding:9px;margin-top:8px;border-radius:6px;border:1px solid var(--bd,#ccc);background:transparent;color:inherit;cursor:pointer">Sair</button>';
-      if (hasGoogle) html += '<button id="cloud-google" style="width:100%;padding:9px;margin-top:8px;border-radius:6px;border:1px solid var(--bd,#ccc);background:transparent;color:inherit;cursor:pointer">' +
+        '<button id="cloud-sync" style="width:100%;padding:9px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Sincronizar agora</button>' +
+        '<button id="cloud-logout" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Sair</button>';
+      if (hasGoogle) html += '<button id="cloud-google" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">' +
         (googleToken ? 'Sincronizar Google Agenda e Tarefas' : 'Conectar Google Agenda e Tarefas') + '</button>' +
         '<p style="color:var(--mut,#777);font-size:12px">Eventos levam lembretes e recorrência para o Google Agenda. Tarefas do Google não têm lembrete próprio; os lembretes delas ficam no app.</p>';
       html += '<p id="cloud-status" style="color:var(--mut,#777);font-size:12px"></p>';
