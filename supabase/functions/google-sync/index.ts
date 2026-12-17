@@ -204,7 +204,7 @@ function makeContext(deps) {
     ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEYS",
      "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEYS", "GOOGLE_CLIENT_ID",
      "GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_ENCRYPTION_KEY", "CRON_SECRET",
-     "APP_ORIGINS"].map((k) => [k, Deno.env.get(k) || ""]),
+     "APP_ORIGINS", "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "VAPID_SUBJECT"].map((k) => [k, Deno.env.get(k) || ""]),
   ) : {});
   return {
     env,
@@ -1343,6 +1343,330 @@ async function disconnectGoogle(ctx, ownerId) {
   await dbDelete(ctx, "google_credentials", { owner_id: ownerId });
   return { connected: false };
 }
+// ---------------------------------------------------------------------------
+// Notificações no navegador (Web Push) — mesmo cron de 5 em 5 minutos.
+// Lê os lembretes configurados (method "popup") de tarefas, eventos e itens
+// de base do estado salvo (settings.data.appState), respeitando quantidade/
+// unidade (minutes) e o fuso America/Sao_Paulo para datas/horas sem fuso.
+// Deduplicação em push_sent (1 envio por lembrete por aparelho); assinatura
+// expirada (404/410 do serviço de push) é apagada. Sem as chaves VAPID nos
+// secrets, esta parte simplesmente não roda (não quebra a sincronização).
+// Chave privada VAPID: só no secret VAPID_PRIVATE_KEY. Pública: config.js
+// do cliente e secret VAPID_PUBLIC_KEY aqui (para assinar o JWT).
+// ---------------------------------------------------------------------------
+const PUSH_TZ = "America/Sao_Paulo";
+const PUSH_WINDOW_MS = 30 * 60000; // tolera cron atrasado sem reenviar (dedupe)
+
+function b64urlToBytes(s) {
+  const b64 = String(s || "").replace(/-/g, "+").replace(/_/g, "/") +
+    "=".repeat((4 - String(s || "").length % 4) % 4);
+  return base64ToBytes(b64);
+}
+function bytesToB64url(bytes) {
+  return bytesToBase64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function concatBytes(parts) {
+  const total = parts.reduce((n, p) => n + p.length, 0);
+  const out = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { out.set(p, off); off += p.length; }
+  return out;
+}
+// Hora de parede num fuso -> instante UTC (ms). Sem biblioteca: chuta UTC,
+// lê como o fuso enxerga esse instante e corrige pela diferença.
+function zonedWallToUtcMs(y, mo, d, h, mi, s, timeZone) {
+  const guess = Date.UTC(y, mo - 1, d, h, mi, s || 0);
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone, hourCycle: "h23", year: "numeric", month: "2-digit",
+      day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    }).formatToParts(new Date(guess));
+    const get = (t) => Number((parts.find((p) => p.type === t) || {}).value || 0);
+    const seen = Date.UTC(get("year"), get("month") - 1, get("day"),
+      get("hour") % 24, get("minute"), get("second"));
+    return guess + (guess - seen);
+  } catch (_) {
+    return guess + 3 * 3600000; // America/Sao_Paulo é UTC-3 (sem horário de verão)
+  }
+}
+// "2026-12-17" (usa hora padrão), "2026-12-17T20:00" (parede SP) ou ISO com fuso.
+function parseWhenMs(value, defaultTime) {
+  if (value == null || value === "") return null;
+  const str = String(value).trim();
+  let m = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) {
+    const t = String(defaultTime || "09:00").match(/^(\d{1,2}):(\d{2})/) || [0, 9, 0];
+    return zonedWallToUtcMs(+m[1], +m[2], +m[3], +t[1], +t[2], 0, PUSH_TZ);
+  }
+  m = str.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (m) return zonedWallToUtcMs(+m[1], +m[2], +m[3], +m[4], +m[5], +(m[6] || 0), PUSH_TZ);
+  const parsed = Date.parse(str);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+function fmtWhenSp(ms, nowMs) {
+  try {
+    const day = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: PUSH_TZ, day: "2-digit", month: "2-digit",
+    }).format(new Date(ms));
+    const today = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: PUSH_TZ, day: "2-digit", month: "2-digit",
+    }).format(new Date(nowMs));
+    const time = new Intl.DateTimeFormat("pt-BR", {
+      timeZone: PUSH_TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    }).format(new Date(ms));
+    return (day === today ? "hoje" : day) + " às " + time;
+  } catch (_) { return iso(ms); }
+}
+function reminderLeadText(minutes) {
+  const min = Math.max(0, Number(minutes) || 0);
+  if (!min) return "agora";
+  if (min % 10080 === 0) return "em " + (min / 10080) + (min === 10080 ? " semana" : " semanas");
+  if (min % 1440 === 0) return "em " + (min / 1440) + (min === 1440 ? " dia" : " dias");
+  if (min % 60 === 0) return "em " + (min / 60) + (min === 60 ? " hora" : " horas");
+  return "em " + min + (min === 1 ? " minuto" : " minutos");
+}
+// Ocorrências de um evento (simples ou recorrente diária/semanal/mensal)
+// cujo lembrete cai na janela [now-window, now].
+function eventOccurrences(ev, nowMs, maxLeadMs) {
+  const start = parseWhenMs(ev.startAt, ev.allDay ? "09:00" : null);
+  if (start == null) return [];
+  const rec = typeof ev.recurrence === "string" ? ev.recurrence
+    : (ev.recurrence && ev.recurrence.freq) || null;
+  const from = nowMs - PUSH_WINDOW_MS;
+  const to = nowMs + maxLeadMs;
+  if (!rec || rec === "none") return start >= from && start <= to ? [start] : [];
+  const out = [];
+  let cur = start, guard = 0;
+  // Pula direto para perto da janela em recorrências antigas.
+  const stepMs = rec === "daily" || rec === "diaria" ? 86400000
+    : rec === "weekly" || rec === "semanal" ? 7 * 86400000 : null;
+  if (stepMs && cur < from) cur += Math.floor((from - cur) / stepMs) * stepMs;
+  while (cur <= to && guard++ < 500) {
+    if (cur >= from) out.push(cur);
+    if (rec === "daily" || rec === "diaria") cur += 86400000;
+    else if (rec === "weekly" || rec === "semanal") cur += 7 * 86400000;
+    else if (rec === "monthly" || rec === "mensal") {
+      const d = new Date(cur);
+      d.setUTCMonth(d.getUTCMonth() + 1);
+      cur = d.getTime();
+    } else break;
+  }
+  return out;
+}
+function itemDateValue(it) {
+  const props = it && it.props && typeof it.props === "object" ? it.props : {};
+  const keys = Object.keys(props);
+  const ranked = keys
+    .filter((k) => /entrega|prazo|vencimento|data|in[ií]cio/i.test(k))
+    .sort((a, b) => {
+      const rank = (k) => /entrega|prazo|vencimento/i.test(k) ? 0 : /data/i.test(k) ? 1 : 2;
+      return rank(a) - rank(b);
+    });
+  for (const k of ranked) {
+    const v = props[k];
+    if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)) return v;
+  }
+  return null;
+}
+// Lembretes vencendo agora: [{dedupeKey,title,body,url,tag,fireAt,startAt}]
+function dueReminders(appState, nowMs) {
+  const st = appState || {};
+  const out = [];
+  const pushFor = (kind, id, title, startMs, reminders, url) => {
+    for (const r of Array.isArray(reminders) ? reminders : []) {
+      if (!r || (r.method && r.method !== "popup")) continue; // e-mail fica no Google
+      const minutes = Math.max(0, Math.min(40320, Number(r.minutes) || 0));
+      const fireAt = startMs - minutes * 60000;
+      if (fireAt > nowMs || fireAt < nowMs - PUSH_WINDOW_MS) continue;
+      out.push({
+        dedupeKey: [kind, String(id), iso(startMs), minutes].join(":"),
+        title: String(title || "Lembrete").slice(0, 120),
+        body: (kind === "task" ? "Tarefa · " : kind === "event" ? "Evento · " : "") +
+          fmtWhenSp(startMs, nowMs) + " · " + reminderLeadText(minutes),
+        url,
+        tag: "lidesigner-" + kind + "-" + String(id),
+        fireAt,
+        startAt: startMs,
+      });
+    }
+  };
+  for (const t of Array.isArray(st.tasks) ? st.tasks : []) {
+    if (!t || t.deletedAt || t.status === "completed" || t.kanban === "concluido") continue;
+    const start = parseWhenMs(t.due, t.time || "09:00");
+    if (start != null) pushFor("task", t.id, t.title, start, t.reminders,
+      "./?view=tarefas&task=" + encodeURIComponent(String(t.id)));
+  }
+  for (const ev of Array.isArray(st.events) ? st.events : []) {
+    if (!ev || ev.deletedAt) continue;
+    const leads = (Array.isArray(ev.reminders) ? ev.reminders : [])
+      .map((r) => Math.max(0, Number(r && r.minutes) || 0));
+    if (!leads.length) continue;
+    const maxLeadMs = Math.max.apply(null, leads) * 60000;
+    for (const start of eventOccurrences(ev, nowMs, maxLeadMs)) {
+      pushFor("event", ev.id, ev.title, start, ev.reminders,
+        "./?view=calendario&event=" + encodeURIComponent(String(ev.id)));
+    }
+  }
+  for (const it of Array.isArray(st.items) ? st.items : []) {
+    if (!it || it.deletedAt || !(Array.isArray(it.reminders) && it.reminders.length)) continue;
+    const status = String((it.props && it.props.status) || "").toLowerCase();
+    if (status === "concluído" || status === "concluido" || status === "arquivado") continue;
+    const start = parseWhenMs(itemDateValue(it), "09:00");
+    if (start != null) pushFor("item", it.id, it.title, start, it.reminders,
+      "./?page=" + encodeURIComponent(String(it.id)));
+  }
+  return out;
+}
+async function vapidJwt(ctx, endpoint) {
+  const pub = b64urlToBytes(ctx.env.VAPID_PUBLIC_KEY || "");
+  const priv = b64urlToBytes(ctx.env.VAPID_PRIVATE_KEY || "");
+  if (pub.length !== 65 || priv.length !== 32) {
+    const e = new Error("push_not_configured"); e.code = "push_not_configured"; throw e;
+  }
+  const key = await crypto.subtle.importKey("jwk", {
+    kty: "EC", crv: "P-256",
+    x: bytesToB64url(pub.slice(1, 33)),
+    y: bytesToB64url(pub.slice(33, 65)),
+    d: bytesToB64url(priv),
+  }, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const aud = new URL(endpoint).origin;
+  const subject = ctx.env.VAPID_SUBJECT ||
+    String(ctx.env.APP_ORIGINS || "https://lsnlidiane.github.io").split(",")[0].trim();
+  const header = bytesToB64url(new TextEncoder().encode(JSON.stringify({ typ: "JWT", alg: "ES256" })));
+  const payload = bytesToB64url(new TextEncoder().encode(JSON.stringify({
+    aud, exp: Math.floor(ctx.now() / 1000) + 12 * 3600, sub: subject,
+  })));
+  const unsigned = header + "." + payload;
+  const sig = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(unsigned));
+  return unsigned + "." + bytesToB64url(new Uint8Array(sig));
+}
+async function hkdf(ikm, salt, info, length) {
+  const key = await crypto.subtle.importKey("raw", ikm, "HKDF", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "HKDF", hash: "SHA-256", salt, info }, key, length * 8);
+  return new Uint8Array(bits);
+}
+// Criptografia do payload Web Push (RFC 8291, aes128gcm), sem dependências.
+async function encryptPushPayload(subscription, plaintext) {
+  const uaPublic = b64urlToBytes(subscription.p256dh);
+  const authSecret = b64urlToBytes(subscription.auth);
+  const serverKeys = await crypto.subtle.generateKey(
+    { name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+  const serverPublic = new Uint8Array(
+    await crypto.subtle.exportKey("raw", serverKeys.publicKey));
+  const uaKey = await crypto.subtle.importKey("raw", uaPublic,
+    { name: "ECDH", namedCurve: "P-256" }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits(
+    { name: "ECDH", public: uaKey }, serverKeys.privateKey, 256));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const keyInfo = concatBytes([
+    new TextEncoder().encode("WebPush: info\0"), uaPublic, serverPublic,
+  ]);
+  const ikm = await hkdf(shared, authSecret, keyInfo, 32);
+  const cek = await hkdf(ikm, salt,
+    new TextEncoder().encode("Content-Encoding: aes128gcm\0"), 16);
+  const nonce = await hkdf(ikm, salt,
+    new TextEncoder().encode("Content-Encoding: nonce\0"), 12);
+  const aesKey = await crypto.subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+  const padded = concatBytes([plaintext, new Uint8Array([2])]); // delimitador final
+  const cipher = new Uint8Array(await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv: nonce, tagLength: 128 }, aesKey, padded));
+  const header = new Uint8Array(16 + 4 + 1 + serverPublic.length);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, 4096); // record size
+  header[20] = serverPublic.length;
+  header.set(serverPublic, 21);
+  return concatBytes([header, cipher]);
+}
+async function sendWebPush(ctx, subscription, payload) {
+  const body = await encryptPushPayload(subscription,
+    new TextEncoder().encode(JSON.stringify(payload)));
+  const jwt = await vapidJwt(ctx, subscription.endpoint);
+  const res = await ctx.fetch(subscription.endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: "vapid t=" + jwt + ", k=" + ctx.env.VAPID_PUBLIC_KEY,
+      "Content-Encoding": "aes128gcm",
+      "Content-Type": "application/octet-stream",
+      TTL: "3600",
+      Urgency: payload.urgency || "normal",
+    },
+    body,
+  });
+  return res.status;
+}
+async function runPushCron(ctx) {
+  if (!ctx.env.VAPID_PUBLIC_KEY || !ctx.env.VAPID_PRIVATE_KEY) {
+    return { skipped: true, reason: "push_not_configured" };
+  }
+  let subs;
+  try {
+    subs = await dbRequest(ctx,
+      "push_subscriptions?select=id,owner_id,endpoint,p256dh,auth&limit=200");
+  } catch (err) {
+    // Schema ainda não rodado: não quebra a sincronização Google.
+    return { skipped: true, reason: "push_table_missing", code: err.code || null };
+  }
+  if (!Array.isArray(subs) || !subs.length) return { processed: 0, sent: 0 };
+  const byOwner = new Map();
+  for (const s of subs) {
+    if (!byOwner.has(s.owner_id)) byOwner.set(s.owner_id, []);
+    byOwner.get(s.owner_id).push(s);
+  }
+  let sent = 0, removed = 0, failed = 0;
+  for (const [ownerId, ownerSubs] of byOwner) {
+    const { appState } = await readSettings(ctx, ownerId);
+    const due = dueReminders(appState, ctx.now());
+    if (!due.length) continue;
+    const already = await dbRequest(ctx,
+      "push_sent?select=dedupe_key,endpoint&owner_id=eq." + q(ownerId) +
+      "&sent_at=gt." + q(iso(ctx.now() - 2 * 86400000)) + "&limit=500")
+      .catch(() => []);
+    const sentKeys = new Set((Array.isArray(already) ? already : [])
+      .map((r) => r.dedupe_key + "|" + r.endpoint));
+    for (const reminder of due) {
+      for (const sub of ownerSubs) {
+        const key = reminder.dedupeKey + "|" + sub.endpoint;
+        if (sentKeys.has(key)) continue;
+        try {
+          const status = await sendWebPush(ctx, sub, {
+            title: reminder.title,
+            body: reminder.body,
+            url: reminder.url,
+            tag: reminder.tag,
+            timestamp: reminder.fireAt,
+            urgency: reminder.startAt - ctx.now() <= 10 * 60000 ? "high" : "normal",
+          });
+          if (status === 404 || status === 410) {
+            await dbDelete(ctx, "push_subscriptions", { id: sub.id }).catch(() => {});
+            removed++;
+            continue;
+          }
+          if (status >= 200 && status < 300) {
+            await dbRequest(ctx, "push_sent", {
+              method: "POST",
+              body: { owner_id: ownerId, dedupe_key: reminder.dedupeKey, endpoint: sub.endpoint },
+              prefer: "resolution=ignore-duplicates,return=minimal",
+            }).catch(() => {});
+            sentKeys.add(key);
+            sent++;
+          } else {
+            failed++;
+          }
+        } catch (_) {
+          failed++; // tenta de novo no próximo cron, dentro da janela
+        }
+      }
+    }
+  }
+  // Limpeza ocasional da deduplicação antiga.
+  await dbRequest(ctx,
+    "push_sent?sent_at=lt." + q(iso(ctx.now() - 30 * 86400000)),
+    { method: "DELETE", prefer: "return=minimal" }).catch(() => {});
+  return { processed: byOwner.size, sent, removed, failed };
+}
+
 async function runCron(ctx) {
   const credentials = await dbRequest(ctx,
     "google_credentials?select=owner_id&revoked_at=is.null&limit=50");
@@ -1362,7 +1686,10 @@ async function runCron(ctx) {
       results.push({ ownerId: credential.owner_id, ok: false, code: err.syncCode || safeErrorCode(err) });
     }
   }
-  return { ok: true, processed: results.length, results };
+  let push = null;
+  try { push = await runPushCron(ctx); }
+  catch (err) { push = { ok: false, code: safeErrorCode(err) }; }
+  return { ok: true, processed: results.length, results, push };
 }
 
 function corsHeaders(ctx, req) {
@@ -1477,6 +1804,11 @@ export const __test = {
   encryptSecret,
   decryptSecret,
   hmacHex,
+  dueReminders,
+  parseWhenMs,
+  encryptPushPayload,
+  vapidJwt,
+  runPushCron,
 };
 
 if (typeof Deno !== "undefined" && Deno.serve) {

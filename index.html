@@ -13,9 +13,11 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=20261217-2025"></script>
+<script src="config.js?v=20261217-2030"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -2300,6 +2302,8 @@ function viewSettings(){
   '<h2 style="font-size:18px;margin:26px 0 6px">Acessos rápidos</h2>'+qlRows+'<button class="btn sm" style="margin-top:8px" data-action="ql-add">'+icon('plus')+'Adicionar acesso</button>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Revisões</h2>'+
   '<div class="setrow"><span>Revisão automática espaçada</span><label class="row" style="gap:7px;cursor:pointer"><input type="checkbox" data-change="auto-review" '+(st.autoReview?'checked':'')+'>ativada</label></div>'+
+  '<h2 style="font-size:18px;margin:26px 0 6px">Notificações</h2>'+
+  '<div id="push-settings-slot"><p class="small mut">Carregando…</p></div>'+
   '<h2 style="font-size:18px;margin:26px 0 10px">Dados</h2>'+
   '<div class="row wrap"><button class="btn" data-action="export-json">'+icon('download')+'Exportar JSON</button>'+
   '<label class="btn" style="cursor:pointer">'+icon('upload')+'Importar JSON<input type="file" accept=".json,application/json" id="import-file" hidden></label>'+
@@ -2905,6 +2909,7 @@ document.addEventListener('keydown',e=>{
 /* ---------- Editor: propriedades recolhíveis + arrastar blocos ---------- */
 let propsSeenFor=null;
 function enhance(){
+ if(document.getElementById('push-settings-slot')&&window.PushAPI)window.PushAPI.renderSettings();
  if(UI.view==='pagina'){
   const det=document.querySelector('.doc details.props');
   if(det&&propsSeenFor!==UI.pageId){det.open=false;propsSeenFor=UI.pageId}
@@ -3482,7 +3487,31 @@ window.__enhanceControls=enhanceControls;
 })();
 
 render();
+/* Clique numa notificação: abre direto no item (?page=, ?task=, ?event=).
+   Tenta de novo por alguns segundos, pois os dados da conta podem chegar
+   depois do primeiro render. */
+(function(){
+ const params=new URLSearchParams(location.search);
+ const pageId=params.get('page'),taskId=params.get('task'),eventId=params.get('event');
+ if(!pageId&&!taskId&&!eventId)return;
+ let tries=0;
+ const attempt=()=>{
+  tries++;
+  let done=false;
+  try{
+   if(pageId&&itemById(pageId)){openPage(isNaN(Number(pageId))?pageId:Number(pageId));done=true}
+   else if(taskId){const t=(S.tasks||[]).find(x=>String(x.id)===taskId);if(t){go('tarefas');taskModal(t);done=true}}
+   else if(eventId){const ev=(S.events||[]).find(x=>String(x.id)===eventId);if(ev){go('calendario');eventModal(ev);done=true}}
+  }catch(e){}
+  if(done||tries>=6){
+   try{history.replaceState(null,'',location.pathname)}catch(e){}
+   return;
+  }
+  setTimeout(attempt,1200);
+ };
+ setTimeout(attempt,350);
+})();
 </script>
-<script src="cloud.js?v=20261217-2025"></script>
+<script src="cloud.js?v=20261217-2030"></script>
 </body>
 </html>

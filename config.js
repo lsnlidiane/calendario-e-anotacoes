@@ -31,5 +31,10 @@ window.APP_CONFIG = {
   // Exemplo de formato: "1234567890-abc123.apps.googleusercontent.com"
   // NÃO coloque aqui o "client secret" desse mesmo cliente.
   GOOGLE_CLIENT_ID: "369660016016-4i5v9mfngsl1a4n2nb8rr5ip24lvl0ek.apps.googleusercontent.com",
-  GOOGLE_SERVER_SYNC: true
+  GOOGLE_SERVER_SYNC: true,
+
+  // Chave pública VAPID das notificações no navegador (Web Push).
+  // É pública por desenho, como a anon key. A chave PRIVADA do par
+  // fica só como secret VAPID_PRIVATE_KEY da Edge Function.
+  VAPID_PUBLIC_KEY: "BEHxKvs0SlmClw1ntE3XzYTSFDMnvREb2juWbjI38jGvOPT0fWElWOnl8fW-p-Iz0juJHfPwI6paiHjrB1v-KlQ"
 };

@@ -112,6 +112,7 @@
     }
     user = nextUser;
     userIsGoogle = isGoogleIdentity(nextUser);
+    refreshPushState().then(function () { renderPushUi(); syncPushSubscriptionOwner(); });
     renderCloudBtn();
     if (user) {
       var ownerAtLogin = activeOwnerId;
@@ -1743,6 +1744,214 @@
   }
   window.GoogleAPI = { connect: googleConnect, syncNow: googleSync, serverStatus: function () { return clone(serverSync); }, connectServer: connectServerGoogleSync, disconnectServer: disconnectServerGoogleSync, eventToGoogle: eventToGoogle, pendingCount: pendingGoogleRows, heldCount: heldGoogleRows, statusText: googleStatusText, signInWithGoogle: signInWithGoogle, oauthOptions: googleOAuthOptions };
 
+  /* ---------------- Notificações no navegador (Web Push) ----------------
+     Assinatura por aparelho, salva na conta (push_subscriptions, RLS).
+     O envio é do servidor (cron da Edge Function); aqui só ativamos,
+     desativamos e testamos. Sem suporte/permissão: mensagem simples. */
+  var pushState = { supported: false, permission: 'default', subscribed: false, busy: false, checked: false };
+  function pushSupported() {
+    return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  }
+  function urlBase64ToUint8Array(base64String) {
+    var padding = '='.repeat((4 - base64String.length % 4) % 4);
+    var base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    var raw = atob(base64);
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return Promise.resolve(null);
+    return navigator.serviceWorker.register('sw.js').catch(function () { return null; });
+  }
+  function pushStatusText() {
+    if (!pushSupported()) return 'Este navegador não suporta notificações do app.';
+    if (!CFG.VAPID_PUBLIC_KEY) return 'Notificações ainda não configuradas neste app.';
+    if (!user) return 'Entre na sua conta para ativar as notificações neste aparelho.';
+    if (pushState.permission === 'denied')
+      return 'Notificações bloqueadas neste navegador. Libere nas configurações do site para ativar.';
+    if (pushState.subscribed) return 'Notificações ativadas neste aparelho.';
+    return 'Notificações desativadas neste aparelho.';
+  }
+  function refreshPushState() {
+    pushState.supported = pushSupported();
+    pushState.permission = pushState.supported ? Notification.permission : 'denied';
+    if (!pushState.supported) { pushState.checked = true; return Promise.resolve(pushState); }
+    return registerServiceWorker().then(function (reg) {
+      if (!reg || !reg.pushManager) { pushState.subscribed = false; pushState.checked = true; return pushState; }
+      return reg.pushManager.getSubscription().then(function (sub) {
+        pushState.subscribed = !!sub;
+        pushState.checked = true;
+        return pushState;
+      });
+    }).catch(function () { pushState.checked = true; return pushState; });
+  }
+  function savePushSubscription(sub) {
+    var json = sub.toJSON();
+    return initSupabase().then(function () {
+      return sb.from('push_subscriptions').upsert({
+        owner_id: user.id,
+        endpoint: json.endpoint,
+        p256dh: json.keys && json.keys.p256dh,
+        auth: json.keys && json.keys.auth,
+        user_agent: navigator.userAgent.slice(0, 300),
+        last_seen_at: new Date().toISOString()
+      }, { onConflict: 'owner_id,endpoint' });
+    }).then(function (r) { if (r.error) throw r.error; });
+  }
+  function enablePush() {
+    if (pushState.busy) return Promise.resolve(false);
+    if (!pushSupported()) { toast('Este navegador não suporta notificações do app.'); return Promise.resolve(false); }
+    if (!CFG.VAPID_PUBLIC_KEY) { toast('Notificações ainda não configuradas neste app.'); return Promise.resolve(false); }
+    if (!user) { toast('Entre na sua conta para ativar as notificações.'); openPanel(); return Promise.resolve(false); }
+    pushState.busy = true;
+    return Notification.requestPermission().then(function (permission) {
+      pushState.permission = permission;
+      if (permission !== 'granted') {
+        toast('Notificações não ativadas. Você pode liberar depois nas configurações do site.');
+        return false;
+      }
+      return registerServiceWorker().then(function (reg) {
+        if (!reg) throw new Error('sw');
+        return reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(CFG.VAPID_PUBLIC_KEY)
+        });
+      }).then(function (sub) {
+        return savePushSubscription(sub).then(function () {
+          pushState.subscribed = true;
+          toast('Notificações ativadas neste aparelho.');
+          return true;
+        });
+      });
+    }).catch(function () {
+      toast('Não consegui ativar as notificações agora. Tente de novo em instantes.');
+      return false;
+    }).then(function (ok) {
+      pushState.busy = false;
+      renderPushUi();
+      return ok;
+    });
+  }
+  function disablePush() {
+    if (pushState.busy) return Promise.resolve(false);
+    pushState.busy = true;
+    return registerServiceWorker().then(function (reg) {
+      return reg && reg.pushManager ? reg.pushManager.getSubscription() : null;
+    }).then(function (sub) {
+      if (!sub) { pushState.subscribed = false; return true; }
+      var endpoint = sub.endpoint;
+      var removeRow = user && sb
+        ? sb.from('push_subscriptions').delete().eq('owner_id', user.id).eq('endpoint', endpoint)
+        : Promise.resolve({});
+      return Promise.resolve(removeRow).catch(function () {}).then(function () {
+        return sub.unsubscribe();
+      }).then(function () {
+        pushState.subscribed = false;
+        toast('Notificações desativadas neste aparelho.');
+        return true;
+      });
+    }).catch(function () {
+      toast('Não consegui desativar agora. Tente de novo em instantes.');
+      return false;
+    }).then(function (ok) {
+      pushState.busy = false;
+      renderPushUi();
+      return ok;
+    });
+  }
+  function testPush() {
+    if (!pushSupported()) { toast('Este navegador não suporta notificações do app.'); return Promise.resolve(false); }
+    var show = function () {
+      return registerServiceWorker().then(function (reg) {
+        var opts = {
+          body: 'Funcionou! Os lembretes das suas tarefas e eventos chegam assim.',
+          icon: 'icon.svg', badge: 'icon.svg',
+          tag: 'lidesigner-teste', data: { url: './' }
+        };
+        if (reg && reg.showNotification) return reg.showNotification('LiDesigner', opts);
+        new Notification('LiDesigner', opts);
+      });
+    };
+    if (Notification.permission === 'granted') return show().then(function () { return true; });
+    if (Notification.permission === 'denied') {
+      toast('Notificações bloqueadas neste navegador. Libere nas configurações do site.');
+      return Promise.resolve(false);
+    }
+    return Notification.requestPermission().then(function (permission) {
+      pushState.permission = permission;
+      if (permission !== 'granted') { toast('Notificações não ativadas.'); renderPushUi(); return false; }
+      return show().then(function () { renderPushUi(); return true; });
+    });
+  }
+  function pushUiHtml() {
+    var canToggle = pushSupported() && !!CFG.VAPID_PUBLIC_KEY && !!user &&
+      pushState.permission !== 'denied';
+    var btn = '';
+    if (canToggle) {
+      btn = pushState.subscribed
+        ? '<button id="push-disable" data-push-action="disable" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Desativar notificações neste aparelho</button>'
+        : '<button id="push-enable" data-push-action="enable" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Ativar notificações neste aparelho</button>';
+    }
+    return '<p id="push-status" style="font-size:13px;margin:14px 0 0">' + esc(pushStatusText()) + '</p>' + btn +
+      (pushSupported()
+        ? '<button id="push-test" data-push-action="test" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Testar notificação</button>'
+        : '') +
+      '<p style="color:var(--mut,#777);font-size:12px">Chegam os lembretes que você coloca nas tarefas e eventos, mesmo com o app fechado.</p>';
+  }
+  function renderPushUi() {
+    var panel = document.getElementById('push-panel-slot');
+    if (panel) panel.innerHTML = pushUiHtml();
+    var settings = document.getElementById('push-settings-slot');
+    if (settings) settings.innerHTML = pushUiHtml();
+    bindPushButtons(document);
+  }
+  function bindPushButtons(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('[data-push-action]').forEach(function (btn) {
+      if (btn._pushBound) return;
+      btn._pushBound = true;
+      btn.onclick = function () {
+        var action = btn.getAttribute('data-push-action');
+        btn.disabled = true;
+        var done = function () { btn.disabled = false; };
+        if (action === 'enable') enablePush().then(done, done);
+        else if (action === 'disable') disablePush().then(done, done);
+        else if (action === 'test') testPush().then(done, done);
+      };
+    });
+  }
+  /* Aparelho compartilhado: a assinatura é do navegador, mas a linha no
+     banco é da conta. Ao entrar, garante a linha na conta atual (sem
+     apagar a de outra conta, que o RLS nem deixa ver). */
+  function syncPushSubscriptionOwner() {
+    if (!user || !pushSupported() || Notification.permission !== 'granted') return;
+    registerServiceWorker().then(function (reg) {
+      return reg && reg.pushManager ? reg.pushManager.getSubscription() : null;
+    }).then(function (sub) {
+      if (sub && user) return savePushSubscription(sub);
+    }).catch(function () {});
+  }
+  window.PushAPI = {
+    enable: enablePush, disable: disablePush, test: testPush,
+    refresh: function () { return refreshPushState().then(function () { renderPushUi(); }); },
+    renderSettings: function () { renderPushUi(); },
+    statusText: pushStatusText
+  };
+  if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('message', function (event) {
+      if (event.data && event.data.type === 'lidesigner-push-subscription-change' && user) {
+        refreshPushState().then(function () {
+          return registerServiceWorker();
+        }).then(function (reg) {
+          return reg && reg.pushManager ? reg.pushManager.getSubscription() : null;
+        }).then(function (sub) {
+          if (sub && user) return savePushSubscription(sub);
+        }).catch(function () {});
+      }
+    });
+  }
+
   /* ---------------- Interface discreta: botão + painel ---------------- */
   var statusEl = null;
   var syncIndicator = { state: 'ok', text: 'Sincronizado' };
@@ -1814,10 +2023,13 @@
           (userIsGoogle ? 'Entrar com Google de novo' : 'Autorizar Agenda e Tarefas') + '</button>';
         html += '<p style="color:var(--mut,#777);font-size:12px">Eventos levam lembretes e recorrência para o Google Agenda. Tarefas do Google não têm lembrete próprio; os lembretes delas ficam no app.</p>';
       }
+      html += '<div id="push-panel-slot"></div>';
       html += '<p id="cloud-status" role="status" aria-live="polite" style="color:var(--tx,#37352f);font-size:13px;font-weight:600;margin-top:12px"></p>';
     }
     card.innerHTML = html; wrap.appendChild(card); document.body.appendChild(wrap);
     statusEl = card.querySelector('#cloud-status');
+    renderPushUi();
+    refreshPushState().then(renderPushUi);
     wrap.addEventListener('click', function (e) { if (e.target === wrap) closePanel(); });
     card.querySelector('#cloud-close').onclick = closePanel;
     var q = function (id) { return card.querySelector(id); };
@@ -1890,6 +2102,8 @@
 
   function mount() {
     window.CloudAPI = { mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle };
+    registerServiceWorker();
+    refreshPushState();
     mountBtn();
     if (hasSupabase) initSupabase().catch(function (e) { syncLog('supabase adiado', classifySyncError(e)); });
     if (hasGoogle) {

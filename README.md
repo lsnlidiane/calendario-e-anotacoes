@@ -284,6 +284,42 @@ do Google ou sem origem confirmada nunca é reenviado — só sobe o que você
 criou no app, uma vez, com fila e tentativa automática em caso de falha.
 
 
+
+### 9. Notificações no navegador (Web Push, opcional)
+
+Os lembretes que você coloca nas tarefas e eventos chegam como notificação
+do navegador, mesmo com o app fechado. O envio sai da **mesma** Edge
+Function `google-sync`, no mesmo cron de 5 em 5 minutos — não precisa de
+função nem agendamento novos.
+
+1. **Banco:** rode `supabase/schema.sql` de novo no SQL Editor (idempotente,
+   não apaga dados). Ele cria `push_subscriptions` (uma linha por aparelho,
+   RLS por conta) e `push_sent` (deduplicação, sem acesso do navegador).
+2. **Secrets da função** — Supabase > **Edge Functions** > **Secrets**.
+   Cadastre o par VAPID:
+   - `VAPID_PUBLIC_KEY` — a mesma chave pública que está no `config.js`
+     (ela é pública por desenho);
+   - `VAPID_PRIVATE_KEY` — a chave privada do par. Cole só nesta tela;
+     nunca vai para o GitHub nem para o chat. Para gerar um par novo:
+     qualquer gerador VAPID P-256 (pública = ponto não comprimido de
+     65 bytes em base64url; privada = escalar de 32 bytes em base64url).
+     Se trocar o par, atualize também `VAPID_PUBLIC_KEY` no `config.js` e
+     reative as notificações nos aparelhos.
+   - `VAPID_SUBJECT` (opcional) — `mailto:voce@exemplo.com` ou a URL do
+     app; sem ele, usa a primeira origem de `APP_ORIGINS`.
+3. **Republicar a função** `google-sync` (mesmo passo 4 do item 8), para ela
+   passar a enviar também as notificações no cron que já existe.
+4. **Ativar no aparelho:** abra o app logada, toque na nuvem (ou
+   **Configurações > Notificações**) e em **Ativar notificações neste
+   aparelho**; aceite a permissão do navegador. **Testar notificação**
+   mostra uma na hora. Cada aparelho ativa por conta própria; tocar na
+   notificação abre o app direto na tarefa/evento/página.
+
+Só vão lembretes do tipo **Notificação** (os de e-mail continuam com o
+Google Agenda). Assinatura de aparelho que some (404/410 do serviço de
+push) é apagada sozinha, e cada lembrete é enviado uma única vez por
+aparelho.
+
 ---
 
 ## Paridade de funções com o app original
