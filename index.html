@@ -15,7 +15,7 @@
 <meta property="og:type" content="website">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=20261217-1900"></script>
+<script src="config.js?v=20261217-1955"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -879,6 +879,87 @@ table.blktable td,table.blktable th{min-width:92px}
  .sheet,.modal{max-height:96dvh}
  #graphwrap,#boardwrap{height:calc(100dvh - 165px);min-height:260px}
  .cover{height:110px}
+}
+
+
+/* ===== Responsividade 2026-12-17 (camada final) =====
+   Celular primeiro: margem confortável de verdade, calendário cabendo
+   na largura (sem corte nem rolagem lateral escondida), topo e barra
+   inferior sem espremer, alvos de toque >=40px e inputs sem zoom. */
+:root{--gutter:32px}
+html,body{overflow-x:clip;max-width:100%}
+body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+#topbar,#main{box-sizing:border-box}
+#topbar .spacer{min-width:0}
+#bottomnav button{min-width:0}
+.minical,.home-sec .minical{min-width:0;width:100%}
+.home-sec>table.minical{display:table;overflow:visible}
+.home-sec>table.minical thead{display:table-header-group;width:auto}
+.home-sec>table.minical tbody{display:table-row-group;width:auto}
+.weekgrid,.home-sec .weekgrid:not(.c3):not(.c1){grid-template-columns:repeat(7,minmax(0,1fr));overflow-x:hidden}
+table.base th:first-child,table.base td:first-child{background:var(--bg);box-shadow:1px 0 0 var(--bd)}
+@media(max-width:1100px){:root{--gutter:28px}}
+@media(max-width:820px){
+ :root{--gutter:22px}
+ #topbar{gap:0;padding-top:max(8px,env(safe-area-inset-top))}
+ #topbar .brand{margin-right:2px}
+ #main{padding-top:18px}
+ .btn,.btn.sm,.seg button,.view-tab,.navtab,.csel-btn,.cdate-btn,.cfile-btn{min-height:42px}
+ .chip[data-action],.breadcrumb button,.cover-tools button{min-height:40px}
+ input,select,textarea,.csel-btn,.cdate-btn,.searchbox input{font-size:16px}
+ input,select,textarea{min-height:44px}
+ .btools button{width:30px;height:42px}
+ .check{width:24px;height:24px}
+ .calpill{min-height:18px;line-height:1.3}
+ .minical td{height:58px;padding:4px 2px}
+ .calwrap .minical td{height:72px}
+ .daycol{min-height:104px;padding:7px 5px}
+ #bottomnav{padding-inline:max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right))}
+ #bottomnav button{flex:1 1 0;min-width:0;min-height:60px;font-size:11px;white-space:nowrap;overflow:hidden}
+ .gallery,.boardgrid{grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr))}
+ .qlinks{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ .sheet,.modal{max-height:94dvh}
+ #menu,#csel-menu,#cdate-pop{max-height:84dvh}
+ .proprow{grid-template-columns:96px minmax(0,1fr)}
+ .pagehead .btn{flex:0 1 auto}
+ .pagehead .seg{flex:1 1 100%}
+ .pagehead .seg button{flex:1;padding-inline:6px}
+}
+@media(max-width:520px){
+ .gallery,.boardgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .gcard .gcover{height:72px}.bcard .bprev{height:96px}
+ .gcard .gbody,.bcard .bbody{padding:10px 12px}
+ .kanban,.kanban-lists{grid-template-columns:minmax(0,1fr)!important}
+ .quick-task .btn{flex:1 1 120px;justify-content:center}
+}
+@media(max-width:430px){
+ :root{--gutter:20px}
+ #topbar .brand{font-size:14px;gap:6px}
+ #topbar .brand-mark{width:24px;height:24px}
+ #topbar .iconbtn,#topbar #cloud-btn{width:40px;height:42px}
+ .daycol .dh{font-size:11px}
+ .calpill{font-size:10px;padding:1px 3px}
+ .minical td{height:52px}
+ .calwrap .minical td{height:66px}
+ .minical .dnum{font-size:11.5px}
+ .listrow{padding-inline:4px}
+ .pagerow{padding-inline:12px}
+ .qlink{padding-inline:6px;gap:6px}
+}
+@media(max-width:380px){
+ #topbar .brand-word{display:none}
+ .qlinks{grid-template-columns:minmax(0,1fr)}
+ .gallery,.boardgrid{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:340px){
+ :root{--gutter:18px}
+ #topbar .iconbtn,#topbar #cloud-btn{width:38px}
+ .seg button{padding-inline:7px;font-size:13.5px}
+}
+@media(min-width:821px){
+ .btn,.seg button,.view-tab{min-height:36px}
 }
 
 </style>
@@ -3359,6 +3440,6 @@ window.__enhanceControls=enhanceControls;
 
 render();
 </script>
-<script src="cloud.js?v=20261217-1900"></script>
+<script src="cloud.js?v=20261217-1955"></script>
 </body>
 </html>
