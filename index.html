@@ -123,7 +123,7 @@ h1,h2,h3,h4{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:
 .modal label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 .modal input,.modal select,.modal textarea{width:100%}
 .modal .factions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
-#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--acc);color:var(--onacc);padding:9px 18px;border-radius:5px;z-index:300;font-size:14px;box-shadow:var(--shadow);max-width:92vw;text-align:center}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--acc);color:var(--onacc);padding:9px 18px;border-radius:5px;z-index:10001;font-size:14px;box-shadow:var(--shadow);max-width:92vw;text-align:center}
 /* Calendário / tarefas / bases */
 .calwrap{overflow-x:auto}.calwrap .minical td{height:104px;min-width:104px}
 .kanban{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;align-items:start}
@@ -552,7 +552,7 @@ function fmtDate(s){const d=parseDate(s);if(!d)return '';const t=todayStr();cons
 function fmtTime(s){const d=parseDate(s);if(!d||(s&&s.length<=10))return '';return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
 function addDays(d,n){const x=new Date(d);x.setDate(x.getDate()+n);return x}
 function colorName(c){if(!c||typeof c!=='string')return null;const k=c.toLowerCase().trim();if(PASTEL[k])return k;return COLOR_ALIAS[k]||null}
-function pastel(c){const n=colorName(c);if(!n)return null;return (document.documentElement.dataset.theme==='dark'?PASTEL_DARK:PASTEL)[n]}
+function pastel(c){if(typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c.trim())){const h=c.trim();return[h,h+'2b']}const n=colorName(c);if(!n)return null;return (document.documentElement.dataset.theme==='dark'?PASTEL_DARK:PASTEL)[n]}
 function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;requestAnimationFrame(()=>t.classList.add('show'));clearTimeout(t._h);t._h=setTimeout(()=>{t.classList.remove('show');setTimeout(()=>{if(!t.classList.contains('show'))t.hidden=true},190)},2800)}
 function debounce(fn,ms){let h;return(...a)=>{clearTimeout(h);h=setTimeout(()=>fn(...a),ms||400)}}
 /* Texto rico seguro: <b>/<i>/<a data-theme>, [[Página]], @tema */
@@ -597,8 +597,17 @@ function normalize(st){
  st.reviews=Object.assign({sets:[],cards:[],attempts:[],topics:[]},st.reviews||{});
  for(const k of['sets','cards','attempts','topics'])if(!Array.isArray(st.reviews[k]))st.reviews[k]=[];
  st.items.forEach(it=>{it.blocks=Array.isArray(it.blocks)?it.blocks:[];it.props=it.props||{};it.tags=Array.isArray(it.tags)?it.tags:[];it.title=it.title||'';if(!Array.isArray(it.reminders))it.reminders=[]});
- st.tasks.forEach(t=>{if(!Array.isArray(t.reminders))t.reminders=[];if(!Array.isArray(t.tags))t.tags=[]});
- st.events.forEach(ev=>{if(!Array.isArray(ev.reminders))ev.reminders=[]});
+ st.calendars.forEach(c=>{c.name=c.name||c.title||'Calendário';c.title=c.title||c.name});
+ st.taskLists.forEach(l=>{l.title=l.title||l.name||'Tarefas';l.name=l.name||l.title});
+ st.tasks.forEach(t=>{if(!Array.isArray(t.reminders))t.reminders=[];if(!Array.isArray(t.tags))t.tags=[];
+  if(!t.due&&t.date)t.due=String(t.date).slice(0,10);
+  if(t.status==='concluido'||t.done===true)t.status='completed';else if(t.status==='a_fazer'||t.status==='em_andamento'||!t.status)t.status='needsAction';
+  if(!t.kanban)t.kanban=t.status==='completed'?'concluido':'a_fazer';t.done=t.status==='completed';if(t.parentId===undefined)t.parentId=null});
+ st.events.forEach(ev=>{if(!Array.isArray(ev.reminders))ev.reminders=[];
+  if(!ev.startAt&&ev.date)ev.startAt=String(ev.date).slice(0,10)+'T'+(ev.startTime||ev.time||'00:00');
+  if(!ev.endAt&&(ev.endDate||ev.date))ev.endAt=String(ev.endDate||ev.date).slice(0,10)+'T'+(ev.endTime||ev.startTime||ev.time||'00:00');
+  if(ev.allDay===undefined)ev.allDay=!(ev.startTime||ev.time);
+  if(Array.isArray(ev.recurrence)){ev.googleRecurrence=ev.recurrence;ev.recurrence=null}});
  st.inbox.forEach(c=>{c.text=c.text||'';if(!Array.isArray(c.tags))c.tags=[]});
  st.bases.forEach(b=>{b.properties=Array.isArray(b.properties)?b.properties:[];b.views=b.views||[];b.templates=b.templates||[]});
  st.boards.forEach(b=>{b.elements=Array.isArray(b.elements)?b.elements:[]});

@@ -15,7 +15,7 @@
   var CFG = window.APP_CONFIG || {};
   var hasSupabase = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
   var hasGoogle = !!CFG.GOOGLE_CLIENT_ID;
-  var sb = null, user = null, googleToken = null, pushing = false, lastPush = 0;
+  var sb = null, user = null, googleToken = null, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pulling = null, googleSyncing = null;
 
   function loadScript(src) {
     return new Promise(function (res, rej) {
@@ -58,35 +58,127 @@
     });
   }
 
+  function isGoogleRow(x) { return x && (x.source === 'google' || x.googleId); }
+  /* Nunca deixar um pull do Supabase apagar eventos/tarefas recém-puxados do
+     Google: une as linhas do Google locais que faltam no remoto (local vence
+     em empate, pois pode ser a sincronização mais recente). */
+  function mergeGoogleRows(remote, local) {
+    var changed = false;
+    ['calendars', 'taskLists', 'events', 'tasks'].forEach(function (k) {
+      var rows = Array.isArray(remote[k]) ? remote[k].slice() : [];
+      var byId = {};
+      rows.forEach(function (r, i) { byId[String(r.id)] = i; if (r.googleId) byId['g:' + r.googleId] = i; });
+      (local && local[k] || []).forEach(function (r) {
+        if (!isGoogleRow(r) && k !== 'calendars' && k !== 'taskLists') return;
+        if (k === 'calendars' || k === 'taskLists') { if (!r.googleId && r.source !== 'google') return; }
+        var idx = byId[String(r.id)];
+        if (idx === undefined && r.googleId) idx = byId['g:' + r.googleId];
+        if (idx === undefined) { rows.push(r); changed = true; }
+        else if (JSON.stringify(rows[idx]) !== JSON.stringify(r) &&
+                 ((local._googleSyncedAt || 0) >= (remote._googleSyncedAt || 0) || !rows[idx].startAt && !rows[idx].due)) {
+          rows[idx] = r; changed = true;
+        }
+      });
+      remote[k] = rows;
+    });
+    if (local && local._googleSyncedAt && local._googleSyncedAt > (remote._googleSyncedAt || 0)) {
+      remote._googleSyncedAt = local._googleSyncedAt; changed = true;
+    }
+    return changed;
+  }
+
+  function hasContent(S) {
+    return !!(S && ((S.items || []).length || (S.events || []).length || (S.tasks || []).length ||
+      (S.boards || []).length || (S.inbox || []).length));
+  }
+  /* Primeiro login com dados dos dois lados: unir por id em vez de apagar um lado */
+  function mergeUnion(target, source) {
+    ['bases', 'items', 'relations', 'boards', 'inbox', 'calendars', 'taskLists', 'events', 'tasks'].forEach(function (k) {
+      var rows = Array.isArray(target[k]) ? target[k].slice() : [];
+      var byId = {};
+      rows.forEach(function (r, i) { byId[String(r.id)] = i; });
+      (source && source[k] || []).forEach(function (r) {
+        var idx = byId[String(r.id)];
+        if (idx === undefined) { byId[String(r.id)] = rows.length; rows.push(r); }
+        else {
+          var cur = rows[idx];
+          var curT = cur.deletedAt || cur.updatedAt || '', newT = r.deletedAt || r.updatedAt || '';
+          if (newT > curT) rows[idx] = r;
+        }
+      });
+      target[k] = rows;
+    });
+    return target;
+  }
+
   function pullState() {
     if (!sb || !user) return Promise.resolve();
-    return sb.from('settings').select('data,updated_at').eq('owner_id', user.id).maybeSingle().then(function (r) {
+    if (pulling) return pulling; /* onAuthStateChange + init disparam juntos */
+    pulling = sb.from('settings').select('data,updated_at').eq('owner_id', user.id).maybeSingle().then(function (r) {
       if (r.error) throw r.error;
       var remote = r.data && r.data.data && r.data.data.appState;
       var local = state();
-      if (remote && (!local || !local._cloudUpdatedAt || (r.data.data.savedAt || 0) > local._cloudUpdatedAt)) {
-        remote._cloudUpdatedAt = r.data.data.savedAt || Date.now();
+      var savedAt = (r.data && r.data.data && r.data.data.savedAt) || 0;
+      var remoteNewer = !!(local && local._cloudUpdatedAt && savedAt > local._cloudUpdatedAt);
+      if (remote && (!local || remoteNewer || (!local._cloudUpdatedAt && !hasContent(local)))) {
+        var merged = local ? mergeGoogleRows(remote, local) : false;
+        remote._cloudUpdatedAt = savedAt || Date.now();
         window.AppState.setState(remote, { source: 'cloud' });
+        if (merged) return pushState(true); /* grava a união de volta */
         toast('Dados sincronizados da nuvem.');
+      } else if (remote && local && !local._cloudUpdatedAt && hasContent(remote) && hasContent(local)) {
+        /* primeiro login com dados locais e na nuvem: unir, nunca apagar */
+        mergeUnion(local, remote);
+        mergeGoogleRows(local, remote);
+        window.AppState.setState(local, { source: 'cloud' });
+        return pushState(true);
       } else if (local) {
         return pushState(true);
       }
-    }).catch(function (e) { console.warn('pull', e); });
+    }).catch(function (e) { console.warn('pull', e); setStatus('Falha ao buscar dados da nuvem: ' + (e.message || e)); })
+      .then(function () { pulling = null; }, function () { pulling = null; });
+    return pulling;
   }
 
   function pushState(force) {
-    if (!sb || !user || pushing) return Promise.resolve();
+    if (!sb || !user) return Promise.resolve(false);
     var now = Date.now();
-    if (!force && now - lastPush < 4000) return Promise.resolve();
-    var S = state(); if (!S) return Promise.resolve();
+    if (pushing) { /* não descartar: enfileirar e gravar o estado mais novo */
+      pushQueued = true;
+      return new Promise(function (res) { pushWaiters.push(res); });
+    }
+    if (!force && now - lastPush < 4000) {
+      if (!pushTimer) pushTimer = setTimeout(function () { pushTimer = null; pushState(true); }, 4000 - (now - lastPush));
+      return Promise.resolve(false);
+    }
+    var S = state(); if (!S) return Promise.resolve(false);
     pushing = true; lastPush = now;
     S._cloudUpdatedAt = now;
     var payload = { owner_id: user.id, data: { appState: S, savedAt: now } };
     return sb.from('settings').upsert(payload, { onConflict: 'owner_id' }).then(function (r) {
       if (r.error) throw r.error;
       return mirrorTables(S);
-    }).then(function () { pushing = false; setStatus('Sincronizado ' + new Date().toLocaleTimeString('pt-BR')); })
-      .catch(function (e) { pushing = false; console.warn('push', e); setStatus('Falha ao sincronizar (ver console)'); });
+    }).then(function () {
+      /* carimba o timestamp no estado real (getState devolve cópia) */
+      var cur = state();
+      if (cur && (cur._cloudUpdatedAt || 0) < now) {
+        cur._cloudUpdatedAt = now;
+        window.AppState.setState(cur, { source: 'cloud', render: false });
+      }
+      setStatus('Sincronizado ' + new Date().toLocaleTimeString('pt-BR'));
+      return true;
+    }).catch(function (e) {
+      console.warn('push', e); setStatus('Falha ao sincronizar com a nuvem: ' + (e.message || e));
+      return false;
+    }).then(function (ok) {
+      pushing = false;
+      if (pushQueued) {
+        pushQueued = false;
+        var waiters = pushWaiters; pushWaiters = [];
+        return pushState(true).then(function (ok2) { waiters.forEach(function (w) { w(ok2); }); return ok2; });
+      }
+      return ok;
+    });
   }
 
   /* Espelho normalizado nas tabelas do schema (best-effort, RLS por dono) */
@@ -112,10 +204,12 @@
         item_date: it.date || null, tags: it.tags || [], props: it.props || {},
         pinned: !!it.pinned, sort_order: i, deleted_at: it.deletedAt || null };
     }));
-    up('relations', (S.relations || []).filter(function (r) { return r.fromId != null && r.toId != null && String(r.fromId) !== String(r.toId); })
+    up('relations', (S.relations || []).map(function (r) {
+        return { from: r.fromItemId != null ? r.fromItemId : r.fromId, to: r.toItemId != null ? r.toItemId : r.toId, kind: r.kind || 'link' };
+      }).filter(function (r) { return r.from != null && r.to != null && String(r.from) !== String(r.to); })
       .map(function (r) {
-        return { id: uid('rel:' + r.fromId + '>' + r.toId + ':' + (r.kind || 'link')), owner_id: user.id,
-          from_item_id: uid('item:' + r.fromId), to_item_id: uid('item:' + r.toId), kind: r.kind || 'link' };
+        return { id: uid('rel:' + r.from + '>' + r.to + ':' + r.kind), owner_id: user.id,
+          from_item_id: uid('item:' + r.from), to_item_id: uid('item:' + r.to), kind: r.kind };
       }), 'owner_id,from_item_id,to_item_id,kind');
     up('whiteboards', (S.boards || []).map(function (b) {
       return { id: uid('board:' + b.id), owner_id: user.id, name: b.name || 'Quadro sem título',
@@ -192,14 +286,21 @@
   /* ---------------- Google Agenda / Tarefas (GIS OAuth) ---------------- */
   var SCOPES = 'https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks';
   function googleConnect() {
-    if (!hasGoogle) { toast('Preencha GOOGLE_CLIENT_ID no config.js (ver README).'); return Promise.reject(new Error('sem client id')); }
+    if (!hasGoogle) { var m = 'Google não configurado (falta o Client ID).'; toast(m); setStatus(m); return Promise.reject(new Error(m)); }
     return loadScript('https://accounts.google.com/gsi/client').then(function () {
       return new Promise(function (res, rej) {
         var client = google.accounts.oauth2.initTokenClient({
           client_id: CFG.GOOGLE_CLIENT_ID, scope: SCOPES,
           callback: function (r) {
-            if (r.error) return rej(new Error(r.error));
-            googleToken = r.access_token; toast('Google conectado.'); res(googleToken);
+            if (r.error) return rej(new Error('Google recusou a conexão: ' + (r.error_description || r.error)));
+            if (!r.access_token) return rej(new Error('Google não devolveu o acesso. Tente conectar de novo.'));
+            var granted = String(r.scope || '');
+            if (granted && (granted.indexOf('auth/calendar') < 0 || granted.indexOf('auth/tasks') < 0))
+              return rej(new Error('Faltou autorizar Agenda e/ou Tarefas na tela do Google. Conecte de novo e marque as duas permissões.'));
+            googleToken = r.access_token; res(googleToken);
+          },
+          error_callback: function (e) {
+            rej(new Error('Conexão com o Google cancelada ou bloqueada' + (e && e.type ? ' (' + e.type + ')' : '') + '. Tente de novo.'));
           }
         });
         client.requestAccessToken({ prompt: googleToken ? '' : 'consent' });
@@ -210,98 +311,205 @@
     opts = opts || {}; opts.headers = Object.assign({ Authorization: 'Bearer ' + googleToken, 'Content-Type': 'application/json' }, opts.headers || {});
     return fetch(url, opts).then(function (r) {
       if (r.status === 401) { googleToken = null; throw new Error('Sessão do Google expirou; conecte de novo.'); }
-      if (!r.ok) return r.text().then(function (t) { throw new Error('Google ' + r.status + ': ' + t.slice(0, 200)); });
+      if (!r.ok) return r.text().then(function (t) {
+        var msg = t;
+        try { var j = JSON.parse(t); msg = (j.error && (j.error.message || j.error.status)) || t; } catch (e) {}
+        throw new Error('Google respondeu ' + r.status + ': ' + String(msg).slice(0, 220));
+      });
       return r.status === 204 ? null : r.json();
     });
   }
+  /* segue nextPageToken (antes parava em 250 eventos / 100 tarefas) */
+  function gfetchAll(url, sep) {
+    var items = [], page = 0;
+    function next(token) {
+      var u = url + (token ? sep + 'pageToken=' + encodeURIComponent(token) : '');
+      return gfetch(u).then(function (d) {
+        items = items.concat((d && d.items) || []);
+        if (d && d.nextPageToken && ++page < 20) return next(d.nextPageToken);
+        return items;
+      });
+    }
+    return next(null);
+  }
   var CAL = 'https://www.googleapis.com/calendar/v3', TASKS = 'https://tasks.googleapis.com/tasks/v1';
 
+  function addDaysStr(ds, n) {
+    var d = new Date(ds + 'T12:00:00'); d.setDate(d.getDate() + n);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  /* Aceita o formato do app (startAt/endAt/allDay) e o antigo (date/startTime) */
   function eventToGoogle(e) {
-    var allDay = !e.startTime && !e.time;
+    var startAt = e.startAt || (e.date ? e.date + 'T' + (e.startTime || e.time || '09:00') : null);
+    var endAt = e.endAt || ((e.endDate || e.date) ? (e.endDate || e.date) + 'T' + (e.endTime || e.startTime || e.time || '10:00') : null);
+    var allDay = e.allDay != null ? !!e.allDay : !(e.startTime || e.time);
     var body = { summary: e.title || 'Sem título', description: e.description || e.notes || '',
       location: e.location || undefined,
       reminders: (e.reminders && e.reminders.length)
         ? { useDefault: false, overrides: e.reminders.map(function (r) { return { method: r.method === 'email' ? 'email' : 'popup', minutes: Math.max(0, +r.minutes || 0) }; }) }
         : { useDefault: true } };
-    if (allDay) { body.start = { date: e.date }; body.end = { date: e.endDate || e.date }; }
-    else {
+    if (allDay) {
+      var sd = String(startAt || e.date || '').slice(0, 10);
+      /* fim do Google é exclusivo: endDate antigo já é exclusivo; endAt do app é inclusivo */
+      var ed = e.endDate && e.source === 'google' ? String(e.endDate).slice(0, 10)
+        : addDaysStr(String(endAt || sd).slice(0, 10), 1);
+      if (ed <= sd) ed = addDaysStr(sd, 1);
+      body.start = { date: sd }; body.end = { date: ed };
+    } else {
       var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      body.start = { dateTime: e.date + 'T' + (e.startTime || e.time || '09:00') + ':00', timeZone: tz };
-      body.end = { dateTime: (e.endDate || e.date) + 'T' + (e.endTime || e.startTime || e.time || '10:00') + ':00', timeZone: tz };
+      var norm = function (v, fb) { v = String(v || fb || ''); return v.length === 16 ? v + ':00' : v; };
+      body.start = { dateTime: norm(startAt), timeZone: tz };
+      body.end = { dateTime: norm(endAt, startAt), timeZone: tz };
     }
-    if (e.recurrence) body.recurrence = Array.isArray(e.recurrence) ? e.recurrence : ['RRULE:FREQ=' + String(e.recurrence).toUpperCase()];
+    var rec = e.googleRecurrence || e.recurrence;
+    if (rec) body.recurrence = Array.isArray(rec) ? rec
+      : (typeof rec === 'string' && rec !== 'none' ? ['RRULE:FREQ=' + rec.toUpperCase()] : undefined);
     return body;
   }
 
+  function mapGoogleEvent(e, cal) {
+    var start = e.start || {}, end = e.end || {};
+    var allDay = !!start.date;
+    var startAt = allDay ? start.date + 'T00:00' : String(start.dateTime || '').slice(0, 16);
+    var endAt = end.date ? addDaysStr(end.date, -1) + 'T00:00' : String(end.dateTime || '').slice(0, 16);
+    if (!endAt || endAt < startAt) endAt = startAt;
+    return { id: 'g-' + e.id, googleId: e.id, calendarId: cal.id, title: e.summary || 'Sem título',
+      startAt: startAt, endAt: endAt, allDay: allDay,
+      date: startAt.slice(0, 10), startTime: allDay ? null : startAt.slice(11, 16),
+      endDate: end.date || endAt.slice(0, 10), endTime: allDay ? null : endAt.slice(11, 16),
+      description: e.description || '', location: e.location || '',
+      reminders: e.reminders && e.reminders.overrides
+        ? e.reminders.overrides.map(function (o) { return { method: o.method, minutes: o.minutes }; }) : [],
+      /* singleEvents=true já expande recorrências; guardar a regra à parte */
+      recurrence: null, googleRecurrence: e.recurrence || null,
+      recurringEventId: e.recurringEventId || null, source: 'google' };
+  }
+  function mapGoogleTask(t, list) {
+    var done = t.status === 'completed';
+    return { id: 'gt-' + t.id, googleId: t.id, listId: list.id, parentId: t.parent || null,
+      title: t.title || 'Sem título', notes: t.notes || '',
+      due: t.due ? String(t.due).slice(0, 10) : null,
+      date: t.due ? String(t.due).slice(0, 10) : null,
+      status: done ? 'completed' : 'needsAction', kanban: done ? 'concluido' : 'a_fazer',
+      done: done, reminders: [], tags: [], source: 'google' };
+  }
+
   function googleSync() {
+    if (googleSyncing) return googleSyncing;
+    setStatus('Sincronizando com o Google…');
+    var failures = [];
     var go = googleToken ? Promise.resolve() : googleConnect();
-    return go.then(function () {
-      var S = state(); if (!S) throw new Error('sem estado');
+    googleSyncing = go.then(function () {
       var timeMin = new Date(Date.now() - 30 * 864e5).toISOString();
+      var timeMax = new Date(Date.now() + 370 * 864e5).toISOString();
       return Promise.all([
-        gfetch(CAL + '/users/me/calendarList'),
-        gfetch(TASKS + '/users/@me/lists')
+        gfetchAll(CAL + '/users/me/calendarList?maxResults=250', '&'),
+        gfetchAll(TASKS + '/users/@me/lists?maxResults=100', '&')
       ]).then(function (r) {
-        var cals = (r[0].items || []).filter(function (c) { return c.selected !== false; });
-        S.calendars = cals.map(function (c) { return { id: c.id, name: c.summary, color: c.backgroundColor || null, primary: !!c.primary }; });
-        S.taskLists = (r[1].items || []).map(function (l) { return { id: l.id, name: l.title }; });
-        var evJobs = cals.map(function (c) {
-          return gfetch(CAL + '/calendars/' + encodeURIComponent(c.id) + '/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' + encodeURIComponent(timeMin))
-            .then(function (d) { return (d.items || []).map(function (e) { return { e: e, cal: c }; }); })
-            .catch(function () { return []; });
+        /* todos os calendários existentes (antes: só os marcados no Google) */
+        var cals = (r[0] || []).filter(function (c) { return !c.deleted; });
+        var lists = r[1] || [];
+        var gCals = cals.map(function (c) {
+          return { id: c.id, googleId: c.id, name: c.summary || 'Calendário', title: c.summary || 'Calendário',
+            color: c.backgroundColor || null, primary: !!c.primary, selected: c.selected !== false, source: 'google' };
         });
-        var taskJobs = S.taskLists.map(function (l) {
-          return gfetch(TASKS + '/lists/' + encodeURIComponent(l.id) + '/tasks?showCompleted=true&maxResults=100')
-            .then(function (d) { return (d.items || []).map(function (t) { return { t: t, list: l }; }); })
-            .catch(function () { return []; });
+        var gLists = lists.map(function (l) { return { id: l.id, googleId: l.id, title: l.title || 'Tarefas', name: l.title || 'Tarefas', source: 'google' }; });
+        var evJobs = cals.map(function (c) {
+          return gfetchAll(CAL + '/calendars/' + encodeURIComponent(c.id) +
+              '/events?singleEvents=true&orderBy=startTime&maxResults=250&timeMin=' + encodeURIComponent(timeMin) +
+              '&timeMax=' + encodeURIComponent(timeMax), '&')
+            .then(function (items) {
+              return items.filter(function (e) { return e.status !== 'cancelled'; })
+                .map(function (e) { return mapGoogleEvent(e, c); });
+            })
+            .catch(function (err) { failures.push('calendário “' + (c.summary || c.id) + '”: ' + err.message); return []; });
+        });
+        var taskJobs = lists.map(function (l) {
+          return gfetchAll(TASKS + '/lists/' + encodeURIComponent(l.id) + '/tasks?showCompleted=true&showHidden=true&maxResults=100', '&')
+            .then(function (items) { return items.map(function (t) { return mapGoogleTask(t, l); }); })
+            .catch(function (err) { failures.push('lista “' + (l.title || l.id) + '”: ' + err.message); return []; });
         });
         return Promise.all(evJobs.concat(taskJobs)).then(function (all) {
-          var flat = [].concat.apply([], all);
-          var gEvents = flat.filter(function (x) { return x.e; }).map(function (x) {
-            var e = x.e, start = e.start || {}, end = e.end || {};
-            return { id: 'g-' + e.id, googleId: e.id, calendarId: x.cal.id, title: e.summary || 'Sem título',
-              date: (start.date || start.dateTime || '').slice(0, 10),
-              startTime: start.dateTime ? start.dateTime.slice(11, 16) : null,
-              endDate: (end.date || end.dateTime || '').slice(0, 10) || null,
-              endTime: end.dateTime ? end.dateTime.slice(11, 16) : null,
-              description: e.description || '', location: e.location || '',
-              reminders: e.reminders && e.reminders.overrides
-                ? e.reminders.overrides.map(function (o) { return { method: o.method, minutes: o.minutes }; }) : [],
-              recurrence: e.recurrence || null, source: 'google' };
-          });
-          var gTasks = flat.filter(function (x) { return x.t; }).map(function (x) {
-            var t = x.t;
-            return { id: 'gt-' + t.id, googleId: t.id, listId: x.list.id, title: t.title || 'Sem título',
-              notes: t.notes || '', date: t.due ? t.due.slice(0, 10) : null,
-              done: t.status === 'completed', status: t.status === 'completed' ? 'concluido' : 'a_fazer', source: 'google' };
-          });
-          var localEvents = (S.events || []).filter(function (e) { return e.source !== 'google' && !e.googleId; });
-          var localTasks = (S.tasks || []).filter(function (t) { return t.source !== 'google' && !t.googleId; });
-          /* envia locais novos para o Google (eventos com lembretes/recorrência) */
-          var primary = (S.calendars.find(function (c) { return c.primary; }) || S.calendars[0] || {}).id || 'primary';
-          var pushes = localEvents.filter(function (e) { return e.date && !e.deletedAt; }).map(function (e) {
-            return gfetch(CAL + '/calendars/' + encodeURIComponent(e.calendarId || primary) + '/events',
+          var gEvents = [].concat.apply([], all.slice(0, evJobs.length));
+          var gTasks = [].concat.apply([], all.slice(evJobs.length));
+          if (!cals.length && !lists.length)
+            throw new Error('O Google não retornou nenhum calendário nem lista de tarefas para esta conta.');
+          /* estado fresco no fim: um pull durante a busca não é sobrescrito */
+          var S = state(); if (!S) throw new Error('App sem estado para sincronizar.');
+          var localEvents = (S.events || []).filter(function (e) { return !isGoogleRow(e); });
+          var localTasks = (S.tasks || []).filter(function (t) { return !isGoogleRow(t); });
+          var primary = (gCals.filter(function (c) { return c.primary; })[0] || gCals[0] || {}).id || 'primary';
+          var calIds = {}; gCals.forEach(function (c) { calIds[c.id] = 1; });
+          var listIds = {}; gLists.forEach(function (l) { listIds[l.id] = 1; });
+          var sentLocalIds = {};
+          var pushes = localEvents.filter(function (e) { return (e.startAt || e.date) && !e.deletedAt; }).map(function (e) {
+            var oldEventId = e.id;
+            var targetCal = calIds[e.calendarId] ? e.calendarId : primary;
+            return gfetch(CAL + '/calendars/' + encodeURIComponent(targetCal) + '/events',
               { method: 'POST', body: JSON.stringify(eventToGoogle(e)) })
-              .then(function (created) { e.googleId = created.id; e.source = 'google'; e.id = 'g-' + created.id; })
-              .catch(function (err) { console.warn('criar evento', err); });
+              .then(function (created) { sentLocalIds[oldEventId] = 1; e.googleId = created.id; e.source = 'google'; e.id = 'g-' + created.id; e.calendarId = targetCal; })
+              .catch(function (err) { failures.push('enviar evento “' + (e.title || '') + '”: ' + err.message); });
           }).concat(localTasks.filter(function (t) { return !t.deletedAt; }).map(function (t) {
-            var listId = t.listId || (S.taskLists[0] || {}).id; if (!listId) return Promise.resolve();
+            var listId = listIds[t.listId] ? t.listId : (gLists[0] || {}).id;
+            if (!listId) return Promise.resolve();
+            var due = t.due || t.date;
+            var oldTaskId = t.id;
             return gfetch(TASKS + '/lists/' + encodeURIComponent(listId) + '/tasks',
-              { method: 'POST', body: JSON.stringify({ title: t.title, notes: t.notes || t.description || '',
-                due: t.date ? t.date + 'T00:00:00.000Z' : undefined, status: t.done ? 'completed' : 'needsAction' }) })
-              .then(function (created) { t.googleId = created.id; t.source = 'google'; t.id = 'gt-' + created.id; })
-              .catch(function (err) { console.warn('criar tarefa', err); });
+              { method: 'POST', body: JSON.stringify({ title: t.title || 'Sem título', notes: t.notes || t.description || '',
+                due: due ? String(due).slice(0, 10) + 'T00:00:00.000Z' : undefined,
+                status: (t.status === 'completed' || t.done) ? 'completed' : 'needsAction' }) })
+              .then(function (created) { sentLocalIds[oldTaskId] = 1; t.googleId = created.id; t.source = 'google'; t.id = 'gt-' + created.id; t.listId = listId; })
+              .catch(function (err) { failures.push('enviar tarefa “' + (t.title || '') + '”: ' + err.message); });
           }));
           return Promise.all(pushes).then(function () {
-            S.events = gEvents.concat(localEvents.filter(function (e) { return !e.googleId; }));
-            S.tasks = gTasks.concat(localTasks.filter(function (t) { return !t.googleId; }));
-            window.AppState.setState(S, { source: 'google' });
-            if (sb && user) pushState(true);
-            toast('Google Agenda e Tarefas sincronizados.');
+            var fresh = state() || S;
+            var keepEvents = (fresh.events || []).filter(function (e) { return !isGoogleRow(e); });
+            var keepTasks = (fresh.tasks || []).filter(function (t) { return !isGoogleRow(t); });
+            /* locais que acabaram de subir já estão no Google; não duplicar */
+            var sentIds = {};
+            localEvents.concat(localTasks).forEach(function (x) { if (x.googleId) sentIds[x.googleId] = 1; });
+            keepEvents = keepEvents.filter(function (e) { return !sentIds[e.googleId] && !sentLocalIds[e.id]; });
+            keepTasks = keepTasks.filter(function (t) { return !sentIds[t.googleId] && !sentLocalIds[t.id]; });
+            var sentEvents = localEvents.filter(function (e) { return e.googleId && !gEvents.some(function (g) { return g.googleId === e.googleId; }); });
+            var sentTasks = localTasks.filter(function (t) { return t.googleId && !gTasks.some(function (g) { return g.googleId === t.googleId; }); });
+            fresh.events = gEvents.concat(sentEvents, keepEvents);
+            fresh.tasks = gTasks.concat(sentTasks, keepTasks);
+            var usedCals = {}, usedLists = {};
+            fresh.events.forEach(function (e) { if (e.calendarId) usedCals[e.calendarId] = 1; });
+            fresh.tasks.forEach(function (t) { if (t.listId) usedLists[t.listId] = 1; });
+            fresh.calendars = gCals.concat((fresh.calendars || []).filter(function (c) {
+              return !calIds[c.id] && usedCals[c.id];
+            }));
+            fresh.taskLists = gLists.concat((fresh.taskLists || []).filter(function (l) {
+              return !listIds[l.id] && usedLists[l.id];
+            }));
+            if (!fresh.calendars.length) fresh.calendars = [{ id: 'cal-padrao', name: 'Pessoal', color: 'azul' }];
+            if (!fresh.taskLists.length) fresh.taskLists = [{ id: 'lista-padrao', title: 'Tarefas' }];
+            fresh.settings = fresh.settings || {};
+            fresh.settings.calendarShow = Object.assign({}, fresh.settings.calendarShow, { events: true, tasks: true });
+            fresh._googleSyncedAt = Date.now();
+            window.AppState.setState(fresh, { source: 'google' });
+            var totalEvents = gEvents.length + sentEvents.length;
+            var totalTasks = gTasks.length + sentTasks.length;
+            var msg = 'Google sincronizado: ' + totalEvents + (totalEvents === 1 ? ' evento' : ' eventos') +
+              ' e ' + totalTasks + (totalTasks === 1 ? ' tarefa' : ' tarefas') +
+              ' (' + gCals.length + (gCals.length === 1 ? ' calendário' : ' calendários') +
+              ', ' + gLists.length + (gLists.length === 1 ? ' lista' : ' listas') + ').';
+            if (!totalEvents && !totalTasks)
+              msg = 'Google conectado, mas retornou 0 eventos e 0 tarefas. Confira se é a mesma conta do seu Google Agenda/Tarefas.';
+            if (failures.length) msg += ' Avisos: ' + failures.join(' · ');
+            var done = function () { toast(msg); setStatus(msg); return { events: totalEvents, tasks: totalTasks, failures: failures }; };
+            if (sb && user) return pushState(true).then(done);
+            return done();
           });
         });
       });
-    }).catch(function (e) { toast(e.message || 'Falha na sincronização com o Google.'); throw e; });
+    }).catch(function (e) {
+      var msg = 'Falha ao sincronizar com o Google: ' + (e.message || e);
+      toast(msg); setStatus(msg);
+      throw e;
+    }).then(function (r) { googleSyncing = null; return r; }, function (e) { googleSyncing = null; throw e; });
+    return googleSyncing;
   }
   window.GoogleAPI = { connect: googleConnect, syncNow: googleSync, eventToGoogle: eventToGoogle };
 
@@ -353,7 +561,7 @@
       if (hasGoogle) html += '<button id="cloud-google" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">' +
         (googleToken ? 'Sincronizar Google Agenda e Tarefas' : 'Conectar Google Agenda e Tarefas') + '</button>' +
         '<p style="color:var(--mut,#777);font-size:12px">Eventos levam lembretes e recorrência para o Google Agenda. Tarefas do Google não têm lembrete próprio; os lembretes delas ficam no app.</p>';
-      html += '<p id="cloud-status" style="color:var(--mut,#777);font-size:12px"></p>';
+      html += '<p id="cloud-status" role="status" aria-live="polite" style="color:var(--tx,#37352f);font-size:13px;font-weight:600;margin-top:12px"></p>';
     }
     card.innerHTML = html; wrap.appendChild(card); document.body.appendChild(wrap);
     statusEl = card.querySelector('#cloud-status');
@@ -381,7 +589,16 @@
     if (q('#cloud-logout')) q('#cloud-logout').onclick = function () {
       sb.auth.signOut().then(function () { user = null; renderCloudBtn(); closePanel(); toast('Você saiu. Os dados locais continuam neste navegador.'); });
     };
-    if (q('#cloud-google')) q('#cloud-google').onclick = function () { googleSync().then(closePanel).catch(function () {}); };
+    if (q('#cloud-google')) q('#cloud-google').onclick = function () {
+      var btn = q('#cloud-google'); btn.disabled = true; btn.textContent = 'Sincronizando com o Google…';
+      setStatus('Sincronizando com o Google…');
+      googleSync().then(function () {
+        btn.disabled = false; btn.textContent = 'Sincronizar Google Agenda e Tarefas';
+        /* painel fica aberto mostrando as contagens; o toast também aparece */
+      }).catch(function () {
+        btn.disabled = false; btn.textContent = 'Conectar Google Agenda e Tarefas';
+      });
+    };
   }
   function closePanel() { var p = document.getElementById('cloud-panel'); if (p) p.remove(); statusEl = null; }
 
