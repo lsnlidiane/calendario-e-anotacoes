@@ -1006,9 +1006,16 @@
     var allDay = e.allDay != null ? !!e.allDay : !(e.startTime || e.time);
     var body = { summary: e.title || 'Sem título', description: e.description || e.notes || '',
       location: e.location || undefined,
-      reminders: (e.reminders && e.reminders.length)
-        ? { useDefault: false, overrides: e.reminders.map(function (r) { return { method: r.method === 'email' ? 'email' : 'popup', minutes: Math.max(0, +r.minutes || 0) }; }) }
-        : { useDefault: true } };
+      reminders: (function () { /* Google: máx. 5 overrides, minutes 0..40320 */
+        var seen = {}, overrides = [];
+        (Array.isArray(e.reminders) ? e.reminders : []).forEach(function (r) {
+          var o = { method: r && r.method === 'email' ? 'email' : 'popup',
+            minutes: Math.min(40320, Math.max(0, Math.round(+r.minutes || 0))) };
+          var k = o.method + ':' + o.minutes;
+          if (!seen[k] && overrides.length < 5) { seen[k] = 1; overrides.push(o); }
+        });
+        return overrides.length ? { useDefault: false, overrides: overrides } : { useDefault: true };
+      })() };
     if (allDay) {
       var sd = String(startAt || e.date || '').slice(0, 10);
       /* fim do Google é exclusivo: endDate antigo já é exclusivo; endAt do app é inclusivo */
@@ -1018,9 +1025,16 @@
       body.start = { date: sd }; body.end = { date: ed };
     } else {
       var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      var norm = function (v, fb) { v = String(v || fb || ''); return v.length === 16 ? v + ':00' : v; };
-      body.start = { dateTime: norm(startAt), timeZone: tz };
-      body.end = { dateTime: norm(endAt, startAt), timeZone: tz };
+      var norm = function (v, fb) { v = String(v || fb || '').trim().replace(' ', 'T');
+        var m = v.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?/);
+        return m ? m[1] + (m[2] || ':00') : v; };
+      var startNorm = norm(startAt), endNorm = norm(endAt, startAt);
+      if (!endNorm || endNorm <= startNorm) { /* fim ausente/igual: +1h, nunca 400 */
+        var t = Date.parse(startNorm);
+        endNorm = isFinite(t) ? new Date(t + 3600000).toISOString().slice(0, 19) : startNorm;
+      }
+      body.start = { dateTime: startNorm, timeZone: tz };
+      body.end = { dateTime: endNorm, timeZone: tz };
     }
     var rec = e.googleRecurrence || e.recurrence;
     var rules = (Array.isArray(rec) ? rec : [rec]).map(function (r) {
@@ -1125,7 +1139,8 @@
         var lists = r[1] || [];
         var gCals = cals.map(function (c) {
           return { id: c.id, googleId: c.id, name: c.summary || 'Calendário', title: c.summary || 'Calendário',
-            color: c.backgroundColor || null, primary: !!c.primary, selected: c.selected !== false, source: 'google' };
+            color: c.backgroundColor || null, primary: !!c.primary, selected: c.selected !== false, source: 'google',
+            accessRole: c.accessRole || null, writable: c.accessRole === 'owner' || c.accessRole === 'writer' };
         });
         var gLists = lists.map(function (l) { return { id: l.id, googleId: l.id, title: l.title || 'Tarefas', name: l.title || 'Tarefas', source: 'google' }; });
         var calIdsNow = {}; cals.forEach(function (c) { calIdsNow[c.id] = 1; });
@@ -1330,8 +1345,9 @@
           function taskStatusKey(t) { return (t.status === 'completed' || t.done) ? 'completed' : 'needsAction'; }
           function taskDueKey(t) { return String(t.due || t.date || '').slice(0, 10); }
           function taskNotesKey(t) { return normKey(String(t.notes || t.description || '').replace(/\n?Hora: \d{2}:\d{2}\s*$/, '')); }
-          var primary = (gCals.filter(function (c) { return c.primary; })[0] || gCals[0] || {}).id || 'primary';
-          var calIds = {}; gCals.forEach(function (c) { calIds[c.id] = 1; });
+          var writableCals = gCals.filter(function (c) { return c.writable !== false && (!c.accessRole || c.accessRole === 'owner' || c.accessRole === 'writer'); });
+          var primary = (writableCals.filter(function (c) { return c.primary; })[0] || writableCals[0] || {}).id || 'primary';
+          var calIds = {}; writableCals.forEach(function (c) { calIds[c.id] = 1; });
           var listIds = {}; gLists.forEach(function (l) { listIds[l.id] = 1; });
           function adoptLocal(kind, row, cand) {
             adoptedLocalIds[row.id] = 1;
@@ -1758,7 +1774,7 @@
   function openPanel() {
     closePanel();
     var wrap = document.createElement('div'); wrap.id = 'cloud-panel';
-    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.42);backdrop-filter:blur(3px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;animation:cloudFade .17s ease both'; if(!document.getElementById('cloud-anim')){var st=document.createElement('style');st.id='cloud-anim';st.textContent='@keyframes cloudFade{from{opacity:0}to{opacity:1}}@keyframes cloudIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}@media(max-width:640px){#cloud-panel{align-items:flex-end!important;padding:0!important}#cloud-panel>div{max-width:none!important;border-radius:16px 16px 0 0!important;padding:20px max(24px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))!important}}@media(prefers-reduced-motion:reduce){#cloud-panel,#cloud-panel>div{animation-duration:.01ms!important}}';document.head.appendChild(st)}
+    wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.42);backdrop-filter:blur(3px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;animation:cloudFade .17s ease both'; if(!document.getElementById('cloud-anim')){var st=document.createElement('style');st.id='cloud-anim';st.textContent='@keyframes cloudFade{from{opacity:0}to{opacity:1}}@keyframes cloudIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}@media(max-width:640px){#cloud-panel{align-items:flex-end!important;padding:0!important}#cloud-panel>div{max-width:none!important;width:100%!important;max-height:94dvh;overflow:auto;border-radius:16px 16px 0 0!important;padding:20px max(20px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))!important}#cloud-panel button{min-height:46px}#cloud-panel input{min-height:46px;font-size:16px}#cloud-close{min-width:44px;min-height:44px}}@media(prefers-reduced-motion:reduce){#cloud-panel,#cloud-panel>div{animation-duration:.01ms!important}}';document.head.appendChild(st)}
     var card = document.createElement('div');
     card.style.cssText = 'background:var(--bg,#fff);color:var(--tx,#37352f);border:1px solid var(--bd,#e9e9e7);border-radius:10px;box-shadow:0 16px 44px rgba(15,15,15,.18);max-width:400px;width:100%;padding:22px;font:14px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;animation:cloudIn .21s cubic-bezier(.22,.61,.36,1) both';
     var html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><span aria-hidden="true" style="width:27px;height:27px;border-radius:6px;background:var(--acc,#1a1a1a);color:var(--onacc,#fff);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;letter-spacing:-.04em;line-height:1">Li</span><span style="font-size:17px;font-weight:700;letter-spacing:-.025em;line-height:1">LiDesigner</span></div>' +

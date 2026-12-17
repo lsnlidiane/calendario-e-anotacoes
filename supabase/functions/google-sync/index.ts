@@ -98,6 +98,34 @@ function clampedNextAttemptAt(existing, nowMs, force) {
   return t <= nowMs + MAX_BACKOFF_MS ? existing.next_attempt_at : iso(nowMs);
 }
 function safeErrorCode(err) { return classifyError(err); }
+// Detalhe seguro p/ diagnóstico: tipo + status + reason + mensagem do Google,
+// sem token, e-mail ou payload. Cabe em last_error_code (text).
+function safeErrorDetail(err) {
+  const kind = err && err.code === "held" ? "held" : classifyError(err);
+  const status = Number(err && (err.googleStatus || err.code)) || 0;
+  const reason = String(err && err.googleReason || "").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60);
+  const msg = String(err && err.googleMessage || "")
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/g, "[email]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/[\r\n\t]+/g, " ").trim().slice(0, 160);
+  return [kind, status || "", reason, msg].filter(Boolean).join(":").slice(0, 260);
+}
+// Calendário gravável: owner/writer. Feriados/assinados são reader/freeBusyReader
+// e POST neles volta 403 permanente — causa provável de evento comum retido.
+function isWritableCalendar(c) {
+  if (!c) return false;
+  if (c.writable != null) return !!c.writable;
+  return !c.accessRole || c.accessRole === "owner" || c.accessRole === "writer";
+}
+function writableCalendarId(calendars, wantedId) {
+  const list = Array.isArray(calendars) ? calendars : [];
+  const wanted = list.find((c) => c.id === wantedId);
+  if (wanted && isWritableCalendar(wanted)) return wanted.id;
+  const primary = list.find((c) => c.primary && isWritableCalendar(c));
+  if (primary) return primary.id;
+  const any = list.find((c) => isWritableCalendar(c));
+  return any ? any.id : null;
+}
 
 function bytesToBase64(bytes) {
   let s = "";
@@ -293,6 +321,11 @@ async function googleFetch(ctx, accessToken, url, opts, refreshAccessToken) {
     const msg = data && data.error && (data.error.message || data.error.status) || text || "";
     const err = new Error("google_" + res.status + ": " + String(msg).slice(0, 220));
     err.code = res.status;
+    err.googleStatus = res.status;
+    err.googleMessage = String(msg).slice(0, 220);
+    err.googleReason = data && data.error && Array.isArray(data.error.errors) &&
+      data.error.errors[0] && data.error.errors[0].reason ||
+      data && data.error && data.error.status || "";
     err.insufficientScopes = res.status === 403 &&
       /insufficient[^]*scope|scope[^]*insufficient|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i
         .test(String(msg) + " " + text);
@@ -346,12 +379,17 @@ function eventToGoogle(e) {
     summary: e.title || "Sem título",
     description: e.description || e.notes || "",
     location: e.location || undefined,
-    reminders: e.reminders && e.reminders.length
-      ? { useDefault: false, overrides: e.reminders.map((r) => ({
-          method: r.method === "email" ? "email" : "popup",
-          minutes: Math.max(0, +r.minutes || 0),
-        })) }
-      : { useDefault: true },
+    reminders: (() => {
+      // Google aceita no máx. 5 overrides, minutes entre 0 e 40320 (4 semanas).
+      const seen = new Set(); const overrides = [];
+      for (const r of Array.isArray(e.reminders) ? e.reminders : []) {
+        const o = { method: r && r.method === "email" ? "email" : "popup",
+          minutes: Math.min(40320, Math.max(0, Math.round(+r.minutes || 0))) };
+        const k = o.method + ":" + o.minutes;
+        if (!seen.has(k) && overrides.length < 5) { seen.add(k); overrides.push(o); }
+      }
+      return overrides.length ? { useDefault: false, overrides } : { useDefault: true };
+    })(),
   };
   if (allDay) {
     const sd = String(startAt || e.date || "").slice(0, 10);
@@ -364,11 +402,19 @@ function eventToGoogle(e) {
   } else {
     const tz = e.timeZone || "America/Sao_Paulo";
     const norm = (v, fb) => {
-      v = String(v || fb || "");
-      return v.length === 16 ? v + ":00" : v;
+      v = String(v || fb || "").trim().replace(" ", "T");
+      const m = v.match(/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?/);
+      return m ? m[1] + (m[2] || ":00") : v;
     };
-    body.start = { dateTime: norm(startAt), timeZone: tz };
-    body.end = { dateTime: norm(endAt, startAt), timeZone: tz };
+    const startNorm = norm(startAt);
+    let endNorm = norm(endAt, startAt);
+    // Fim igual/antes do início (ou ausente) vira +1h: faixa inválida é 400.
+    if (!endNorm || endNorm <= startNorm) {
+      const t = Date.parse(startNorm);
+      endNorm = Number.isFinite(t) ? iso(t + 3600000).slice(0, 19) : startNorm;
+    }
+    body.start = { dateTime: startNorm, timeZone: tz };
+    body.end = { dateTime: endNorm, timeZone: tz };
   }
   const rec = e.googleRecurrence || e.recurrence;
   const rules = (Array.isArray(rec) ? rec : [rec]).map((r) => {
@@ -448,6 +494,8 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
     id: c.id, googleId: c.id, name: c.summary || "Calendário",
     title: c.summary || "Calendário", color: c.backgroundColor || null,
     primary: !!c.primary, selected: c.selected !== false, source: "google",
+    accessRole: c.accessRole || null,
+    writable: c.accessRole === "owner" || c.accessRole === "writer",
   }));
   const gLists = lists.map((l) => ({
     id: l.id, googleId: l.id, title: l.title || "Tarefas",
@@ -694,7 +742,7 @@ function exactAdoptionCandidate(kind, row, snapshot, boundIds, calendars, lists)
   }
   const startAt = row.startAt || (row.date + "T" + (row.startTime || row.time || "00:00"));
   const endAt = row.endAt || startAt;
-  const targetCal = calIds.has(row.calendarId) ? row.calendarId : primary;
+  const targetCal = writableCalendarId(calendars, row.calendarId) || primary;
   return free.find((g) => g.calendarId === targetCal &&
     normKey(g.title) === normKey(row.title) &&
     String(g.startAt || "").slice(0, 16) === String(startAt).slice(0, 16) &&
@@ -715,7 +763,7 @@ function partialAdoptionCandidate(kind, row, snapshot, boundIds, calendars, list
       String(g.due || "").slice(0, 10) === String(row.due || row.date || "").slice(0, 10));
   }
   const startAt = row.startAt || (row.date + "T" + (row.startTime || row.time || "00:00"));
-  const targetCal = calIds.has(row.calendarId) ? row.calendarId : primary;
+  const targetCal = writableCalendarId(calendars, row.calendarId) || primary;
   return free.find((g) => g.calendarId === targetCal &&
     normKey(g.title) === normKey(row.title) &&
     String(g.startAt || "").slice(0, 16) === String(startAt).slice(0, 16));
@@ -788,10 +836,11 @@ async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pull
             pulled.tasks.push(preserveLocalExtras(mapGoogleTask(created,
               pulled.taskLists.find((l) => l.id === listId) || { id: listId }), row));
           } else {
-            const calIds = new Set(pulled.calendars.map((c) => c.id));
-            const primary = (pulled.calendars.find((c) => c.primary) ||
-              pulled.calendars[0] || {}).id || "primary";
-            const calendarId = calIds.has(row.calendarId) ? row.calendarId : primary;
+            const calendarId = writableCalendarId(pulled.calendars, row.calendarId);
+            if (!calendarId) {
+              const e = new Error("no_writable_calendar"); e.code = "held";
+              e.googleMessage = "no_writable_calendar"; throw e;
+            }
             const created = await googleFetch(ctx, accessToken,
               CAL + "/calendars/" + q(calendarId) + "/events",
               { method: "POST", body: eventToGoogle(row) }, refreshAccessToken);
@@ -855,7 +904,7 @@ async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pull
         // Held (ambíguo/permanente) volta a tentar em 1 dia — ou na hora,
         // numa sincronização manual — nunca daqui a um ano.
         next_attempt_at: next || iso(ctx.now() + HELD_RETRY_MS),
-        last_error_code: kind,
+        last_error_code: safeErrorDetail(err),
         updated_at: iso(ctx.now()),
       }).catch(() => {});
       failures.push({ area: "outbox", kind: job.kind, operation: job.operation, code: kind });
@@ -1418,6 +1467,9 @@ export const __test = {
   MAX_BACKOFF_MS,
   HELD_RETRY_MS,
   classifyError,
+  safeErrorDetail,
+  eventToGoogle,
+  writableCalendarId,
   isEligibleCreate,
   isMirrorRow,
   desiredOutbox,
