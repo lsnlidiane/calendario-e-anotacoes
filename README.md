@@ -1,0 +1,276 @@
+# Calendário e Anotações — versão pública
+
+App pessoal de anotações e calendário em português, estilo Notion + Obsidian:
+páginas com blocos, bases de dados relacionáveis, grafo de conexões, quadros
+brancos, revisões espaçadas com questões, caixa de entrada, lixeira e
+integração com Google Agenda e Google Tasks.
+
+Ele funciona em três níveis, e você escolhe até onde quer ir:
+
+1. **Sem conta (local)** — só abrir o site: tudo fica salvo no navegador
+   (`localStorage`), naquele aparelho. Nada sai do seu computador/celular.
+2. **Com Supabase (grátis)** — login com e-mail/senha ou Google, dados
+   sincronizados entre aparelhos e links de compartilhamento somente leitura.
+3. **Com Google configurado** — além do login, o app lê e escreve no seu
+   Google Agenda e Google Tasks (eventos, tarefas e lembretes de verdade).
+
+## Arquitetura
+
+| Peça | Serviço | Papel |
+| --- | --- | --- |
+| Site (HTML/CSS/JS puro, sem build) | **GitHub Pages** (grátis) | Hospeda `index.html`, `share.html`, `cloud.js` e `config.js` |
+| Banco de dados + login | **Supabase** (plano grátis) | Postgres com Row Level Security: cada pessoa só acessa os próprios dados |
+| Agenda e tarefas | **Google Calendar API + Google Tasks API** | Eventos/tarefas reais da conta Google de quem fez login |
+
+Arquivos do repositório:
+
+```
+index.html            o app
+share.html            página pública somente leitura de um link compartilhado
+cloud.js              login/sincronização Supabase + Google Agenda/Tarefas
+config.js             suas chaves públicas (Supabase + Google) — ver abaixo
+config.example.js     modelo comentado do config.js
+supabase/schema.sql   esquema completo do banco (tabelas, RLS, função de compartilhamento)
+README.md             este arquivo
+```
+
+O banco espelha o app: `profiles`, `bases`, `items` (páginas/registros, com
+`deleted_at` para a lixeira), `relations` (grafo), `attachments`,
+`whiteboards`, `review_sets`, `review_questions`, `review_attempts`,
+`review_topic_states`, `review_requests`, `inbox_items`, `settings`,
+`google_mirror` (espelho do Google Agenda/Tasks em `jsonb`) e `shares`
+(links somente leitura). Todas têm `id` uuid, `owner_id`, `created_at` e
+`updated_at`, com RLS ativado e políticas por dono
+(`auth.uid() = owner_id`) para ler, inserir, atualizar e apagar.
+
+**Compartilhamento:** ao compartilhar uma página, o app grava em `shares` um
+retrato dela (`snapshot` em `jsonb`) com um `token` secreto, prazo opcional
+(`expires_at`) e botão de revogar (`revoked`). Quem recebe o link
+`share.html?t=TOKEN` não lê a tabela diretamente — a única porta pública é a
+função `get_shared_page(p_token)`, que devolve o retrato somente se o link
+existir, não estiver revogado e não estiver expirado. Formato do retrato:
+
+```json
+{
+  "title": "Título da página",
+  "icon": "📚",
+  "cover": "https://…/capa.jpg",
+  "color": "blue",
+  "properties": [{ "name": "Status", "value": "Em andamento", "color": "yellow" }],
+  "blocks": [
+    { "type": "heading1", "text": "Seção" },
+    { "type": "text", "text": "Texto com **negrito** e *itálico*." },
+    { "type": "checklist", "text": "Tarefa feita", "checked": true },
+    { "type": "toggle", "text": "Tópico recolhível", "children": [
+      { "type": "bulleted_list", "text": "Item dentro do tópico" }
+    ] },
+    { "type": "quote", "text": "Uma citação." },
+    { "type": "divider" }
+  ],
+  "updatedAt": "2026-01-01T12:00:00Z"
+}
+```
+
+Tipos de bloco aceitos na página compartilhada: `text`, `heading1`,
+`heading2`, `heading3`, `bulleted_list`, `numbered_list`, `checklist`,
+`toggle` (com `children`), `quote`, `callout`, `code` e `divider`. Cores de
+conteúdo usam a paleta pastel estilo Notion (`gray`, `brown`, `orange`,
+`yellow`, `green`, `blue`, `purple`, `pink`, `red` — ou os nomes em
+português) no campo `color`/`bgColor` do bloco ou da propriedade.
+
+---
+
+## Passo a passo
+
+### 0. Testar local, sem conta (opcional, 1 minuto)
+
+Na pasta do projeto:
+
+```bash
+python3 -m http.server 8000
+```
+
+Abra <http://localhost:8000>. Com o `config.js` vazio, o app roda em modo
+local. Para encerrar, `Ctrl+C` no terminal.
+
+### 1. Criar o projeto no Supabase (grátis)
+
+1. Entre em <https://supabase.com> e crie uma conta (pode ser com o GitHub).
+2. Clique em **New project**, escolha um nome (ex.: `calendario-e-anotacoes`),
+   defina uma senha forte para o banco (guarde num gerenciador de senhas —
+   ela **não** vai para o repositório) e a região mais perto de você.
+3. Aguarde o projeto terminar de ser criado.
+
+### 2. Criar as tabelas (rodar o `schema.sql`)
+
+1. No painel do projeto, abra **SQL Editor** (menu lateral) > **New query**.
+2. Cole o conteúdo inteiro de [`supabase/schema.sql`](supabase/schema.sql) e
+   clique em **Run**.
+3. Confira em **Table Editor** se as tabelas apareceram (`items`, `bases`,
+   `shares` etc.). Rodar o arquivo de novo é seguro: ele não apaga dados.
+
+### 3. Pegar a URL e a chave pública do Supabase
+
+1. No painel, abra **Project Settings** (engrenagem) > **API**.
+2. Copie **Project URL** (formato `https://abcdefgh.supabase.co`) — é o
+   `SUPABASE_URL`.
+3. Em **Project API keys**, copie a chave **`anon`** (`public`) — é o
+   `SUPABASE_ANON_KEY`. **Não** copie a `service_role` (ver avisos abaixo).
+
+### 4. Ativar o login no Supabase Auth
+
+1. No painel, abra **Authentication** > **Providers** (ou **Sign In / Providers**).
+2. **Email**: deixe ativado (login com e-mail e senha). Se quiser entrar sem
+   confirmar e-mail durante os testes, desligue “Confirm email” — mas, para
+   uso real, manter a confirmação é mais seguro.
+3. **Google** (opcional, mas recomendado): ative o provedor Google. Ele pede
+   um **Client ID** e um **Client secret** do Google — você cria os dois no
+   passo 5 e cola **só aqui no painel do Supabase** (o secret nunca vai para
+   o repositório). Nesta mesma tela o Supabase mostra a **Callback URL**
+   (formato `https://abcdefgh.supabase.co/auth/v1/callback`): copie, ela é
+   usada no passo 5.
+4. Ainda em **Authentication**, abra **URL Configuration**:
+   - **Site URL**: a URL final do seu site no GitHub Pages
+     (ex.: `https://seu-usuario.github.io/calendario-e-anotacoes/`).
+   - **Redirect URLs**: adicione a URL do GitHub Pages e
+     `http://localhost:8000/**` (para testar local com login).
+
+### 5. Criar o projeto no Google Cloud e o Client ID OAuth
+
+Necessário para o login com Google e para o Google Agenda/Tasks.
+
+1. Entre em <https://console.cloud.google.com> e crie um projeto novo
+   (ex.: `calendario-e-anotacoes`).
+2. Ative as APIs: menu **APIs e serviços** > **Biblioteca**, busque e clique
+   em **Ativar** para **Google Calendar API** e para **Google Tasks API**.
+3. Configure a tela de consentimento: **APIs e serviços** > **Tela de
+   permissão OAuth** (OAuth consent screen):
+   - Tipo de usuário: **Externo**.
+   - Nome do app, e-mail de suporte e e-mail do desenvolvedor: os seus.
+   - Em **Escopos**, adicione os de Agenda e Tarefas
+     (`.../auth/calendar` e `.../auth/tasks`).
+   - Em **Usuários de teste**, adicione o seu próprio e-mail do Google
+     (enquanto o app estiver em modo de teste, só esses e-mails conseguem
+     autorizar — para uso pessoal, isso basta).
+4. Crie a credencial: **APIs e serviços** > **Credenciais** >
+   **Criar credenciais** > **ID do cliente OAuth**:
+   - Tipo de aplicativo: **Aplicativo da Web**.
+   - **Origens JavaScript autorizadas** (sem barra no final):
+     - `https://seu-usuario.github.io` (a origem do GitHub Pages)
+     - `http://localhost:8000` (testes locais)
+   - **URIs de redirecionamento autorizados**:
+     - a **Callback URL** do Supabase copiada no passo 4
+       (`https://abcdefgh.supabase.co/auth/v1/callback`)
+5. Ao salvar, o Google mostra o **Client ID** e o **Client secret**:
+   - **Client ID** → vai para o `GOOGLE_CLIENT_ID` do `config.js` (é público)
+     e também para o provedor Google no Supabase (passo 4.3).
+   - **Client secret** → vai **somente** para o provedor Google no painel do
+     Supabase. Nunca para o repositório, nunca para o `config.js`.
+
+> Se você pular o Google por enquanto, deixe `GOOGLE_CLIENT_ID` vazio: o app
+> continua funcionando local e com Supabase (login por e-mail/senha), só sem
+> Agenda/Tasks e sem o botão “Entrar com Google”.
+
+### 6. Preencher o `config.js`
+
+Edite o `config.js` na raiz do projeto (o `config.example.js` explica cada
+campo):
+
+```js
+window.APP_CONFIG = {
+  SUPABASE_URL: "https://abcdefgh.supabase.co",
+  SUPABASE_ANON_KEY: "eyJ…(chave anon)",
+  GOOGLE_CLIENT_ID: "1234567890-abc123.apps.googleusercontent.com",
+};
+```
+
+### 7. Publicar no GitHub Pages (grátis)
+
+1. Crie um repositório **público** no GitHub (ex.: `calendario-e-anotacoes`) e
+   envie os arquivos do projeto para a branch `main`
+   (`index.html`, `share.html`, `cloud.js`, `config.js`, `config.example.js`,
+   `supabase/schema.sql`, `README.md`).
+2. No repositório, abra **Settings** > **Pages**.
+3. Em **Build and deployment** > **Source**, escolha **Deploy from a branch**;
+   branch **`main`**, pasta **`/ (root)`**, e clique em **Save**.
+4. Aguarde um ou dois minutos. O site fica em
+   `https://seu-usuario.github.io/calendario-e-anotacoes/`.
+5. Confira se essa URL é a mesma que você colocou na **Site URL** do Supabase
+   (passo 4.4) e se a origem `https://seu-usuario.github.io` está nas
+   **Origens JavaScript autorizadas** do Google (passo 5.4).
+
+Para testar antes de publicar (ou depois de cada mudança), rode local:
+
+```bash
+python3 -m http.server 8000
+# abra http://localhost:8000
+```
+
+---
+
+## Paridade de funções com o app original
+
+Legenda: ✅ funciona · — não se aplica/não funciona nesse nível ·
+“com Supabase” inclui tudo que já funciona sem conta, mais sincronização e
+login; “com Google” inclui tudo isso, mais Agenda/Tasks reais.
+
+| Função | Sem conta (local) | Com Supabase | Com Google configurado |
+| --- | :---: | :---: | :---: |
+| Início em quadrantes (seções abertas, reordenáveis/ocultáveis) | ✅ | ✅ | ✅ |
+| Páginas e blocos (texto, títulos, listas, checklist, toggle `>`, citação, divisor…) | ✅ | ✅ | ✅ |
+| Menu `/` para inserir blocos | ✅ | ✅ | ✅ |
+| Menu de ações (botão direito / toque: cor, duplicar, apagar…) | ✅ | ✅ | ✅ |
+| Bases de dados com **Filtrar** e edição inline | ✅ | ✅ | ✅ |
+| Cor da linha pelo status (paleta pastel) | ✅ | ✅ | ✅ |
+| Calendário em 3 dias / semana / mês | ✅ (itens locais) | ✅ (itens sincronizados) | ✅ (+ eventos do Google Agenda) |
+| Tarefas e Kanban | ✅ (tarefas locais) | ✅ (sincronizadas) | ✅ (+ Google Tasks) |
+| Lembretes estilo Google | — | — | ✅ (notificações do Google Agenda/Tasks) |
+| Grafo de conexões estilo Obsidian | ✅ | ✅ | ✅ |
+| Quadros brancos (na lista e dentro da página) | ✅ | ✅ | ✅ |
+| Temas `@` (menções/ligações entre páginas) | ✅ | ✅ | ✅ |
+| Link “Abrir notas da matéria” | ✅ | ✅ | ✅ |
+| Revisões espaçadas com questões (foco nos erros) | ✅ | ✅ | ✅ |
+| Caixa de entrada | ✅ | ✅ | ✅ |
+| Lixeira (restaurar/apagar de vez) | ✅ | ✅ | ✅ |
+| Salvar visualização (só ícone; volta como você deixou) | ✅ | ✅ | ✅ |
+| Voltar só com a seta | ✅ | ✅ | ✅ |
+| Tema claro/escuro | ✅ | ✅ | ✅ |
+| Login e sincronização entre aparelhos | — | ✅ | ✅ |
+| Compartilhar página só-visualização (`share.html?t=…`) | — | ✅ | ✅ |
+| Criar evento/tarefa direto no Google (bloco vivo ligado à nota) | — | — | ✅ |
+
+Notas honestas sobre os limites de cada nível:
+
+- **Sem conta**, os dados vivem só naquele navegador: limpar os dados do
+  site apaga tudo, e não há como compartilhar link nem sincronizar. Faça
+  exportação/backup pelo próprio app de tempos em tempos.
+- **Com Supabase**, o plano grátis tem limites de tamanho e pode pausar o
+  projeto após um período sem uso (basta abrir o painel e restaurar). Para
+  uso pessoal, costuma sobrar.
+- **Com Google**, enquanto a tela de consentimento estiver em modo de
+  teste, só os e-mails listados como usuários de teste autorizam o acesso —
+  ideal para uso próprio. Publicar o app para qualquer pessoa exige passar
+  pela verificação do Google.
+
+## Avisos de segurança
+
+- **A chave `anon` do Supabase é pública — e tudo bem.** Ela só identifica o
+  projeto; quem protege os dados é o Row Level Security do `schema.sql`
+  (cada pessoa só acessa as linhas com o próprio `owner_id`). O mesmo vale
+  para o `GOOGLE_CLIENT_ID`: o Google só aceita pedidos vindos das origens
+  que você autorizou.
+- **Nunca coloque no repositório** (nem no `config.js`, nem em commit
+  “rapidinho”): a chave **`service_role`** do Supabase (ela ignora o RLS e
+  dá acesso total ao banco), o **`client secret`** do Google, a senha do
+  banco do Supabase ou qualquer senha sua. Se algo assim vazar, troque a
+  chave na hora no painel do serviço — apagar o commit não basta.
+- **Não publique dados pessoais.** O repositório é público: nada de notas,
+  exportações, capturas de tela com conteúdo seu ou arquivos de backup
+  dentro dele. Seus dados moram no Supabase (protegidos por login) e no seu
+  navegador — não no GitHub.
+- **Links de compartilhamento são como uma chave:** quem tem o link vê o
+  retrato da página. Use prazo de validade quando fizer sentido e revogue o
+  link se ele vazar. O retrato só muda quando você compartilhar/atualizar de
+  novo — editar a página não altera um link já enviado.
+- Mantenha o RLS ativado em qualquer tabela nova que criar, seguindo o mesmo
+  padrão de políticas por dono do `schema.sql`.

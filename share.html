@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Página compartilhada — Calendário e Anotações</title>
+<!--
+  Página somente leitura de um link de compartilhamento (?t=TOKEN).
+  Lê o retrato (snapshot) da página pela função RPC get_shared_page do
+  Supabase — não há leitura pública direta da tabela shares e não há
+  nenhum controle de edição aqui.
+  Formato esperado do snapshot: ver comentário da tabela shares em
+  supabase/schema.sql e a seção "Compartilhar" do README.md.
+-->
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff;
+    --surface: #f7f7f5;
+    --text: #1a1a1a;
+    --muted: #6b6b6b;
+    --border: #e3e3e0;
+    --accent: #37352f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #191919;
+      --surface: #232323;
+      --text: #ededec;
+      --muted: #9b9b9b;
+      --border: #333333;
+      --accent: #ededec;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Helvetica Neue", Helvetica, Arial, "Segoe UI", sans-serif;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 760px; margin: 0 auto; padding: 0 20px 72px; }
+  .cover { height: 180px; margin: 0 -20px; background: var(--surface); overflow: hidden; }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .icon { font-size: 56px; line-height: 1; margin: -28px 0 8px; }
+  .no-cover .icon { margin-top: 40px; }
+  h1.title { font-size: 36px; font-weight: 700; letter-spacing: -0.01em; margin: 8px 0 4px; overflow-wrap: anywhere; }
+  .meta { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  .props { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 10px 0; margin-bottom: 24px; }
+  .prop { display: flex; gap: 16px; padding: 4px 0; font-size: 14px; }
+  .prop-name { flex: 0 0 160px; color: var(--muted); overflow-wrap: anywhere; }
+  .prop-value { flex: 1; overflow-wrap: anywhere; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 3px; font-size: 13px; margin: 0 4px 2px 0; }
+  .block { margin: 3px 0; overflow-wrap: anywhere; }
+  .block p { margin: 0; }
+  h2.block { font-size: 26px; font-weight: 700; margin: 26px 0 6px; }
+  h3.block { font-size: 21px; font-weight: 600; margin: 20px 0 4px; }
+  h4.block { font-size: 17px; font-weight: 600; margin: 16px 0 3px; }
+  ul.block, ol.block { margin: 3px 0; padding-left: 26px; }
+  ul.block li, ol.block li { margin: 2px 0; }
+  .check { display: flex; gap: 8px; align-items: flex-start; }
+  .check input { margin-top: 5px; flex: none; }
+  .check .done { color: var(--muted); text-decoration: line-through; }
+  details.block > summary { cursor: pointer; list-style: none; }
+  details.block > summary::-webkit-details-marker { display: none; }
+  details.block > summary::before { content: "> "; color: var(--muted); font-weight: 600; }
+  details.block[open] > summary::before { content: "⌄ "; }
+  .toggle-children { margin-left: 22px; }
+  blockquote.block {
+    margin: 8px 0; padding: 2px 0 2px 16px;
+    border-left: 3px solid var(--text);
+  }
+  .callout {
+    display: flex; gap: 10px; padding: 14px 16px; margin: 8px 0;
+    background: var(--surface); border-radius: 4px;
+  }
+  pre.block {
+    background: var(--surface); padding: 14px 16px; border-radius: 4px;
+    overflow-x: auto; font-size: 13px; line-height: 1.5;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  hr.block { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+  .colored { border-radius: 3px; padding: 1px 4px; margin-left: -4px; }
+  a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  code.inline {
+    background: var(--surface); border-radius: 3px; padding: 1px 5px;
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.9em;
+  }
+  .message { max-width: 520px; margin: 96px auto 0; text-align: center; padding: 0 20px; }
+  .message h1 { font-size: 24px; margin: 0 0 10px; }
+  .message p { color: var(--muted); margin: 0; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; padding: 24px 20px 40px; }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite">
+  <div class="message"><h1>Carregando…</h1><p>Abrindo a página compartilhada.</p></div>
+</main>
+<footer>Calendário e Anotações — página compartilhada, somente leitura</footer>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function () {
+  "use strict";
+
+  var app = document.getElementById("app");
+
+  // Paleta pastel de conteúdo (estilo Notion): nome -> [fundo claro, fundo escuro]
+  var PASTEL = {
+    gray: ["#f1f1ef", "#2f2f2f"], cinza: ["#f1f1ef", "#2f2f2f"],
+    brown: ["#f4eeee", "#3a2e2a"], marrom: ["#f4eeee", "#3a2e2a"],
+    orange: ["#fbecdd", "#3d2c1e"], laranja: ["#fbecdd", "#3d2c1e"],
+    yellow: ["#fbf3db", "#3b341f"], amarelo: ["#fbf3db", "#3b341f"],
+    green: ["#edf3ec", "#24352a"], verde: ["#edf3ec", "#24352a"],
+    blue: ["#e7f3f8", "#1f333f"], azul: ["#e7f3f8", "#1f333f"],
+    purple: ["#f6f3f9", "#322a3d"], roxo: ["#f6f3f9", "#322a3d"],
+    pink: ["#faf1f5", "#3d2a33"], rosa: ["#faf1f5", "#3d2a33"],
+    red: ["#fdebec", "#3d2626"], vermelho: ["#fdebec", "#3d2626"]
+  };
+  var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function colorCss(color) {
+    if (!color) return "";
+    var key = String(color).trim().toLowerCase();
+    if (PASTEL[key]) return PASTEL[key][dark ? 1 : 0];
+    if (/^#[0-9a-f]{3,8}$/i.test(key)) return key;
+    return "";
+  }
+
+  // Formatação simples e segura: **negrito**, *itálico*, `código`,
+  // [texto](https://...) e links soltos. Tudo é escapado antes.
+  function inline(text) {
+    var html = esc(text);
+    html = html.replace(/`([^`]+)`/g, '<code class="inline">$1</code>');
+    html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    html = html.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    html = html.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    html = html.replace(/\n/g, "<br>");
+    return html;
+  }
+
+  function showMessage(title, body) {
+    app.className = "";
+    app.innerHTML = '<div class="message"><h1>' + esc(title) + "</h1><p>" + esc(body) + "</p></div>";
+  }
+
+  function blockHtml(block) {
+    if (!block || typeof block !== "object") return "";
+    var type = String(block.type || "text").toLowerCase();
+    var text = block.text != null ? block.text : (block.content != null ? block.content : "");
+    var bg = colorCss(block.bgColor || block.background || block.color);
+    var style = bg ? ' style="background:' + bg + '"' : "";
+    var cls = bg ? "block colored" : "block";
+
+    if (type === "divider" || type === "divisor" || type === "hr") return '<hr class="block">';
+    if (type === "heading1" || type === "h1" || type === "titulo1" || type === "título1")
+      return '<h2 class="' + cls + '"' + style + ">" + inline(text) + "</h2>";
+    if (type === "heading2" || type === "h2" || type === "titulo2" || type === "título2")
+      return '<h3 class="' + cls + '"' + style + ">" + inline(text) + "</h3>";
+    if (type === "heading3" || type === "h3" || type === "titulo3" || type === "título3")
+      return '<h4 class="' + cls + '"' + style + ">" + inline(text) + "</h4>";
+    if (type === "heading" || type === "titulo" || type === "título") {
+      var level = Math.min(3, Math.max(1, parseInt(block.level, 10) || 1));
+      var tag = ["h2", "h3", "h4"][level - 1];
+      return "<" + tag + ' class="' + cls + '"' + style + ">" + inline(text) + "</" + tag + ">";
+    }
+    if (type === "quote" || type === "citacao" || type === "citação")
+      return '<blockquote class="' + cls + '"' + style + ">" + inline(text) + "</blockquote>";
+    if (type === "callout" || type === "destaque")
+      return '<div class="callout"' + style + "><span>" + esc(block.icon || "💡") +
+        "</span><div>" + inline(text) + "</div></div>";
+    if (type === "code" || type === "codigo" || type === "código")
+      return '<pre class="block"' + style + ">" + esc(text) + "</pre>";
+    if (type === "checklist" || type === "to_do" || type === "todo" || type === "checkbox") {
+      var checked = block.checked === true || block.done === true;
+      return '<div class="' + cls + ' check"' + style + '><input type="checkbox" disabled' +
+        (checked ? " checked" : "") + '><span' + (checked ? ' class="done"' : "") + ">" +
+        inline(text) + "</span></div>";
+    }
+    if (type === "toggle" || type === "topico" || type === "tópico") {
+      var children = Array.isArray(block.children) ? blocksHtml(block.children) : "";
+      return '<details class="' + cls + '"' + style + "><summary>" + inline(text) +
+        '</summary><div class="toggle-children">' + children + "</div></details>";
+    }
+    // Texto comum (e qualquer tipo desconhecido vira parágrafo, sem quebrar)
+    if (!String(text).trim()) return '<div class="block"><br></div>';
+    return '<div class="' + cls + '"' + style + "><p>" + inline(text) + "</p></div>";
+  }
+
+  // Listas consecutivas viram um único <ul>/<ol>
+  function blocksHtml(blocks) {
+    var html = "", listType = null;
+    function closeList() { if (listType) { html += "</" + listType + ">"; listType = null; } }
+    (blocks || []).forEach(function (block) {
+      var type = String((block && block.type) || "").toLowerCase();
+      var wanted = null;
+      if (type === "bulleted_list" || type === "bullet" || type === "lista") wanted = "ul";
+      if (type === "numbered_list" || type === "numbered" || type === "lista_numerada") wanted = "ol";
+      if (wanted) {
+        if (listType !== wanted) { closeList(); html += '<' + wanted + ' class="block">'; listType = wanted; }
+        var bg = colorCss(block.bgColor || block.background || block.color);
+        html += "<li" + (bg ? ' style="background:' + bg + '"' : "") + ">" +
+          inline(block.text != null ? block.text : "") + "</li>";
+      } else {
+        closeList();
+        html += blockHtml(block);
+      }
+    });
+    closeList();
+    return html;
+  }
+
+  function propertiesHtml(props) {
+    var list = [];
+    if (Array.isArray(props)) {
+      list = props.filter(function (p) { return p && (p.name || p.label); })
+        .map(function (p) { return { name: p.name || p.label, value: p.value, color: p.color }; });
+    } else if (props && typeof props === "object") {
+      list = Object.keys(props).map(function (k) { return { name: k, value: props[k] }; });
+    }
+    list = list.filter(function (p) {
+      return p.value != null && String(Array.isArray(p.value) ? p.value.join("") : p.value).trim() !== "";
+    });
+    if (!list.length) return "";
+    var rows = list.map(function (p) {
+      var value;
+      if (Array.isArray(p.value)) {
+        value = p.value.map(function (v) {
+          var bg = colorCss(p.color) || colorCss(v);
+          return '<span class="tag"' + (bg ? ' style="background:' + bg + '"' : "") + ">" + esc(v) + "</span>";
+        }).join("");
+      } else {
+        var bg2 = colorCss(p.color);
+        value = bg2
+          ? '<span class="tag" style="background:' + bg2 + '">' + esc(p.value) + "</span>"
+          : inline(p.value);
+      }
+      return '<div class="prop"><div class="prop-name">' + esc(p.name) +
+        '</div><div class="prop-value">' + value + "</div></div>";
+    }).join("");
+    return '<section class="props" aria-label="Propriedades">' + rows + "</section>";
+  }
+
+  function render(snapshot) {
+    var title = snapshot.title || "Sem título";
+    document.title = title + " — Calendário e Anotações";
+
+    var cover = snapshot.cover || "";
+    var coverHtml = "", hasCover = false;
+    if (/^https?:\/\//i.test(cover)) {
+      coverHtml = '<div class="cover"><img src="' + esc(cover) + '" alt=""></div>';
+      hasCover = true;
+    } else {
+      var coverBg = colorCss(cover) || colorCss(snapshot.color);
+      if (coverBg) {
+        coverHtml = '<div class="cover" style="background:' + coverBg + '"></div>';
+        hasCover = true;
+      }
+    }
+
+    var updated = snapshot.updatedAt || snapshot.updated_at || "";
+    var meta = "Página compartilhada · somente leitura";
+    if (updated) {
+      var d = new Date(updated);
+      if (!isNaN(d.getTime())) {
+        meta += " · atualizada em " + d.toLocaleDateString("pt-BR") +
+          " às " + d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+      }
+    }
+
+    app.className = hasCover ? "" : "no-cover";
+    app.innerHTML =
+      coverHtml +
+      (snapshot.icon ? '<div class="icon" aria-hidden="true">' + esc(snapshot.icon) + "</div>" : "") +
+      '<h1 class="title">' + esc(title) + "</h1>" +
+      '<div class="meta">' + esc(meta) + "</div>" +
+      propertiesHtml(snapshot.properties || snapshot.props) +
+      '<section aria-label="Conteúdo">' + blocksHtml(snapshot.blocks || []) + "</section>";
+  }
+
+  function main() {
+    var token = new URLSearchParams(window.location.search).get("t");
+    if (!token) {
+      showMessage("Link incompleto",
+        "Este endereço não traz o código do compartilhamento. Confira se você copiou o link inteiro e tente de novo.");
+      return;
+    }
+
+    var cfg = window.APP_CONFIG || {};
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+      showMessage("Compartilhamento não configurado",
+        "Este site ainda não foi ligado ao Supabase (config.js está vazio), então páginas compartilhadas não podem ser abertas por aqui. Avise quem compartilhou o link.");
+      return;
+    }
+    if (!window.supabase || !window.supabase.createClient) {
+      showMessage("Não foi possível carregar",
+        "A biblioteca do Supabase não carregou. Confira sua conexão e recarregue a página.");
+      return;
+    }
+
+    var client = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    client.rpc("get_shared_page", { p_token: token }).then(function (result) {
+      if (result.error) {
+        showMessage("Não foi possível abrir esta página",
+          "Houve um erro ao buscar o compartilhamento. Tente recarregar; se continuar, avise quem compartilhou o link.");
+        return;
+      }
+      var snapshot = result.data;
+      if (typeof snapshot === "string") {
+        try { snapshot = JSON.parse(snapshot); } catch (e) { snapshot = null; }
+      }
+      if (!snapshot || typeof snapshot !== "object") {
+        showMessage("Link inválido, expirado ou revogado",
+          "Esta página não está mais disponível neste link. Peça um link novo para quem compartilhou.");
+        return;
+      }
+      render(snapshot);
+    }).catch(function () {
+      showMessage("Não foi possível abrir esta página",
+        "Houve um erro de conexão ao buscar o compartilhamento. Confira sua internet e recarregue a página.");
+    });
+  }
+
+  main();
+})();
+</script>
+</body>
+</html>
