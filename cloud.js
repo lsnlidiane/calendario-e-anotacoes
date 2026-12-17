@@ -1,5 +1,5 @@
 /* ============================================================================
-   Calendário e Anotações — camada de nuvem (opcional)
+   LiDesigner — camada de nuvem (opcional)
    ----------------------------------------------------------------------------
    Sem config.js preenchido: o app funciona 100% local (localStorage).
    Com SUPABASE_URL + SUPABASE_ANON_KEY: login (e-mail/senha e Google),
@@ -1273,7 +1273,8 @@
     wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.42);backdrop-filter:blur(3px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;animation:cloudFade .17s ease both'; if(!document.getElementById('cloud-anim')){var st=document.createElement('style');st.id='cloud-anim';st.textContent='@keyframes cloudFade{from{opacity:0}to{opacity:1}}@keyframes cloudIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}@media(max-width:640px){#cloud-panel{align-items:flex-end!important;padding:0!important}#cloud-panel>div{max-width:none!important;border-radius:16px 16px 0 0!important;padding:20px max(24px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))!important}}@media(prefers-reduced-motion:reduce){#cloud-panel,#cloud-panel>div{animation-duration:.01ms!important}}';document.head.appendChild(st)}
     var card = document.createElement('div');
     card.style.cssText = 'background:var(--bg,#fff);color:var(--tx,#37352f);border:1px solid var(--bd,#e9e9e7);border-radius:10px;box-shadow:0 16px 44px rgba(15,15,15,.18);max-width:400px;width:100%;padding:22px;font:14px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;animation:cloudIn .21s cubic-bezier(.22,.61,.36,1) both';
-    var html = '<div style="display:flex;justify-content:space-between;align-items:center"><strong>Conta e sincronização</strong>' +
+    var html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><span aria-hidden="true" style="width:27px;height:27px;border-radius:6px;background:var(--acc,#1a1a1a);color:var(--onacc,#fff);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;letter-spacing:-.04em;line-height:1">Li</span><span style="font-size:17px;font-weight:700;letter-spacing:-.025em;line-height:1">LiDesigner</span></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center"><strong>Conta e sincronização</strong>' +
       '<button id="cloud-close" style="background:none;border:0;font-size:18px;cursor:pointer;color:inherit">×</button></div>';
     if (!hasSupabase && !hasGoogle) {
       html += '<p>Você está no <strong>modo local</strong>: tudo fica salvo neste navegador.</p>' +

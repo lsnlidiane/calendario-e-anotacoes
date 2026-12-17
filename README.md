@@ -1,6 +1,6 @@
-# Calendário e Anotações — versão pública
+# LiDesigner — versão pública
 
-App pessoal de anotações e calendário em português, estilo Notion + Obsidian:
+**LiDesigner** é um app pessoal de anotações e calendário em português, estilo Notion + Obsidian:
 páginas com blocos, bases de dados relacionáveis, grafo de conexões, quadros
 brancos, revisões espaçadas com questões, caixa de entrada, lixeira e
 integração com Google Agenda e Google Tasks.

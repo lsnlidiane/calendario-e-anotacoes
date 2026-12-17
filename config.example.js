@@ -1,5 +1,5 @@
 // ============================================================================
-// Configuração do Calendário e Anotações — modelo (exemplo)
+// Configuração do LiDesigner — modelo (exemplo)
 // ============================================================================
 // Copie estes valores para o arquivo config.js (que fica ao lado do
 // index.html) e preencha com os dados dos SEUS projetos.
