@@ -30,5 +30,5 @@ window.APP_CONFIG = {
   // ID do cliente OAuth 2.0 do tipo "Aplicativo da Web".
   // Exemplo de formato: "1234567890-abc123.apps.googleusercontent.com"
   // NÃO coloque aqui o "client secret" desse mesmo cliente.
-  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_ID: "369660016016-4i5v9mfngsl1a4n2nb8rr5ip24lvl0ek.apps.googleusercontent.com",
 };
