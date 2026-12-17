@@ -17,7 +17,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=20261217-2030"></script>
+<script src="config.js?v=20261217-2045"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -992,6 +992,12 @@ table.base th:first-child,table.base td:first-child{background:var(--bg);box-sha
  .home-head-actions{grid-template-columns:minmax(0,1fr)}
 }
 
+/* Checkbox normal pequeno: o min-height:44px mobile dos inputs esticava
+   a caixinha num retângulo preto vertical (print real 2026-12-17). */
+input[type="checkbox"],input[type="radio"]{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px;max-height:18px;padding:0!important;flex:0 0 18px;aspect-ratio:1}
+input[type="checkbox"]:checked::after{left:5px;top:2px}
+label.row:has(>input[type="checkbox"]){min-height:32px;align-items:center}
+
 </style>
 </head>
 <body>
@@ -1442,17 +1448,32 @@ function expandEvent(ev,from,to){
  return out;
 }
 function dedupeEventsForDisplay(evs){
- /* Exibição sem duplicar: mesmo googleId aparece uma vez; espelho local
-    sem googleId (ev-N/mirror) idêntico a evento já ligado ao Google
-    (título+início+fim exatos) é o mesmo compromisso, não um segundo.
-    Nada é apagado do estado nem do Google — só não desenha duas vezes.
-    Eventos distintos no Google (googleIds diferentes) continuam os dois. */
- const seenGoogle=new Set(),boundKeys=new Set(),out=[];
- const keyOf=ev=>[String(ev.title||'').trim().toLowerCase(),String(ev.startAt||ev.date||''),String(ev.endAt||ev.endDate||'')].join('|');
- evs.forEach(ev=>{if(ev.googleId)boundKeys.add(keyOf(ev))});
+ /* Exibição sem duplicar: mesmo googleId uma vez; espelho local/importado
+    sem googleId com mesmo título+início (minuto) de evento ligado ao
+    Google é o mesmo compromisso — fim/lembrete podem diferir entre a
+    cópia importada e o Google, por isso não entram na chave. Também
+    colapsa duas cópias ligadas ao Google com googleIds diferentes mas
+    título+início+fim idênticos (duplicado real criado em rajada antiga):
+    só exibição, nada é apagado do estado nem do Google. Eventos
+    legítimos distintos (fim diferente, ambos do Google) continuam. */
+ const norm=t=>String(t||'').trim().toLowerCase().replace(/\s+/g,' ');
+ /* chave pelo relógio de parede (AAAA-MM-DDTHH:MM), ignorando sufixo de
+    fuso/segundos: cópia importada e Google gravam o mesmo horário em
+    formatos diferentes e precisam colapsar mesmo assim */
+ const wall=v=>{const m=String(v||'').match(/^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/);return m?m[1]+'T'+(m[2]||'00:00'):String(v||'')};
+ const startKey=ev=>wall(ev.startAt||ev.date);
+ const endKey=ev=>wall(ev.endAt||ev.endDate);
+ const boundStart=new Set(),seenGoogle=new Set(),seenBoundFull=new Set(),out=[];
+ evs.forEach(ev=>{if(ev.googleId)boundStart.add(norm(ev.title)+'|'+startKey(ev))});
  evs.forEach(ev=>{
-  if(ev.googleId){if(seenGoogle.has(ev.googleId))return;seenGoogle.add(ev.googleId);out.push(ev);return}
-  if(isMirrorLocal(ev,'event')&&boundKeys.has(keyOf(ev)))return;
+  const k=norm(ev.title)+'|'+startKey(ev);
+  if(ev.googleId){
+   if(seenGoogle.has(ev.googleId))return;seenGoogle.add(ev.googleId);
+   const full=k+'|'+endKey(ev);
+   if(seenBoundFull.has(full))return;seenBoundFull.add(full);
+   out.push(ev);return}
+  const espelho=isMirrorLocal(ev,'event')||ev._origin==='import'||ev.source==='import'||ev._importedAt;
+  if(espelho&&boundStart.has(k))return;
   out.push(ev)});
  return out;
 }
@@ -1567,7 +1588,7 @@ function viewHome(){
  const hidden=S.settings.homeSections.hidden||[];
  const secs=order.filter(id=>!hidden.includes(id)).map(id=>homeSection(id,content[id],id==='revisoes'||id==='sugestoes')).join('');
  const hiddenBar=hidden.length?'<div class="row wrap" style="margin-top:26px"><span class="small mut">Seções ocultas:</span>'+hidden.map(id=>'<button class="chip" data-action="sec-show" data-id="'+id+'" style="cursor:pointer">'+icon('eye')+' '+esc(HOME_SECTIONS[id]||id)+'</button>').join('')+'</div>':'';
- const resumo=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})+' · '+evs.length+(evs.length===1?' evento':' eventos')+' · '+tks.length+(tks.length===1?' tarefa':' tarefas')+' · '+nts.length+(nts.length===1?' nota':' notas')+' hoje'+(overdue.length?' · '+overdue.length+' atrasada'+(overdue.length>1?'s':''):'')+' · '+upcoming.length+' prazo'+(upcoming.length===1?'':'s')+' próximos · '+dueSets.length+' revis'+(dueSets.length===1?'ão':'ões')+' para hoje'+(liveInbox().length?' · '+liveInbox().length+' na caixa de entrada':'');
+ const resumo=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
  return '<div class="home-head"><div class="home-head-text"><h1>'+esc(saudacao())+'</h1><p class="mut capfirst home-resumo">'+esc(resumo)+'</p></div><div class="home-head-actions"><button class="btn home-inbox" data-action="inbox-open">'+icon('inbox')+'Caixa de entrada'+(liveInbox().length?' ('+liveInbox().length+')':'')+'</button><button class="btn primary" data-action="new-page-menu">'+icon('page')+'Nova página</button></div></div>'+
   '<div class="home-grid">'+secs+'</div>'+hiddenBar+
   '';
@@ -3512,6 +3533,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261217-2030"></script>
+<script src="cloud.js?v=20261217-2045"></script>
 </body>
 </html>

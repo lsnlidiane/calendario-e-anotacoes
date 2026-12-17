@@ -1964,8 +1964,11 @@
   function renderCloudBtn() {
     var b = document.getElementById('cloud-btn'); if (!b) return;
     var colors = { ok: '#448361', syncing: '#cb912f', pending: '#d9730d', error: '#d44c47' };
-    b.innerHTML = CLOUD_SVG + '<span aria-hidden="true" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:2px;vertical-align:top;background:' +
-      (colors[syncIndicator.state] || colors.ok) + '"></span>';
+    /* Sincronizado = sem bolinha nenhuma; ela só aparece com pendência,
+       sincronizando ou erro, e some sozinha quando resolve. */
+    b.innerHTML = CLOUD_SVG + (syncIndicator.state === 'ok' ? '' :
+      '<span aria-hidden="true" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:2px;vertical-align:top;background:' +
+      (colors[syncIndicator.state] || colors.pending) + '"></span>');
     b.classList.toggle('on', !!user);
     b.title = syncIndicator.text + (user ? ' · ' + (user.email || 'conectado') : '');
     b.setAttribute('aria-label', b.title);
