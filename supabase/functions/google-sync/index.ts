@@ -1,0 +1,1395 @@
+// LiDesigner — sincronização Google Calendar/Tasks no servidor.
+//
+// Segurança:
+// - O navegador entrega apenas um código OAuth de uso único (GIS popup).
+// - Client secret, refresh token e access token nunca voltam ao navegador.
+// - Tokens ficam criptografados com AES-GCM em tabela sem acesso do cliente.
+// - A função valida o JWT do Supabase em toda ação do usuário; o cron usa
+//   HMAC (preferido) ou um segredo próprio, nunca a service role na fila.
+//
+// O arquivo usa sintaxe JavaScript válida em TypeScript/Deno para também ser
+// importável pelos testes locais em Node, sem dependências externas.
+
+const CAL = "https://www.googleapis.com/calendar/v3";
+const TASKS = "https://tasks.googleapis.com/tasks/v1";
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const REVOKE_URL = "https://oauth2.googleapis.com/revoke";
+const REQUIRED_SCOPES = [
+  "https://www.googleapis.com/auth/calendar",
+  "https://www.googleapis.com/auth/tasks",
+];
+
+function clone(v) { return v == null ? v : JSON.parse(JSON.stringify(v)); }
+function sleepDefault(ms) { return new Promise((res) => setTimeout(res, ms)); }
+function iso(ms) { return new Date(ms).toISOString(); }
+function addDaysStr(ds, n) {
+  const d = new Date(ds + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function normKey(v) {
+  return String(v == null ? "" : v).trim().toLowerCase().replace(/\s+/g, " ");
+}
+function hashText(str) {
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+  return String(h);
+}
+function googleHash(x, kind) {
+  const parts = kind === "task"
+    ? [x.title || "", x.notes || "", x.due || "", x.time || "", x.status || "", x.listId || ""]
+    : [x.title || "", x.startAt || "", x.endAt || "", x.allDay ? "1" : "0",
+       x.description || "", x.location || "", x.calendarId || ""];
+  return hashText(parts.join("|"));
+}
+function isMirrorRow(x) {
+  return !!(x && !x.googleId &&
+    (x._mirror || /^(ev|task|gtask)-\d+$/.test(String(x.id)) || x.source === "google"));
+}
+function isEligibleCreate(x) {
+  return !!(x && !x.googleId && !x.deletedAt && !isMirrorRow(x) &&
+    x._origin === "local-create" && x._clientMutationId &&
+    (x._googleUpload === "pending" || x._googleUpload === "sending"));
+}
+function isHeldRow(x) {
+  return !!(x && !x.googleId && !x.deletedAt && !isMirrorRow(x) && !isEligibleCreate(x));
+}
+function classifyError(err) {
+  const code = Number(err && (err.code || err.status) || 0);
+  const msg = String(err && err.message || err || "");
+  if (err && err.insufficientScopes) return "insufficient_scopes";
+  if (code === 401) return "token_expired";
+  if (code === 410) return "sync_token_expired";
+  if (code === 429 || (code === 403 && /rate|quota|limit/i.test(msg))) return "rate_limit";
+  if (code === 408 || code >= 500) return "transient";
+  if (!code && /fetch|network|offline|timeout|aborted|connection/i.test(msg)) return "transient";
+  if (code === 404) return "not_found";
+  if (code === 400 || code === 403 || code === 409 || code === 422) return "permanent";
+  return code ? "permanent" : "transient";
+}
+function isTransient(err) {
+  return ["transient", "rate_limit", "token_expired", "sync_token_expired"]
+    .includes(classifyError(err));
+}
+function backoffMs(attempt, retryAfterMs, base) {
+  const exp = Math.min(60 * 60 * 1000, (base || 30000) * Math.pow(2, Math.max(0, attempt - 1)));
+  const jitter = Math.floor(Math.random() * Math.min(5000, exp * 0.15));
+  return Math.max(retryAfterMs || 0, exp + jitter);
+}
+function safeErrorCode(err) { return classifyError(err); }
+
+function bytesToBase64(bytes) {
+  let s = "";
+  bytes.forEach((b) => { s += String.fromCharCode(b); });
+  return btoa(s);
+}
+function base64ToBytes(s) {
+  const bin = atob(String(s || ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function encryptionKey(env) {
+  const raw = env.GOOGLE_TOKEN_ENCRYPTION_KEY || "";
+  let bytes;
+  try { bytes = base64ToBytes(raw); } catch (_) { bytes = new Uint8Array(); }
+  if (bytes.length !== 32) {
+    const e = new Error("server_not_configured");
+    e.code = "server_not_configured";
+    throw e;
+  }
+  return crypto.subtle.importKey("raw", bytes, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+async function encryptSecret(env, ownerId, plaintext) {
+  const key = await encryptionKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = new TextEncoder().encode(String(plaintext));
+  const aad = new TextEncoder().encode(String(ownerId));
+  const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: aad }, key, data);
+  return { ciphertext: bytesToBase64(new Uint8Array(cipher)), iv: bytesToBase64(iv) };
+}
+async function decryptSecret(env, ownerId, ciphertext, iv) {
+  const key = await encryptionKey(env);
+  const aad = new TextEncoder().encode(String(ownerId));
+  const plain = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv: base64ToBytes(iv), additionalData: aad },
+    key,
+    base64ToBytes(ciphertext),
+  );
+  return new TextDecoder().decode(plain);
+}
+function decodeJwtPayload(jwt) {
+  try {
+    const part = String(jwt || "").split(".")[1] || "";
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/") +
+      "=".repeat((4 - part.length % 4) % 4);
+    return JSON.parse(new TextDecoder().decode(base64ToBytes(b64)));
+  } catch (_) { return null; }
+}
+async function hmacHex(secret, text) {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+function timingSafeEqual(a, b) {
+  a = String(a || ""); b = String(b || "");
+  let diff = a.length ^ b.length;
+  const n = Math.max(a.length, b.length);
+  for (let i = 0; i < n; i++) diff |= (a.charCodeAt(i % Math.max(1, a.length)) || 0) ^
+    (b.charCodeAt(i % Math.max(1, b.length)) || 0);
+  return diff === 0 && a.length > 0;
+}
+
+function parseKeyMap(v) {
+  if (!v) return null;
+  try {
+    const j = JSON.parse(v);
+    return j && typeof j === "object" ? (j.default || Object.values(j)[0] || null) : null;
+  } catch (_) { return v; }
+}
+function makeContext(deps) {
+  deps = deps || {};
+  const env = deps.env || (typeof Deno !== "undefined" ? Object.fromEntries(
+    ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_PUBLISHABLE_KEYS",
+     "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SECRET_KEYS", "GOOGLE_CLIENT_ID",
+     "GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_ENCRYPTION_KEY", "CRON_SECRET",
+     "APP_ORIGINS"].map((k) => [k, Deno.env.get(k) || ""]),
+  ) : {});
+  return {
+    env,
+    fetch: deps.fetch || fetch,
+    now: deps.now || (() => Date.now()),
+    sleep: deps.sleep || sleepDefault,
+    randomId: deps.randomId || (() => crypto.randomUUID()),
+    lastGoogleAt: 0,
+    googleMinIntervalMs: deps.googleMinIntervalMs != null ? deps.googleMinIntervalMs : 120,
+    backoffBaseMs: deps.backoffBaseMs != null ? deps.backoffBaseMs : 30000,
+    supabaseUrl: String(env.SUPABASE_URL || "").replace(/\/$/, ""),
+    anonKey: env.SUPABASE_ANON_KEY || parseKeyMap(env.SUPABASE_PUBLISHABLE_KEYS) || "",
+    serviceKey: env.SUPABASE_SERVICE_ROLE_KEY || parseKeyMap(env.SUPABASE_SECRET_KEYS) || "",
+  };
+}
+async function dbRequest(ctx, path, opts) {
+  opts = opts || {};
+  if (!ctx.supabaseUrl || !ctx.serviceKey) {
+    const e = new Error("server_not_configured"); e.code = "server_not_configured"; throw e;
+  }
+  const headers = Object.assign({
+    apikey: ctx.serviceKey,
+    "Content-Type": "application/json",
+    Prefer: opts.prefer || "return=representation",
+  }, opts.headers || {});
+  // Legacy service_role is a JWT and also works as Bearer. New secret keys
+  // are sent only on apikey, as documented by Supabase.
+  if (/^eyJ/.test(ctx.serviceKey)) headers.Authorization = "Bearer " + ctx.serviceKey;
+  let res;
+  try {
+    res = await ctx.fetch(ctx.supabaseUrl + "/rest/v1/" + path, {
+      method: opts.method || "GET",
+      headers,
+      body: opts.body == null ? undefined : JSON.stringify(opts.body),
+    });
+  } catch (err) {
+    err.code = err.code || 0;
+    throw err;
+  }
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
+  if (!res.ok) {
+    const e = new Error("database_error");
+    e.code = res.status;
+    e.dbCode = data && data.code;
+    throw e;
+  }
+  return data;
+}
+function q(v) { return encodeURIComponent(String(v)); }
+async function dbSelectOne(ctx, table, filters, select) {
+  const qs = Object.entries(filters).map(([k, v]) => v == null ? k + "=is.null" : k + "=eq." + q(v)).join("&");
+  const rows = await dbRequest(ctx, table + "?select=" + q(select || "*") + "&" + qs + "&limit=1");
+  return Array.isArray(rows) ? rows[0] || null : null;
+}
+async function dbUpsert(ctx, table, row, conflict) {
+  const path = table + (conflict ? "?on_conflict=" + q(conflict) : "");
+  const rows = await dbRequest(ctx, path, {
+    method: "POST",
+    body: row,
+    prefer: "resolution=merge-duplicates,return=representation",
+  });
+  return Array.isArray(rows) ? rows[0] || null : rows;
+}
+async function dbPatch(ctx, table, filters, patch) {
+  const qs = Object.entries(filters).map(([k, v]) => {
+    if (v == null) return k + "=is.null";
+    if (typeof v === "object") return k + "=" + v.op + "." + q(v.value);
+    return k + "=eq." + q(v);
+  }).join("&");
+  const rows = await dbRequest(ctx, table + "?" + qs, { method: "PATCH", body: patch });
+  return Array.isArray(rows) ? rows : [];
+}
+async function dbDelete(ctx, table, filters) {
+  const qs = Object.entries(filters).map(([k, v]) => v == null ? k + "=is.null" : k + "=eq." + q(v)).join("&");
+  return dbRequest(ctx, table + "?" + qs, { method: "DELETE", prefer: "return=minimal" });
+}
+
+async function googleFetch(ctx, accessToken, url, opts, refreshAccessToken) {
+  opts = opts || {};
+  const method = opts.method || "GET";
+  let token = accessToken;
+  let refreshed = false;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const wait = ctx.lastGoogleAt + ctx.googleMinIntervalMs - ctx.now();
+    if (wait > 0) await ctx.sleep(wait);
+    ctx.lastGoogleAt = ctx.now();
+    let res;
+    try {
+      res = await ctx.fetch(url, {
+        method,
+        headers: Object.assign({
+          Authorization: "Bearer " + token,
+          "Content-Type": "application/json",
+        }, opts.headers || {}),
+        body: opts.body == null ? undefined :
+          (typeof opts.body === "string" ? opts.body : JSON.stringify(opts.body)),
+      });
+    } catch (err) {
+      err.code = err.code || 0;
+      // POST sem resposta é ambíguo: pode ter criado. A fila tenta depois,
+      // após uma nova leitura/adoção, em vez de repetir e duplicar.
+      if (method !== "POST" && attempt < 3) {
+        await ctx.sleep(backoffMs(attempt + 1, 0, Math.min(ctx.backoffBaseMs, 2000)));
+        continue;
+      }
+      throw err;
+    }
+    const text = await res.text();
+    let data = null;
+    try { data = text ? JSON.parse(text) : null; } catch (_) { data = text; }
+    if (res.ok) return res.status === 204 ? null : data;
+    const msg = data && data.error && (data.error.message || data.error.status) || text || "";
+    const err = new Error("google_" + res.status + ": " + String(msg).slice(0, 220));
+    err.code = res.status;
+    err.insufficientScopes = res.status === 403 &&
+      /insufficient[^]*scope|scope[^]*insufficient|ACCESS_TOKEN_SCOPE_INSUFFICIENT/i
+        .test(String(msg) + " " + text);
+    const ra = res.headers && res.headers.get && res.headers.get("Retry-After");
+    if (ra) err.retryAfterMs = (parseInt(ra, 10) || 0) * 1000;
+    if (res.status === 401 && refreshAccessToken && !refreshed) {
+      refreshed = true;
+      token = await refreshAccessToken(true);
+      continue;
+    }
+    const kind = classifyError(err);
+    const retryable = kind === "rate_limit" ||
+      (kind === "transient" && method !== "POST");
+    if (retryable && attempt < 3) {
+      await ctx.sleep(backoffMs(attempt + 1, err.retryAfterMs,
+        Math.min(ctx.backoffBaseMs, 2000)));
+      continue;
+    }
+    throw err;
+  }
+  throw new Error("google_retry_exhausted");
+}
+async function googleFetchAll(ctx, accessToken, url, refreshAccessToken) {
+  const items = [];
+  let pageToken = null;
+  let nextSyncToken = null;
+  for (let page = 0; page < 50; page++) {
+    const sep = url.includes("?") ? "&" : "?";
+    const data = await googleFetch(ctx, accessToken,
+      url + (pageToken ? sep + "pageToken=" + q(pageToken) : ""), {}, refreshAccessToken);
+    items.push(...((data && data.items) || []));
+    pageToken = data && data.nextPageToken;
+    nextSyncToken = data && data.nextSyncToken || nextSyncToken;
+    if (!pageToken) break;
+  }
+  return { items, nextSyncToken };
+}
+
+function eventToGoogle(e) {
+  const startAt = e.startAt || (e.date ? e.date + "T" + (e.startTime || e.time || "09:00") : null);
+  const endAt = e.endAt || ((e.endDate || e.date)
+    ? (e.endDate || e.date) + "T" + (e.endTime || e.startTime || e.time || "10:00") : null);
+  const allDay = e.allDay != null ? !!e.allDay : !(e.startTime || e.time);
+  const body = {
+    summary: e.title || "Sem título",
+    description: e.description || e.notes || "",
+    location: e.location || undefined,
+    reminders: e.reminders && e.reminders.length
+      ? { useDefault: false, overrides: e.reminders.map((r) => ({
+          method: r.method === "email" ? "email" : "popup",
+          minutes: Math.max(0, +r.minutes || 0),
+        })) }
+      : { useDefault: true },
+  };
+  if (allDay) {
+    const sd = String(startAt || e.date || "").slice(0, 10);
+    let ed = e.endDate && e.source === "google"
+      ? String(e.endDate).slice(0, 10)
+      : addDaysStr(String(endAt || sd).slice(0, 10), 1);
+    if (ed <= sd) ed = addDaysStr(sd, 1);
+    body.start = { date: sd };
+    body.end = { date: ed };
+  } else {
+    const tz = e.timeZone || "America/Sao_Paulo";
+    const norm = (v, fb) => {
+      v = String(v || fb || "");
+      return v.length === 16 ? v + ":00" : v;
+    };
+    body.start = { dateTime: norm(startAt), timeZone: tz };
+    body.end = { dateTime: norm(endAt, startAt), timeZone: tz };
+  }
+  const rec = e.googleRecurrence || e.recurrence;
+  const rules = (Array.isArray(rec) ? rec : [rec]).map((r) => {
+    if (!r || typeof r !== "string") return null;
+    let v = r.trim();
+    if (/^RRULE:/i.test(v)) v = "RRULE:" + v.slice(6);
+    else if (/^FREQ=/i.test(v)) v = "RRULE:" + v;
+    else {
+      const map = { daily: "DAILY", diaria: "DAILY", "diária": "DAILY",
+        weekly: "WEEKLY", semanal: "WEEKLY", monthly: "MONTHLY", mensal: "MONTHLY",
+        yearly: "YEARLY", anual: "YEARLY" };
+      const f = map[v.toLowerCase()];
+      if (!f) return null;
+      v = "RRULE:FREQ=" + f;
+    }
+    return /FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY|HOURLY|MINUTELY|SECONDLY)/i.test(v) ? v : null;
+  }).filter(Boolean);
+  if (rules.length) body.recurrence = rules;
+  return body;
+}
+function taskToGoogle(t) {
+  const due = t.due || t.date;
+  return {
+    title: t.title || "Sem título",
+    notes: [t.notes || t.description || "", t.time ? "Hora: " + t.time : ""]
+      .filter(Boolean).join("\n"),
+    due: due ? String(due).slice(0, 10) + "T00:00:00.000Z" : null,
+    status: (t.status === "completed" || t.done) ? "completed" : "needsAction",
+  };
+}
+function mapGoogleEvent(e, cal) {
+  const start = e.start || {}, end = e.end || {};
+  const allDay = !!start.date;
+  const startAt = allDay ? start.date + "T00:00" : String(start.dateTime || "").slice(0, 16);
+  let endAt = end.date ? addDaysStr(end.date, -1) + "T00:00" :
+    String(end.dateTime || "").slice(0, 16);
+  if (!endAt || endAt < startAt) endAt = startAt;
+  return {
+    id: "g-" + e.id, googleId: e.id, calendarId: cal.id,
+    title: e.summary || "Sem título", startAt, endAt, allDay,
+    date: startAt.slice(0, 10), startTime: allDay ? null : startAt.slice(11, 16),
+    endDate: end.date || endAt.slice(0, 10), endTime: allDay ? null : endAt.slice(11, 16),
+    description: e.description || "", location: e.location || "",
+    reminders: e.reminders && e.reminders.overrides
+      ? e.reminders.overrides.map((o) => ({ method: o.method, minutes: o.minutes })) : [],
+    recurrence: null, googleRecurrence: e.recurrence || null,
+    recurringEventId: e.recurringEventId || null,
+    _googleUpdatedAt: e.updated || null, source: "google", _googleUpload: "uploaded",
+  };
+}
+function mapGoogleTask(t, list) {
+  const done = t.status === "completed";
+  return {
+    id: "gt-" + t.id, googleId: t.id, listId: list.id, parentId: t.parent || null,
+    title: t.title || "Sem título",
+    notes: String(t.notes || "").replace(/\n?Hora: \d{2}:\d{2}\s*$/, ""),
+    time: (String(t.notes || "").match(/Hora: (\d{2}:\d{2})/) || [])[1] || null,
+    due: t.due ? String(t.due).slice(0, 10) : null,
+    date: t.due ? String(t.due).slice(0, 10) : null,
+    status: done ? "completed" : "needsAction",
+    kanban: done ? "concluido" : "a_fazer", done,
+    reminders: [], tags: [], _googleUpdatedAt: t.updated || null,
+    source: "google", _googleUpload: "uploaded",
+  };
+}
+
+async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) {
+  const now = ctx.now();
+  const failures = [];
+  const calList = await googleFetchAll(ctx, accessToken,
+    CAL + "/users/me/calendarList?maxResults=250", refreshAccessToken);
+  const taskLists = await googleFetchAll(ctx, accessToken,
+    TASKS + "/users/@me/lists?maxResults=100", refreshAccessToken);
+  const cals = calList.items.filter((c) => !c.deleted);
+  const lists = taskLists.items;
+  const gCals = cals.map((c) => ({
+    id: c.id, googleId: c.id, name: c.summary || "Calendário",
+    title: c.summary || "Calendário", color: c.backgroundColor || null,
+    primary: !!c.primary, selected: c.selected !== false, source: "google",
+  }));
+  const gLists = lists.map((l) => ({
+    id: l.id, googleId: l.id, title: l.title || "Tarefas",
+    name: l.title || "Tarefas", source: "google",
+  }));
+
+  const existingEvents = (state.events || []).filter((e) => e.googleId && !e.deletedAt);
+  const eventByGoogle = new Map(existingEvents.map((e) => [e.googleId, e]));
+  const nextCalendarCursors = clone(cursors.calendar || {});
+  let eventSnapshot = new Map(existingEvents.map((e) => [e.googleId, clone(e)]));
+
+  for (const cal of cals) {
+    const cursor = nextCalendarCursors[cal.id] || {};
+    const windowFresh = cursor.windowEnd && Date.parse(cursor.windowEnd) > now + 60 * 864e5 &&
+      cursor.fullSyncAt && now - cursor.fullSyncAt < 30 * 864e5;
+    let incremental = !!(cursor.syncToken && windowFresh);
+    let result = null;
+    const fullUrl = () => {
+      const timeMin = iso(now - 30 * 864e5);
+      const timeMax = iso(now + 370 * 864e5);
+      return {
+        url: CAL + "/calendars/" + q(cal.id) +
+          "/events?singleEvents=true&showDeleted=true&maxResults=250" +
+          "&timeMin=" + q(timeMin) + "&timeMax=" + q(timeMax),
+        timeMin, timeMax,
+      };
+    };
+    try {
+      if (incremental) {
+        try {
+          result = await googleFetchAll(ctx, accessToken,
+            CAL + "/calendars/" + q(cal.id) +
+            "/events?singleEvents=true&showDeleted=true&maxResults=250&syncToken=" +
+            q(cursor.syncToken), refreshAccessToken);
+        } catch (err) {
+          if (Number(err.code) !== 410) throw err;
+          incremental = false; // token vencido: full sync seguro abaixo
+        }
+      }
+      if (!incremental) {
+        const f = fullUrl();
+        result = await googleFetchAll(ctx, accessToken, f.url, refreshAccessToken);
+        result.windowStart = f.timeMin;
+        result.windowEnd = f.timeMax;
+      }
+    } catch (err) {
+      // Não apaga o espelho conhecido por uma falha transitória.
+      failures.push({ area: "calendar", id: cal.id, code: safeErrorCode(err) });
+      continue;
+    }
+    if (!incremental) {
+      for (const [gid, row] of Array.from(eventSnapshot.entries())) {
+        if (row.calendarId === cal.id) eventSnapshot.delete(gid);
+      }
+    }
+    for (const raw of result.items) {
+      if (raw.status === "cancelled") {
+        eventSnapshot.delete(raw.id);
+        continue;
+      }
+      const mapped = mapGoogleEvent(raw, cal);
+      const startMs = Date.parse(mapped.startAt);
+      if (Number.isFinite(startMs) &&
+          (startMs < now - 45 * 864e5 || startMs > now + 400 * 864e5)) {
+        eventSnapshot.delete(raw.id);
+        continue;
+      }
+      const old = eventByGoogle.get(raw.id);
+      if (old) preserveLocalExtras(mapped, old);
+      eventSnapshot.set(raw.id, mapped);
+    }
+    nextCalendarCursors[cal.id] = {
+      syncToken: result.nextSyncToken || cursor.syncToken || null,
+      windowStart: result.windowStart || cursor.windowStart || null,
+      windowEnd: result.windowEnd || cursor.windowEnd || null,
+      fullSyncAt: incremental ? cursor.fullSyncAt : now,
+      lastSyncAt: now,
+    };
+  }
+  // Calendário removido/descompartilhado: sai do espelho, sem tocar locais.
+  const calIds = new Set(gCals.map((c) => c.id));
+  for (const [gid, row] of Array.from(eventSnapshot.entries())) {
+    if (row.calendarId && !calIds.has(row.calendarId)) eventSnapshot.delete(gid);
+  }
+  for (const id of Object.keys(nextCalendarCursors)) {
+    if (!calIds.has(id)) delete nextCalendarCursors[id];
+  }
+
+  const existingTasks = (state.tasks || []).filter((t) => t.googleId && !t.deletedAt);
+  const taskByGoogle = new Map(existingTasks.map((t) => [t.googleId, t]));
+  let taskSnapshot = new Map(existingTasks.map((t) => [t.googleId, clone(t)]));
+  const nextTaskCursors = clone(cursors.tasks || {});
+
+  for (const list of lists) {
+    const cursor = nextTaskCursors[list.id] || {};
+    const incremental = !!(cursor.updatedMin && cursor.fullSyncAt &&
+      now - cursor.fullSyncAt < 30 * 864e5);
+    let result;
+    try {
+      let url = TASKS + "/lists/" + q(list.id) +
+        "/tasks?showCompleted=true&showHidden=true&showDeleted=true&maxResults=100";
+      if (incremental) url += "&updatedMin=" + q(cursor.updatedMin);
+      result = await googleFetchAll(ctx, accessToken, url, refreshAccessToken);
+    } catch (err) {
+      failures.push({ area: "tasks", id: list.id, code: safeErrorCode(err) });
+      continue;
+    }
+    if (!incremental) {
+      for (const [gid, row] of Array.from(taskSnapshot.entries())) {
+        if (row.listId === list.id) taskSnapshot.delete(gid);
+      }
+    }
+    let maxUpdated = cursor.updatedMin ? Date.parse(cursor.updatedMin) : 0;
+    for (const raw of result.items) {
+      if (raw.updated) maxUpdated = Math.max(maxUpdated, Date.parse(raw.updated) || 0);
+      if (raw.deleted) {
+        taskSnapshot.delete(raw.id);
+        continue;
+      }
+      const mapped = mapGoogleTask(raw, list);
+      const old = taskByGoogle.get(raw.id);
+      if (old) preserveLocalExtras(mapped, old);
+      taskSnapshot.set(raw.id, mapped);
+    }
+    nextTaskCursors[list.id] = {
+      // Pequena sobreposição evita perder alteração no mesmo instante.
+      updatedMin: iso(Math.max(0, (maxUpdated || now) - 60000)),
+      fullSyncAt: incremental ? cursor.fullSyncAt : now,
+      lastSyncAt: now,
+    };
+  }
+  const listIds = new Set(gLists.map((l) => l.id));
+  for (const [gid, row] of Array.from(taskSnapshot.entries())) {
+    if (row.listId && !listIds.has(row.listId)) taskSnapshot.delete(gid);
+  }
+  for (const id of Object.keys(nextTaskCursors)) {
+    if (!listIds.has(id)) delete nextTaskCursors[id];
+  }
+
+  return {
+    calendars: gCals,
+    taskLists: gLists,
+    events: Array.from(eventSnapshot.values()),
+    tasks: Array.from(taskSnapshot.values()),
+    cursors: { calendar: nextCalendarCursors, tasks: nextTaskCursors },
+    failures,
+  };
+}
+function preserveLocalExtras(mapped, old) {
+  if (!old) return mapped;
+  if (old.time && !mapped.time) mapped.time = old.time;
+  if (old._origin) mapped._origin = old._origin;
+  if (old._clientMutationId) mapped._clientMutationId = old._clientMutationId;
+  if ((old.reminders || []).length && !(mapped.reminders || []).length) {
+    mapped.reminders = clone(old.reminders);
+  }
+  if ((old.tags || []).length) mapped.tags = clone(old.tags);
+  if (old.sourceItemId) mapped.sourceItemId = old.sourceItemId;
+  if (old._googleHash) mapped._googleHash = old._googleHash;
+  return mapped;
+}
+
+function desiredOutbox(state) {
+  const desired = [];
+  for (const t of state.tasks || []) {
+    if (t.deletedAt && t.googleId) {
+      desired.push({ kind: "task", operation: "delete", local_id: String(t.id),
+        google_id: t.googleId, payload: clone(t), payload_hash: googleHash(t, "task") });
+    } else if (isEligibleCreate(t)) {
+      desired.push({ kind: "task", operation: "create", local_id: String(t.id),
+        client_mutation_id: t._clientMutationId, payload: clone(t),
+        payload_hash: googleHash(t, "task") });
+    } else if (t.googleId && t._googleHash && googleHash(t, "task") !== t._googleHash) {
+      desired.push({ kind: "task", operation: "update", local_id: String(t.id),
+        google_id: t.googleId, payload: clone(t), payload_hash: googleHash(t, "task") });
+    }
+  }
+  for (const e of state.events || []) {
+    if (e.deletedAt && e.googleId) {
+      desired.push({ kind: "event", operation: "delete", local_id: String(e.id),
+        google_id: e.googleId, payload: clone(e), payload_hash: googleHash(e, "event") });
+    } else if (isEligibleCreate(e) && (e.startAt || e.date)) {
+      desired.push({ kind: "event", operation: "create", local_id: String(e.id),
+        client_mutation_id: e._clientMutationId, payload: clone(e),
+        payload_hash: googleHash(e, "event") });
+    } else if (e.googleId && e._googleHash && googleHash(e, "event") !== e._googleHash) {
+      desired.push({ kind: "event", operation: "update", local_id: String(e.id),
+        google_id: e.googleId, payload: clone(e), payload_hash: googleHash(e, "event") });
+    }
+  }
+  return desired;
+}
+async function enqueueDesired(ctx, ownerId, desired) {
+  const nowIso = iso(ctx.now());
+  for (const item of desired) {
+    let existing = null;
+    if (item.operation === "create") {
+      existing = await dbSelectOne(ctx, "google_outbox", {
+        owner_id: ownerId, client_mutation_id: item.client_mutation_id,
+        operation: "create",
+      }, "*");
+    } else {
+      existing = await dbSelectOne(ctx, "google_outbox", {
+        owner_id: ownerId, kind: item.kind, google_id: item.google_id,
+        operation: item.operation,
+      }, "*");
+    }
+    if (existing && existing.status === "done" &&
+        existing.payload_hash === item.payload_hash) continue;
+    if (existing && existing.status === "sending") continue;
+    const row = Object.assign({}, item, {
+      owner_id: ownerId,
+      status: "pending",
+      // Nova edição acorda a fila; retry já agendado de erro transitório é
+      // respeitado quando o payload não mudou.
+      next_attempt_at: existing && existing.payload_hash === item.payload_hash &&
+        existing.next_attempt_at ? existing.next_attempt_at : nowIso,
+      updated_at: nowIso,
+    });
+    if (existing) {
+      await dbPatch(ctx, "google_outbox", { id: existing.id }, row);
+    } else {
+      await dbRequest(ctx, "google_outbox", { method: "POST", body: row });
+    }
+  }
+}
+function exactAdoptionCandidate(kind, row, snapshot, boundIds, calendars, lists) {
+  const primary = (calendars.find((c) => c.primary) || calendars[0] || {}).id || "primary";
+  const calIds = new Set(calendars.map((c) => c.id));
+  const listIds = new Set(lists.map((l) => l.id));
+  const free = snapshot.filter((g) => !boundIds.has(g.googleId));
+  if (kind === "task") {
+    const targetList = listIds.has(row.listId) ? row.listId : (lists[0] || {}).id;
+    const due = (x) => String(x.due || x.date || "").slice(0, 10);
+    const status = (x) => (x.status === "completed" || x.done) ? "completed" : "needsAction";
+    const notes = (x) => normKey(String(x.notes || x.description || "")
+      .replace(/\n?Hora: \d{2}:\d{2}\s*$/, ""));
+    return free.find((g) => g.listId === targetList &&
+      normKey(g.title) === normKey(row.title) && due(g) === due(row) &&
+      status(g) === status(row) && notes(g) === notes(row) &&
+      (g.time || null) === (row.time || null)) || null;
+  }
+  const startAt = row.startAt || (row.date + "T" + (row.startTime || row.time || "00:00"));
+  const endAt = row.endAt || startAt;
+  const targetCal = calIds.has(row.calendarId) ? row.calendarId : primary;
+  return free.find((g) => g.calendarId === targetCal &&
+    normKey(g.title) === normKey(row.title) &&
+    String(g.startAt || "").slice(0, 16) === String(startAt).slice(0, 16) &&
+    String(g.endAt || "").slice(0, 16) === String(endAt).slice(0, 16) &&
+    !!g.allDay === !!row.allDay &&
+    normKey(g.description) === normKey(row.description || row.notes || "") &&
+    normKey(g.location) === normKey(row.location || "")) || null;
+}
+function partialAdoptionCandidate(kind, row, snapshot, boundIds, calendars, lists) {
+  const primary = (calendars.find((c) => c.primary) || calendars[0] || {}).id || "primary";
+  const calIds = new Set(calendars.map((c) => c.id));
+  const listIds = new Set(lists.map((l) => l.id));
+  const free = snapshot.filter((g) => !boundIds.has(g.googleId));
+  if (kind === "task") {
+    const targetList = listIds.has(row.listId) ? row.listId : (lists[0] || {}).id;
+    return free.find((g) => g.listId === targetList &&
+      normKey(g.title) === normKey(row.title) &&
+      String(g.due || "").slice(0, 10) === String(row.due || row.date || "").slice(0, 10));
+  }
+  const startAt = row.startAt || (row.date + "T" + (row.startTime || row.time || "00:00"));
+  const targetCal = calIds.has(row.calendarId) ? row.calendarId : primary;
+  return free.find((g) => g.calendarId === targetCal &&
+    normKey(g.title) === normKey(row.title) &&
+    String(g.startAt || "").slice(0, 16) === String(startAt).slice(0, 16));
+}
+
+async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pulled, state) {
+  const nowIso = iso(ctx.now());
+  const dueRows = await dbRequest(ctx,
+    "google_outbox?select=*&owner_id=eq." + q(ownerId) +
+    "&status=eq.pending&next_attempt_at=lte." + q(nowIso) +
+    "&order=created_at.asc&limit=20");
+  const outcomes = [];
+  const failures = [];
+  const boundEventIds = new Set((state.events || []).filter((e) => e.googleId).map((e) => e.googleId));
+  const boundTaskIds = new Set((state.tasks || []).filter((t) => t.googleId).map((t) => t.googleId));
+  pulled.events.forEach((e) => boundEventIds.add(e.googleId));
+  pulled.tasks.forEach((t) => boundTaskIds.add(t.googleId));
+  // Criação já vinculada por outra cópia da mesma mutação não entra de novo.
+  const boundByMutation = new Map();
+  for (const row of [].concat(state.events || [], state.tasks || [])) {
+    if (row.googleId && row._clientMutationId) boundByMutation.set(row._clientMutationId, row);
+  }
+  let stop = false;
+  for (const job of Array.isArray(dueRows) ? dueRows : []) {
+    if (stop) break;
+    const claimed = await dbPatch(ctx, "google_outbox",
+      { id: job.id, status: "pending" },
+      { status: "sending", attempts: (job.attempts || 0) + 1,
+        claimed_at: iso(ctx.now()), updated_at: iso(ctx.now()) });
+    if (!claimed.length) continue;
+    const row = job.payload || {};
+    try {
+      let googleId = job.google_id || row.googleId || null;
+      if (job.operation === "create") {
+        const bound = boundByMutation.get(job.client_mutation_id);
+        if (bound && bound.googleId) {
+          googleId = bound.googleId;
+        } else {
+          const snapshot = job.kind === "task" ? pulled.tasks : pulled.events;
+          const boundIds = job.kind === "task" ? boundTaskIds : boundEventIds;
+          // IDs já vinculados a outra linha não são candidatos, exceto quando
+          // a própria linha local ainda não tem vínculo e o objeto livre no
+          // snapshot é exatamente a criação cuja resposta se perdeu.
+          const freeBound = new Set(boundIds);
+          for (const g of snapshot) {
+            const localBound = (job.kind === "task" ? state.tasks : state.events)
+              .some((x) => x.googleId === g.googleId && !x.deletedAt);
+            if (!localBound) freeBound.delete(g.googleId);
+          }
+          const exact = exactAdoptionCandidate(job.kind, row, snapshot, freeBound,
+            pulled.calendars, pulled.taskLists);
+          if (exact) {
+            googleId = exact.googleId;
+          } else if (partialAdoptionCandidate(job.kind, row, snapshot, freeBound,
+              pulled.calendars, pulled.taskLists)) {
+            const held = new Error("ambiguous_existing_google_item");
+            held.code = "held";
+            throw held;
+          } else if (job.kind === "task") {
+            const listIds = new Set(pulled.taskLists.map((l) => l.id));
+            const listId = listIds.has(row.listId) ? row.listId : (pulled.taskLists[0] || {}).id;
+            if (!listId) {
+              const e = new Error("no_task_list"); e.code = "held"; throw e;
+            }
+            const created = await googleFetch(ctx, accessToken,
+              TASKS + "/lists/" + q(listId) + "/tasks",
+              { method: "POST", body: taskToGoogle(row) }, refreshAccessToken);
+            googleId = created.id;
+            row.listId = listId;
+            pulled.tasks.push(preserveLocalExtras(mapGoogleTask(created,
+              pulled.taskLists.find((l) => l.id === listId) || { id: listId }), row));
+          } else {
+            const calIds = new Set(pulled.calendars.map((c) => c.id));
+            const primary = (pulled.calendars.find((c) => c.primary) ||
+              pulled.calendars[0] || {}).id || "primary";
+            const calendarId = calIds.has(row.calendarId) ? row.calendarId : primary;
+            const created = await googleFetch(ctx, accessToken,
+              CAL + "/calendars/" + q(calendarId) + "/events",
+              { method: "POST", body: eventToGoogle(row) }, refreshAccessToken);
+            googleId = created.id;
+            row.calendarId = calendarId;
+            pulled.events.push(preserveLocalExtras(mapGoogleEvent(created,
+              pulled.calendars.find((c) => c.id === calendarId) || { id: calendarId }), row));
+          }
+        }
+        if (job.kind === "task") boundTaskIds.add(googleId);
+        else boundEventIds.add(googleId);
+      } else if (job.operation === "update") {
+        if (job.kind === "task") {
+          const listId = row.listId || (pulled.taskLists[0] || {}).id;
+          await googleFetch(ctx, accessToken,
+            TASKS + "/lists/" + q(listId) + "/tasks/" + q(googleId),
+            { method: "PATCH", body: taskToGoogle(row) }, refreshAccessToken);
+          const snap = pulled.tasks.find((t) => t.googleId === googleId);
+          if (snap) Object.assign(snap, clone(row), { googleId, source: "google" });
+        } else {
+          const calendarId = row.calendarId || "primary";
+          await googleFetch(ctx, accessToken,
+            CAL + "/calendars/" + q(calendarId) + "/events/" + q(googleId),
+            { method: "PATCH", body: eventToGoogle(row) }, refreshAccessToken);
+          const snap = pulled.events.find((e) => e.googleId === googleId);
+          if (snap) Object.assign(snap, clone(row), { googleId, source: "google" });
+        }
+      } else if (job.operation === "delete") {
+        try {
+          if (job.kind === "task") {
+            const listId = row.listId || (pulled.taskLists[0] || {}).id;
+            await googleFetch(ctx, accessToken,
+              TASKS + "/lists/" + q(listId) + "/tasks/" + q(googleId),
+              { method: "DELETE" }, refreshAccessToken);
+            pulled.tasks = pulled.tasks.filter((t) => t.googleId !== googleId);
+          } else {
+            await googleFetch(ctx, accessToken,
+              CAL + "/calendars/" + q(row.calendarId || "primary") +
+              "/events/" + q(googleId),
+              { method: "DELETE" }, refreshAccessToken);
+            pulled.events = pulled.events.filter((e) => e.googleId !== googleId);
+          }
+        } catch (err) {
+          if (![404, 410].includes(Number(err.code))) throw err;
+        }
+      }
+      await dbPatch(ctx, "google_outbox", { id: job.id }, {
+        status: "done", google_id: googleId, completed_at: iso(ctx.now()),
+        last_error_code: null, updated_at: iso(ctx.now()),
+      });
+      outcomes.push({ job, ok: true, googleId, row });
+    } catch (err) {
+      const kind = err.code === "held" ? "held" : classifyError(err);
+      const attempts = (job.attempts || 0) + 1;
+      const transient = ["transient", "rate_limit", "token_expired"].includes(kind);
+      const next = transient
+        ? iso(ctx.now() + backoffMs(attempts, err.retryAfterMs, ctx.backoffBaseMs))
+        : null;
+      await dbPatch(ctx, "google_outbox", { id: job.id }, {
+        status: transient ? "pending" : "held",
+        next_attempt_at: next || iso(ctx.now() + 365 * 864e5),
+        last_error_code: kind,
+        updated_at: iso(ctx.now()),
+      }).catch(() => {});
+      failures.push({ area: "outbox", kind: job.kind, operation: job.operation, code: kind });
+      outcomes.push({ job, ok: false, code: kind, row });
+      if (kind === "rate_limit" || kind === "insufficient_scopes" ||
+          kind === "token_expired") stop = true;
+      if (err.insufficientScopes) throw err;
+    }
+  }
+  return { outcomes, failures };
+}
+
+function applyGoogleToState(state, pulled, outcomes, now) {
+  const next = clone(state || {});
+  next.events = Array.isArray(next.events) ? next.events : [];
+  next.tasks = Array.isArray(next.tasks) ? next.tasks : [];
+  const failedPatch = new Set();
+  const failedDelete = new Set();
+  const doneDelete = new Set();
+  const createdByMutation = new Map();
+  for (const outcome of outcomes || []) {
+    const job = outcome.job;
+    if (outcome.ok && job.operation === "create") {
+      createdByMutation.set(job.client_mutation_id, outcome);
+    }
+    if (!outcome.ok && job.operation === "update") failedPatch.add(job.google_id);
+    if (!outcome.ok && job.operation === "delete") failedDelete.add(job.google_id);
+    if (outcome.ok && job.operation === "delete") doneDelete.add(job.google_id);
+  }
+
+  function mergeKind(kind, snapshot) {
+    const rows = kind === "task" ? next.tasks : next.events;
+    const snapshotById = new Map(snapshot.map((r) => [r.googleId, clone(r)]));
+    const keep = [];
+    const seenGoogle = new Set();
+    for (const row of rows) {
+      const created = row._clientMutationId && createdByMutation.get(row._clientMutationId);
+      if (created && !row.googleId) {
+        const snap = snapshotById.get(created.googleId);
+        if (snap) {
+          preserveLocalExtras(snap, row);
+          snap._googleHash = googleHash(snap, kind);
+          keep.push(snap);
+          seenGoogle.add(created.googleId);
+        } else {
+          keep.push(Object.assign(clone(row), {
+            id: (kind === "task" ? "gt-" : "g-") + created.googleId,
+            googleId: created.googleId, source: "google",
+            _googleUpload: "uploaded", _googleSentAt: now,
+            _googleHash: googleHash(row, kind),
+          }));
+          seenGoogle.add(created.googleId);
+        }
+        continue;
+      }
+      if (!row.googleId) {
+        keep.push(row); // local, espelho, importado e retido ficam intactos
+        continue;
+      }
+      if (doneDelete.has(row.googleId)) continue;
+      if (row.deletedAt) {
+        if (failedDelete.has(row.googleId) || !snapshotById.has(row.googleId)) {
+          keep.push(row); // exclusão pendente não ressuscita nem some
+        }
+        seenGoogle.add(row.googleId);
+        continue;
+      }
+      const snap = snapshotById.get(row.googleId);
+      const locallyEdited = row._googleHash && googleHash(row, kind) !== row._googleHash;
+      if (snap && (failedPatch.has(row.googleId) || locallyEdited)) {
+        keep.push(row); // edição local ainda não confirmada vence nesta rodada
+        seenGoogle.add(row.googleId);
+        continue;
+      }
+      if (snap) {
+        preserveLocalExtras(snap, row);
+        snap._googleHash = googleHash(snap, kind);
+        keep.push(snap);
+        seenGoogle.add(row.googleId);
+      }
+      // Sem snapshot e sem edição local: apagado no Google, sai do espelho.
+    }
+    for (const snap of snapshot) {
+      if (seenGoogle.has(snap.googleId) || doneDelete.has(snap.googleId)) continue;
+      const copy = clone(snap);
+      copy._googleHash = googleHash(copy, kind);
+      keep.push(copy);
+    }
+    return keep;
+  }
+
+  next.events = mergeKind("event", pulled.events || []);
+  next.tasks = mergeKind("task", pulled.tasks || []);
+  const usedCals = new Set(next.events.map((e) => e.calendarId).filter(Boolean));
+  const usedLists = new Set(next.tasks.map((t) => t.listId).filter(Boolean));
+  const calIds = new Set((pulled.calendars || []).map((c) => c.id));
+  const listIds = new Set((pulled.taskLists || []).map((l) => l.id));
+  next.calendars = (pulled.calendars || []).concat(
+    (next.calendars || []).filter((c) => !calIds.has(c.id) && usedCals.has(c.id)));
+  next.taskLists = (pulled.taskLists || []).concat(
+    (next.taskLists || []).filter((l) => !listIds.has(l.id) && usedLists.has(l.id)));
+  if (!next.calendars.length) next.calendars = [{ id: "cal-padrao", name: "Pessoal", color: "azul" }];
+  if (!next.taskLists.length) next.taskLists = [{ id: "lista-padrao", title: "Tarefas" }];
+  next._googleSync = {
+    calendars: pulled.cursors.calendar,
+    tasks: pulled.cursors.tasks,
+    lastSyncAt: now,
+    server: true,
+  };
+  next._googleSyncedAt = now;
+  return next;
+}
+
+async function tokenRequest(ctx, params) {
+  if (!ctx.env.GOOGLE_CLIENT_ID || !ctx.env.GOOGLE_CLIENT_SECRET) {
+    const e = new Error("server_not_configured"); e.code = "server_not_configured"; throw e;
+  }
+  const body = new URLSearchParams(Object.assign({
+    client_id: ctx.env.GOOGLE_CLIENT_ID,
+    client_secret: ctx.env.GOOGLE_CLIENT_SECRET,
+  }, params));
+  const res = await ctx.fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const e = new Error("google_token_" + res.status);
+    e.code = res.status;
+    e.oauthError = data && data.error;
+    if (data && data.error === "invalid_grant") e.needsReconnect = true;
+    throw e;
+  }
+  return data;
+}
+async function storeAccessToken(ctx, ownerId, accessToken, expiresIn) {
+  if (!accessToken) return;
+  const enc = await encryptSecret(ctx.env, ownerId, accessToken);
+  await dbPatch(ctx, "google_credentials", { owner_id: ownerId }, {
+    encrypted_access_token: enc.ciphertext,
+    access_token_iv: enc.iv,
+    access_token_expires_at: iso(ctx.now() + Math.max(60, +expiresIn || 3600) * 1000),
+    last_refresh_at: iso(ctx.now()),
+    updated_at: iso(ctx.now()),
+  });
+}
+async function getAccessToken(ctx, ownerId, credential, forceRefresh) {
+  if (!forceRefresh && credential.encrypted_access_token &&
+      credential.access_token_expires_at &&
+      Date.parse(credential.access_token_expires_at) > ctx.now() + 5 * 60000) {
+    return decryptSecret(ctx.env, ownerId,
+      credential.encrypted_access_token, credential.access_token_iv);
+  }
+  const refreshToken = await decryptSecret(ctx.env, ownerId,
+    credential.encrypted_refresh_token, credential.refresh_token_iv);
+  let data;
+  try {
+    data = await tokenRequest(ctx, {
+      grant_type: "refresh_token",
+      refresh_token: refreshToken,
+    });
+  } catch (err) {
+    if (err.needsReconnect) {
+      await dbPatch(ctx, "google_credentials", { owner_id: ownerId }, {
+        revoked_at: iso(ctx.now()), updated_at: iso(ctx.now()),
+      }).catch(() => {});
+    }
+    throw err;
+  }
+  await storeAccessToken(ctx, ownerId, data.access_token, data.expires_in);
+  return data.access_token;
+}
+async function ensureSyncState(ctx, ownerId) {
+  let row = await dbSelectOne(ctx, "google_sync_state", { owner_id: ownerId }, "*");
+  if (!row) {
+    row = await dbUpsert(ctx, "google_sync_state", {
+      owner_id: ownerId, calendar_cursors: {}, task_cursors: {},
+    }, "owner_id");
+  }
+  return row || { owner_id: ownerId, calendar_cursors: {}, task_cursors: {} };
+}
+async function readSettings(ctx, ownerId) {
+  const row = await dbSelectOne(ctx, "settings", { owner_id: ownerId },
+    "owner_id,data,state_revision,updated_at");
+  if (!row) return { appState: {}, revision: 0, savedAt: 0 };
+  return {
+    appState: row.data && row.data.appState || {},
+    revision: Number(row.state_revision || 0),
+    savedAt: row.data && row.data.savedAt || 0,
+  };
+}
+async function writeSettingsConditional(ctx, ownerId, appState, revision) {
+  const payload = { owner_id: ownerId, data: { appState, savedAt: ctx.now() } };
+  if (!revision) {
+    // Primeira linha: insert; se outro processo criou, o chamador relê.
+    try {
+      const rows = await dbRequest(ctx, "settings", { method: "POST", body: payload });
+      return Array.isArray(rows) && rows.length > 0;
+    } catch (err) {
+      if (Number(err.code) === 409) return false;
+      throw err;
+    }
+  }
+  const rows = await dbPatch(ctx, "settings",
+    { owner_id: ownerId, state_revision: revision }, payload);
+  return rows.length > 0;
+}
+
+async function syncOwner(ctx, ownerId, opts) {
+  opts = opts || {};
+  const credential = await dbSelectOne(ctx, "google_credentials",
+    { owner_id: ownerId }, "*");
+  if (!credential || credential.revoked_at) {
+    return { connected: false, needsReconnect: true, skipped: true };
+  }
+  const syncState = await ensureSyncState(ctx, ownerId);
+  const lockToken = ctx.randomId();
+  const lockUntil = iso(ctx.now() + 2 * 60000);
+  let locked;
+  if (!syncState.lock_until || Date.parse(syncState.lock_until) <= ctx.now()) {
+    locked = await dbPatch(ctx, "google_sync_state",
+      { owner_id: ownerId, lock_until: syncState.lock_until || null },
+      { lock_token: lockToken, lock_until: lockUntil, updated_at: iso(ctx.now()) });
+  } else {
+    locked = await dbPatch(ctx, "google_sync_state",
+      { owner_id: ownerId, lock_until: { op: "lt", value: iso(ctx.now()) } },
+      { lock_token: lockToken, lock_until: lockUntil, updated_at: iso(ctx.now()) });
+  }
+  if (!locked.length) return { connected: true, skipped: true, reason: "locked" };
+
+  try {
+    const initial = await readSettings(ctx, ownerId);
+    const state = initial.appState || {};
+    if (!opts.force && state._googleSyncPausedUntil &&
+        Number(state._googleSyncPausedUntil) > ctx.now()) {
+      return { connected: true, skipped: true, reason: "importing",
+        retryAt: Number(state._googleSyncPausedUntil) };
+    }
+    let accessToken = await getAccessToken(ctx, ownerId, credential, false);
+    const refresh = async () => {
+      accessToken = await getAccessToken(ctx, ownerId, credential, true);
+      return accessToken;
+    };
+    const cursors = {
+      calendar: syncState.calendar_cursors || {},
+      tasks: syncState.task_cursors || {},
+    };
+    const pulled = await pullGoogle(ctx, accessToken, refresh, state, cursors);
+    await enqueueDesired(ctx, ownerId, desiredOutbox(state));
+    const processed = await processOutbox(ctx, ownerId, accessToken, refresh, pulled, state);
+    const failures = pulled.failures.concat(processed.failures);
+
+    let written = false;
+    let finalState = null;
+    let finalRevision = initial.revision;
+    for (let attempt = 0; attempt < 4 && !written; attempt++) {
+      const latest = attempt === 0 ? initial : await readSettings(ctx, ownerId);
+      // Se uma importação começou durante a sincronização, não sobrescreve.
+      if (latest.appState && latest.appState._importedAt &&
+          latest.appState._importedAt !== state._importedAt &&
+          Number(latest.appState._googleSyncPausedUntil || 0) > ctx.now()) {
+        return { connected: true, skipped: true, reason: "importing",
+          retryAt: Number(latest.appState._googleSyncPausedUntil) };
+      }
+      finalState = applyGoogleToState(latest.appState || {}, pulled,
+        processed.outcomes, ctx.now());
+      written = await writeSettingsConditional(ctx, ownerId, finalState, latest.revision);
+      finalRevision = latest.revision + (written ? 1 : 0);
+      if (!written) await ctx.sleep(120 * (attempt + 1));
+    }
+    if (!written) {
+      const e = new Error("settings_conflict"); e.code = 409; throw e;
+    }
+
+    const pendingRows = await dbRequest(ctx,
+      "google_outbox?select=id,next_attempt_at&owner_id=eq." + q(ownerId) +
+      "&status=in.(pending,sending)&order=next_attempt_at.asc&limit=100");
+    const pending = Array.isArray(pendingRows) ? pendingRows.length : 0;
+    const nextPending = pendingRows && pendingRows[0] &&
+      Date.parse(pendingRows[0].next_attempt_at);
+    const hasFailures = failures.length > 0;
+    const failuresCount = hasFailures
+      ? Number(syncState.consecutive_failures || 0) + 1 : 0;
+    const nextAttempt = nextPending && nextPending > ctx.now()
+      ? nextPending
+      : ctx.now() + (hasFailures
+          ? backoffMs(failuresCount, 0, ctx.backoffBaseMs)
+          : 5 * 60000);
+    await dbPatch(ctx, "google_sync_state", { owner_id: ownerId }, {
+      calendar_cursors: pulled.cursors.calendar,
+      task_cursors: pulled.cursors.tasks,
+      last_sync_at: iso(ctx.now()),
+      last_success_at: hasFailures ? syncState.last_success_at : iso(ctx.now()),
+      last_error_code: hasFailures ? failures[0].code : null,
+      last_error_at: hasFailures ? iso(ctx.now()) : syncState.last_error_at,
+      consecutive_failures: failuresCount,
+      next_attempt_at: iso(nextAttempt),
+      updated_at: iso(ctx.now()),
+    });
+    return {
+      connected: true,
+      ok: !hasFailures,
+      events: finalState.events.filter((e) => e.googleId && !e.deletedAt).length,
+      tasks: finalState.tasks.filter((t) => t.googleId && !t.deletedAt).length,
+      sent: processed.outcomes.filter((o) => o.ok && o.job.operation === "create").length,
+      pending,
+      held: (finalState.events || []).filter(isHeldRow).length +
+        (finalState.tasks || []).filter(isHeldRow).length,
+      failures: failures.map((f) => f.code),
+      lastSyncAt: ctx.now(),
+      nextAttemptAt: nextAttempt,
+      revision: finalRevision,
+      appState: finalState,
+    };
+  } catch (err) {
+    const code = err.needsReconnect ? "needs_reconnect" : safeErrorCode(err);
+    const count = Number(syncState.consecutive_failures || 0) + 1;
+    await dbPatch(ctx, "google_sync_state", { owner_id: ownerId }, {
+      last_sync_at: iso(ctx.now()),
+      last_error_code: code,
+      last_error_at: iso(ctx.now()),
+      consecutive_failures: count,
+      next_attempt_at: iso(ctx.now() + backoffMs(count, err.retryAfterMs, ctx.backoffBaseMs)),
+      updated_at: iso(ctx.now()),
+    }).catch(() => {});
+    err.syncCode = code;
+    throw err;
+  } finally {
+    await dbPatch(ctx, "google_sync_state",
+      { owner_id: ownerId, lock_token: lockToken },
+      { lock_token: null, lock_until: null, updated_at: iso(ctx.now()) }).catch(() => {});
+  }
+}
+
+async function connectGoogle(ctx, user, code) {
+  if (!code) {
+    const e = new Error("missing_code"); e.code = 400; throw e;
+  }
+  const data = await tokenRequest(ctx, {
+    grant_type: "authorization_code",
+    code,
+    redirect_uri: "postmessage",
+  });
+  const scopes = String(data.scope || "");
+  if (!REQUIRED_SCOPES.every((s) => scopes.includes(s))) {
+    const e = new Error("insufficient_scopes");
+    e.code = 403; e.insufficientScopes = true; throw e;
+  }
+  const claims = decodeJwtPayload(data.id_token) || {};
+  if (claims.aud && claims.aud !== ctx.env.GOOGLE_CLIENT_ID) {
+    const e = new Error("google_account_mismatch"); e.code = 403; throw e;
+  }
+  const identities = Array.isArray(user.identities) ? user.identities : [];
+  const googleIdentity = identities.find((i) => i && i.provider === "google");
+  const identitySub = googleIdentity && googleIdentity.identity_data &&
+    (googleIdentity.identity_data.sub || googleIdentity.identity_data.provider_id);
+  if (claims.sub && identitySub && String(claims.sub) !== String(identitySub)) {
+    const e = new Error("google_account_mismatch"); e.code = 403; throw e;
+  }
+  if (claims.email && user.email &&
+      String(claims.email).toLowerCase() !== String(user.email).toLowerCase() &&
+      !identitySub) {
+    const e = new Error("google_account_mismatch"); e.code = 403; throw e;
+  }
+  const existing = await dbSelectOne(ctx, "google_credentials",
+    { owner_id: user.id }, "*");
+  const refreshToken = data.refresh_token ||
+    (existing && !existing.revoked_at
+      ? await decryptSecret(ctx.env, user.id,
+          existing.encrypted_refresh_token, existing.refresh_token_iv)
+      : null);
+  if (!refreshToken) {
+    const e = new Error("refresh_token_missing");
+    e.code = "needs_consent"; e.needsReconnect = true; throw e;
+  }
+  const encRefresh = await encryptSecret(ctx.env, user.id, refreshToken);
+  const encAccess = data.access_token
+    ? await encryptSecret(ctx.env, user.id, data.access_token) : null;
+  await dbUpsert(ctx, "google_credentials", {
+    owner_id: user.id,
+    google_sub: claims.sub || identitySub || null,
+    google_email: claims.email || user.email || null,
+    scopes,
+    encrypted_refresh_token: encRefresh.ciphertext,
+    refresh_token_iv: encRefresh.iv,
+    encrypted_access_token: encAccess && encAccess.ciphertext,
+    access_token_iv: encAccess && encAccess.iv,
+    access_token_expires_at: iso(ctx.now() + Math.max(60, +data.expires_in || 3600) * 1000),
+    connected_at: iso(ctx.now()),
+    last_refresh_at: iso(ctx.now()),
+    revoked_at: null,
+    updated_at: iso(ctx.now()),
+  }, "owner_id");
+  await ensureSyncState(ctx, user.id);
+  return syncOwner(ctx, user.id, { force: true });
+}
+async function statusFor(ctx, ownerId) {
+  const credential = await dbSelectOne(ctx, "google_credentials",
+    { owner_id: ownerId }, "owner_id,google_email,scopes,connected_at,revoked_at");
+  if (!credential || credential.revoked_at) {
+    return { connected: false, needsReconnect: !!credential };
+  }
+  const state = await ensureSyncState(ctx, ownerId);
+  const pendingRows = await dbRequest(ctx,
+    "google_outbox?select=id&owner_id=eq." + q(ownerId) +
+    "&status=in.(pending,sending)&limit=100");
+  return {
+    connected: true,
+    email: credential.google_email || null,
+    lastSyncAt: state.last_sync_at ? Date.parse(state.last_sync_at) : null,
+    lastSuccessAt: state.last_success_at ? Date.parse(state.last_success_at) : null,
+    pending: Array.isArray(pendingRows) ? pendingRows.length : 0,
+    nextAttemptAt: state.next_attempt_at ? Date.parse(state.next_attempt_at) : null,
+    errorCode: state.last_error_code || null,
+  };
+}
+async function disconnectGoogle(ctx, ownerId) {
+  const credential = await dbSelectOne(ctx, "google_credentials",
+    { owner_id: ownerId }, "*");
+  if (credential) {
+    try {
+      const refreshToken = await decryptSecret(ctx.env, ownerId,
+        credential.encrypted_refresh_token, credential.refresh_token_iv);
+      await ctx.fetch(REVOKE_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token: refreshToken }).toString(),
+      });
+    } catch (_) { /* apagar localmente mesmo se o Google não responder */ }
+  }
+  await dbDelete(ctx, "google_outbox", { owner_id: ownerId });
+  await dbDelete(ctx, "google_sync_state", { owner_id: ownerId });
+  await dbDelete(ctx, "google_credentials", { owner_id: ownerId });
+  return { connected: false };
+}
+async function runCron(ctx) {
+  const credentials = await dbRequest(ctx,
+    "google_credentials?select=owner_id&revoked_at=is.null&limit=50");
+  const results = [];
+  for (const credential of Array.isArray(credentials) ? credentials : []) {
+    if (results.length >= 20) break;
+    const state = await ensureSyncState(ctx, credential.owner_id);
+    const due = !state.next_attempt_at ||
+      Date.parse(state.next_attempt_at) <= ctx.now() ||
+      !state.last_success_at ||
+      Date.parse(state.last_success_at) < ctx.now() - 5 * 60000;
+    if (!due) continue;
+    try {
+      const r = await syncOwner(ctx, credential.owner_id, {});
+      results.push({ ownerId: credential.owner_id, ok: !!r.ok, skipped: !!r.skipped });
+    } catch (err) {
+      results.push({ ownerId: credential.owner_id, ok: false, code: err.syncCode || safeErrorCode(err) });
+    }
+  }
+  return { ok: true, processed: results.length, results };
+}
+
+function corsHeaders(ctx, req) {
+  const origin = req.headers.get("origin") || "";
+  const allowed = String(ctx.env.APP_ORIGINS ||
+    "https://lsnlidiane.github.io,http://localhost:8000,http://127.0.0.1:8000")
+    .split(",").map((s) => s.trim()).filter(Boolean);
+  const allowOrigin = allowed.includes(origin) ? origin : allowed[0] || "";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers":
+      "authorization, x-client-info, apikey, content-type, x-cron-secret, x-cron-timestamp, x-cron-signature",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Cache-Control": "no-store",
+    "Content-Type": "application/json",
+    Vary: "Origin",
+  };
+}
+function jsonResponse(ctx, req, status, body) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: corsHeaders(ctx, req),
+  });
+}
+async function authenticateUser(ctx, req) {
+  const auth = req.headers.get("authorization") || "";
+  const token = auth.replace(/^Bearer\s+/i, "");
+  if (!token || !ctx.supabaseUrl) return null;
+  const res = await ctx.fetch(ctx.supabaseUrl + "/auth/v1/user", {
+    headers: {
+      apikey: ctx.anonKey || ctx.serviceKey,
+      Authorization: "Bearer " + token,
+    },
+  });
+  if (!res.ok) return null;
+  const user = await res.json().catch(() => null);
+  return user && user.id ? user : null;
+}
+async function verifyCron(ctx, req, rawBody) {
+  const secret = ctx.env.CRON_SECRET || "";
+  if (!secret) return false;
+  const direct = req.headers.get("x-cron-secret") || "";
+  if (direct && timingSafeEqual(direct, secret)) return true;
+  const timestamp = req.headers.get("x-cron-timestamp") || "";
+  const signature = req.headers.get("x-cron-signature") || "";
+  if (!timestamp || !signature) return false;
+  const ts = Number(timestamp);
+  if (!Number.isFinite(ts) || Math.abs(ctx.now() / 1000 - ts) > 300) return false;
+  const expected = await hmacHex(secret, timestamp + "." + rawBody);
+  return timingSafeEqual(signature.toLowerCase(), expected);
+}
+
+export function createHandler(deps) {
+  const ctx = makeContext(deps);
+  return async function handler(req) {
+    if (req.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(ctx, req) });
+    }
+    if (req.method !== "POST") {
+      return jsonResponse(ctx, req, 405, { ok: false, code: "method_not_allowed" });
+    }
+    const rawBody = await req.text();
+    let body = {};
+    try { body = rawBody ? JSON.parse(rawBody) : {}; } catch (_) {
+      return jsonResponse(ctx, req, 400, { ok: false, code: "invalid_json" });
+    }
+    try {
+      if (body.action === "cron") {
+        if (!(await verifyCron(ctx, req, rawBody))) {
+          return jsonResponse(ctx, req, 401, { ok: false, code: "unauthorized" });
+        }
+        return jsonResponse(ctx, req, 200, await runCron(ctx));
+      }
+      const user = await authenticateUser(ctx, req);
+      if (!user) return jsonResponse(ctx, req, 401, { ok: false, code: "unauthorized" });
+      let result;
+      if (body.action === "status") result = await statusFor(ctx, user.id);
+      else if (body.action === "connect") result = await connectGoogle(ctx, user, body.code);
+      else if (body.action === "sync") result = await syncOwner(ctx, user.id, { force: !!body.force });
+      else if (body.action === "disconnect") result = await disconnectGoogle(ctx, user.id);
+      else return jsonResponse(ctx, req, 400, { ok: false, code: "unknown_action" });
+      return jsonResponse(ctx, req, 200, Object.assign({ ok: true }, result));
+    } catch (err) {
+      const code = err.syncCode || err.code || safeErrorCode(err);
+      const status = code === "server_not_configured" ? 503 :
+        err.needsReconnect || code === "needs_consent" ? 409 :
+        Number(err.code) >= 400 && Number(err.code) < 500 ? Number(err.code) : 502;
+      // Nunca devolve mensagem técnica, token ou detalhe do Google ao cliente.
+      return jsonResponse(ctx, req, status, {
+        ok: false,
+        code: String(code),
+        needsReconnect: !!(err.needsReconnect || err.insufficientScopes),
+        transient: isTransient(err),
+      });
+    }
+  };
+}
+
+export const __test = {
+  classifyError,
+  isEligibleCreate,
+  isMirrorRow,
+  desiredOutbox,
+  applyGoogleToState,
+  encryptSecret,
+  decryptSecret,
+  hmacHex,
+};
+
+if (typeof Deno !== "undefined" && Deno.serve) {
+  Deno.serve(createHandler());
+}

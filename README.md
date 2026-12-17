@@ -13,6 +13,11 @@ Ele funciona em três níveis, e você escolhe até onde quer ir:
    sincronizados entre aparelhos e links de compartilhamento somente leitura.
 3. **Com Google configurado** — além do login, o app lê e escreve no seu
    Google Agenda e Google Tasks (eventos, tarefas e lembretes de verdade).
+4. **Com sincronização no servidor (recomendado)** — uma Edge Function do
+   Supabase guarda a chave de renovação do Google criptografada e sincroniza
+   sozinha ao modificar, ao abrir e a cada 5 minutos pelo cron, mesmo com o
+   app fechado. É isso que acaba com os avisos de erro e com reconectar toda
+   hora: falha temporária só entra na fila e tenta de novo em silêncio.
 
 ## Arquitetura
 
@@ -21,6 +26,7 @@ Ele funciona em três níveis, e você escolhe até onde quer ir:
 | Site (HTML/CSS/JS puro, sem build) | **GitHub Pages** (grátis) | Hospeda `index.html`, `share.html`, `cloud.js` e `config.js` |
 | Banco de dados + login | **Supabase** (plano grátis) | Postgres com Row Level Security: cada pessoa só acessa os próprios dados |
 | Agenda e tarefas | **Google Calendar API + Google Tasks API** | Eventos/tarefas reais da conta Google de quem fez login |
+| Sincronização automática | **Supabase Edge Function + cron** | `google-sync` renova o acesso no servidor, com fila, retry e leitura incremental |
 
 Arquivos do repositório:
 
@@ -31,6 +37,9 @@ cloud.js              login/sincronização Supabase + Google Agenda/Tarefas
 config.js             suas chaves públicas (Supabase + Google) — ver abaixo
 config.example.js     modelo comentado do config.js
 supabase/schema.sql   esquema completo do banco (tabelas, RLS, função de compartilhamento)
+supabase/functions/google-sync/index.ts  sincronização Google no servidor
+supabase/google-sync-cron.sql            cron opcional de 5 em 5 minutos
+supabase/config.toml                     verify_jwt da função (valida no código)
 README.md             este arquivo
 ```
 
@@ -210,6 +219,70 @@ Para testar antes de publicar (ou depois de cada mudança), rode local:
 python3 -m http.server 8000
 # abra http://localhost:8000
 ```
+
+### 8. Sincronização Google no servidor (recomendado, uma vez só)
+
+Sem isto, o navegador sincroniza em silêncio quando o app está aberto. Com
+isto, o servidor sincroniza sozinho — inclusive com o app fechado — e a
+autorização do Google não fica vencendo na sua frente.
+
+**O que a Muse pode fazer por você, com você logada:** rodar o SQL, criar e
+publicar a função no painel do Supabase, cadastrar os nomes dos secrets,
+configurar o cron e testar. **Só você** cola os valores secretos nas telas
+do Supabase/Google e aprova a tela do Google — segredo nunca vai para o chat
+nem para o GitHub.
+
+1. **Banco:** rode `supabase/schema.sql` de novo no **SQL Editor** do
+   Supabase. É idempotente (pode rodar quantas vezes quiser) e **não apaga
+   dados**. Ele cria `google_credentials`, `google_sync_state` e
+   `google_outbox`, todas com RLS e **sem acesso do navegador** — só a
+   função, com a chave de serviço do próprio Supabase, enxerga essas tabelas.
+2. **Google Cloud:** nada novo se o passo 5 já foi feito. As APIs Calendar e
+   Tasks ficam ativadas e a origem JavaScript
+   `https://seu-usuario.github.io` continua a mesma. A ativação usa popup e
+   entrega um código de uso único ao servidor, então **não** precisa de nova
+   URI de redirecionamento.
+3. **Secrets da função** — Supabase > **Edge Functions** > **Secrets**
+   (ou `supabase secrets set`). Cadastre:
+   - `GOOGLE_CLIENT_ID` — o mesmo Client ID público do `config.js`;
+   - `GOOGLE_CLIENT_SECRET` — o segredo do mesmo cliente OAuth (o que já foi
+     colado no provedor Google do Supabase). Cole só nesta tela;
+   - `GOOGLE_TOKEN_ENCRYPTION_KEY` — chave aleatória de 32 bytes em base64,
+     por exemplo a saída de `openssl rand -base64 32`. É ela que criptografa
+     a chave de renovação do Google no banco. Guarde uma cópia fora do app:
+     se ela se perder, basta ativar a sincronização de novo;
+   - `CRON_SECRET` — valor longo e aleatório, por exemplo a saída de
+     `openssl rand -hex 32` (o mesmo valor vai no passo do cron);
+   - `APP_ORIGINS` — `https://seu-usuario.github.io,http://localhost:8000`.
+   Não cadastre `SUPABASE_URL`, chave anon/publishable nem service
+   role/secret key: o Supabase injeta essas variáveis na função sozinho.
+4. **Publicar a função:**
+   - Pela CLI: `supabase functions deploy google-sync --no-verify-jwt`
+     (o `supabase/config.toml` já traz `verify_jwt = false`, porque a função
+     valida o login do usuário e a assinatura do cron no próprio código);
+   - Ou pelo painel: **Edge Functions** > **Deploy a new function**, nome
+     `google-sync`, cole o conteúdo de
+     `supabase/functions/google-sync/index.ts` e desative a verificação JWT
+     da plataforma para esta função.
+5. **Cron (para sincronizar com o app fechado):** abra
+   `supabase/google-sync-cron.sql`, troque `__PROJECT_URL__` pela URL do
+   projeto e `__CRON_SECRET__` pelo mesmo valor do secret `CRON_SECRET`, e
+   rode no SQL Editor. Ele guarda os valores no Vault e agenda a função a
+   cada 5 minutos com assinatura HMAC — a chave de serviço nunca entra na
+   fila do cron. Sem cron, o servidor ainda sincroniza ao abrir e a cada
+   modificação.
+6. **Ativar no app:** entre com Google, toque na nuvem e em **Ativar
+   sincronização automática**. Aprove Agenda e Tarefas na tela do Google uma
+   vez. Pronto: depois disso não precisa conectar de novo; o navegador só
+   mostra a bolinha discreta de estado. Se um dia o Google revogar o acesso,
+   o app avisa uma única vez e o mesmo botão reativa.
+
+Segurança, em resumo: o navegador nunca vê refresh token nem client secret;
+a chave de renovação fica criptografada (AES-GCM) numa tabela sem acesso do
+cliente; cada conta só sincroniza os próprios dados; item importado, espelho
+do Google ou sem origem confirmada nunca é reenviado — só sobe o que você
+criou no app, uma vez, com fila e tentativa automática em caso de falha.
+
 
 ---
 

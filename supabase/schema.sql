@@ -638,4 +638,132 @@ $$;
 revoke all on function public.get_shared_page(text) from public;
 grant execute on function public.get_shared_page(text) to anon, authenticated;
 
+-- ----------------------------------------------------------------------------
+-- Sincronização Google no servidor (Edge Function google-sync)
+-- ----------------------------------------------------------------------------
+-- Revisão otimista do estado inteiro: cliente e servidor nunca sobrescrevem
+-- um ao outro em silêncio. Qualquer mudança em settings.data incrementa.
+alter table public.settings
+  add column if not exists state_revision bigint not null default 0;
+
+create or replace function public.bump_settings_revision()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.data is distinct from old.data then
+    new.state_revision := coalesce(old.state_revision, 0) + 1;
+  else
+    new.state_revision := coalesce(old.state_revision, 0);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists settings_bump_revision on public.settings;
+create trigger settings_bump_revision
+  before update on public.settings
+  for each row execute function public.bump_settings_revision();
+
+-- Credenciais Google: refresh/access tokens SOMENTE criptografados
+-- (AES-GCM, chave em secret da Edge Function). RLS ligado e nenhuma
+-- política/grant para anon/authenticated: o navegador não lê nem escreve
+-- nesta tabela. Só a Edge Function, com service role/secret key, acessa.
+create table if not exists public.google_credentials (
+  owner_id uuid primary key references auth.users (id) on delete cascade,
+  google_sub text,
+  google_email text,
+  scopes text not null default '',
+  encrypted_refresh_token text not null,
+  refresh_token_iv text not null,
+  encrypted_access_token text,
+  access_token_iv text,
+  access_token_expires_at timestamptz,
+  connected_at timestamptz not null default now(),
+  last_refresh_at timestamptz,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- Cursores incrementais, trava entre execuções e saúde da sincronização.
+-- Também sem acesso do cliente; o painel recebe só um resumo da função.
+create table if not exists public.google_sync_state (
+  owner_id uuid primary key references auth.users (id) on delete cascade,
+  calendar_cursors jsonb not null default '{}'::jsonb,
+  task_cursors jsonb not null default '{}'::jsonb,
+  last_sync_at timestamptz,
+  last_success_at timestamptz,
+  last_error_code text,
+  last_error_at timestamptz,
+  consecutive_failures integer not null default 0,
+  next_attempt_at timestamptz,
+  lock_token text,
+  lock_until timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- Fila persistente de saída. Uma criação genuína tem client_mutation_id
+-- estável e só pode existir uma vez por conta; edição/exclusão são
+-- coalescidas por objeto do Google. Espelho/importação/sem origem nunca
+-- entra como create (trava anti-fantasma também no servidor).
+create table if not exists public.google_outbox (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users (id) on delete cascade,
+  kind text not null check (kind in ('event', 'task')),
+  operation text not null check (operation in ('create', 'update', 'delete')),
+  local_id text,
+  client_mutation_id text,
+  google_id text,
+  payload jsonb not null default '{}'::jsonb,
+  payload_hash text,
+  status text not null default 'pending'
+    check (status in ('pending', 'sending', 'done', 'held', 'failed')),
+  attempts integer not null default 0,
+  next_attempt_at timestamptz not null default now(),
+  last_error_code text,
+  claimed_at timestamptz,
+  completed_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint google_outbox_create_tem_mutacao
+    check (operation <> 'create' or client_mutation_id is not null),
+  constraint google_outbox_update_delete_tem_google_id
+    check (operation = 'create' or google_id is not null)
+);
+
+create unique index if not exists google_outbox_create_unico
+  on public.google_outbox (owner_id, client_mutation_id)
+  where operation = 'create' and client_mutation_id is not null;
+create unique index if not exists google_outbox_update_delete_unico
+  on public.google_outbox (owner_id, kind, google_id, operation)
+  where operation in ('update', 'delete') and google_id is not null;
+create index if not exists google_outbox_devidos_idx
+  on public.google_outbox (owner_id, status, next_attempt_at, created_at);
+create index if not exists google_sync_state_devidos_idx
+  on public.google_sync_state (next_attempt_at, last_success_at);
+
+alter table public.google_credentials enable row level security;
+alter table public.google_sync_state enable row level security;
+alter table public.google_outbox enable row level security;
+
+-- Sem políticas para anon/authenticated de propósito.
+revoke all on public.google_credentials from public, anon, authenticated;
+revoke all on public.google_sync_state from public, anon, authenticated;
+revoke all on public.google_outbox from public, anon, authenticated;
+grant select, insert, update, delete on public.google_credentials to service_role;
+grant select, insert, update, delete on public.google_sync_state to service_role;
+grant select, insert, update, delete on public.google_outbox to service_role;
+
+drop trigger if exists google_credentials_set_updated_at on public.google_credentials;
+create trigger google_credentials_set_updated_at before update on public.google_credentials
+  for each row execute function public.set_updated_at();
+drop trigger if exists google_sync_state_set_updated_at on public.google_sync_state;
+create trigger google_sync_state_set_updated_at before update on public.google_sync_state
+  for each row execute function public.set_updated_at();
+drop trigger if exists google_outbox_set_updated_at on public.google_outbox;
+create trigger google_outbox_set_updated_at before update on public.google_outbox
+  for each row execute function public.set_updated_at();
+
 -- Fim do esquema.

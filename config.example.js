@@ -33,4 +33,5 @@ window.APP_CONFIG = {
   // Exemplo de formato: "1234567890-abc123.apps.googleusercontent.com"
   // NÃO coloque aqui o "client secret" desse mesmo cliente.
   GOOGLE_CLIENT_ID: "",
+  GOOGLE_SERVER_SYNC: true
 };

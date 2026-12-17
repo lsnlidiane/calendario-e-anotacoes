@@ -1,0 +1,5 @@
+# LiDesigner — configuração das Edge Functions.
+# A função valida o JWT do usuário e o HMAC do cron no próprio código,
+# por isso verify_jwt fica desligado (o cron não tem JWT de usuário).
+[functions.google-sync]
+verify_jwt = false
