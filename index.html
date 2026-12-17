@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Calendário e Anotações</title>
-<script src="config.js"></script>
+<script src="config.js?v=20261217-1748"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -600,6 +600,32 @@ input[type="number"]{-moz-appearance:textfield;appearance:textfield}
  #csel-menu button{padding:12px 10px;font-size:15.5px}
  #cdate-pop{left:0!important;right:0;bottom:0;top:auto!important;width:100%;max-width:none;border-radius:12px 12px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom));animation:sheetIn .20s ease both}
  #cdate-pop .cd-day{height:40px}
+}
+
+/* ===== Margens laterais confortáveis (correção pós-print no celular) =====
+   Uma régua só: 24px no celular, 32px em telas maiores, conteúdo
+   centralizado com largura máxima. Vale para topo, todas as telas,
+   editor, folhas/modais/menus e barra inferior. */
+:root{--gutter:32px}
+#topbar,#main{width:100%;max-width:1024px;margin-inline:auto;padding-left:var(--gutter);padding-right:var(--gutter)}
+.qlinks{margin-inline:0}
+#toast{max-width:calc(100vw - 48px)}
+#selbar,#acmenu,#csel-menu,#cdate-pop{max-width:min(340px,calc(100vw - 48px))}
+@media(max-width:820px){
+ :root{--gutter:24px}
+ #topbar{padding:12px max(var(--gutter),env(safe-area-inset-right)) 0 max(var(--gutter),env(safe-area-inset-left))}
+ #main{padding:20px max(var(--gutter),env(safe-area-inset-right)) calc(112px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left))}
+ body[data-view="pagina"] #main{padding:0}
+ body[data-view="pagina"] .page-screen{padding:24px max(var(--gutter),env(safe-area-inset-right)) calc(140px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left))}
+ body[data-view="pagina"] .breadcrumb{margin:-24px 0 0;padding:10px 0 8px}
+ #bottomnav{padding:0 max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left))}
+ #bottomnav button{min-width:0}
+}
+@media(max-width:640px){
+ .sheet,.modal{padding:20px max(var(--gutter),env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left))}
+ #menu{padding:10px max(14px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+ #csel-menu{padding:10px max(14px,env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));max-width:none}
+ #cdate-pop{padding:16px max(var(--gutter),env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(var(--gutter),env(safe-area-inset-left));max-width:none}
 }
 </style>
 </head>
@@ -3035,6 +3061,6 @@ window.__enhanceControls=enhanceControls;
 
 render();
 </script>
-<script src="cloud.js"></script>
+<script src="cloud.js?v=20261217-1748"></script>
 </body>
 </html>
