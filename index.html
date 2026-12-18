@@ -5512,6 +5512,39 @@ body{font-size:15px}
 .week-nav strong{font-size:15px}
 @media(max-width:640px){.pagehead h1,.home-head h1{font-size:23px}#doc-title{font-size:29px}.base-title-input{font-size:22px}}
 </style>
-<script src="cloud.js?v=20261218-1120"></script>
+<style id="lidesigner-create-plus-1155">
+.quick-task{display:none!important}
+.create-plus{width:32px;height:32px;border-radius:6px;color:var(--mut)}
+.create-plus:hover{background:var(--bg3);color:var(--tx)}
+.create-plus svg{width:18px;height:18px}
+</style>
+<script id="lidesigner-create-plus-js-1155">
+(function(){
+ const _viewTasks8=viewTasks;
+ viewTasks=function(){
+  let h=_viewTasks8();
+  h=h.replace(/<div class="quick-task">[\s\S]*?<\/div>/,'');
+  h=h.replace('<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button>',
+   '<button class="iconbtn create-plus" data-action8="create-menu" title="Criar" aria-label="Criar tarefa ou evento" aria-haspopup="menu">'+icon('plus')+'</button>');
+  return h;
+ };
+ document.addEventListener('click',e=>{
+  const el=e.target.closest&&e.target.closest('[data-action8="create-menu"]');
+  if(!el)return;
+  e.preventDefault();e.stopPropagation();
+  const r=el.getBoundingClientRect();
+  showMenu(Math.max(6,r.right-220),r.bottom+6,
+   mi('new-task','Nova tarefa','task')+
+   mi('new-event','Novo evento','cal')+
+   mi('capture-open','Captura rápida','inbox'));
+ },true);
+ document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  if(e.target&&e.target.id==='tk-title'){e.preventDefault();const b=document.querySelector('[data-action="save-task"]');if(b)b.click()}
+  if(e.target&&e.target.id==='ev-title'){e.preventDefault();const b=document.querySelector('[data-action="save-event"]');if(b)b.click()}
+ });
+})();
+</script>
+<script src="cloud.js?v=20261218-1155"></script>
 </body>
 </html>
