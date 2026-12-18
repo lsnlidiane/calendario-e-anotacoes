@@ -6154,7 +6154,7 @@ function applySelColor(mode,color){
    window.AppState.setState(st,{source:'local',render:false});
   }
  }catch(e){try{blockEl.dispatchEvent(new InputEvent('input',{bubbles:true}))}catch(_){}}
- const bar=document.getElementById('selbar');if(bar)bar.remove();
+ const bar=document.getElementById('selbar');if(bar)bar.style.display='none';
  return true;
 }
 selWrap=applySelColor;
@@ -6172,6 +6172,7 @@ function currentSelColors(){
 function enhanceSelbar(){
  const bar=document.getElementById('selbar');
  if(!bar)return;
+ bar.style.display='flex';
  const cur=currentSelColors();
  bar.querySelectorAll('[data-action3="sel-color"]').forEach(btn=>{
   const mode=btn.dataset.mode,color=btn.dataset.color;
@@ -6301,6 +6302,6 @@ try{render()}catch(e){}
  .filter-panel>.row,.filter-panel>.row.wrap{margin-top:16px!important;padding-top:14px}
 }
 </style>
-<script src="cloud.js?v=20261218-1400-filterpanel"></script>
+<script src="cloud.js?v=20261218-1415-color"></script>
 </body>
 </html>
