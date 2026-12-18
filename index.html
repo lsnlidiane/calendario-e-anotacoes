@@ -737,6 +737,8 @@ table.base td input,table.base td select,table.base td .csel-btn,table.base td .
 .kanban,.kanban-lists{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr))!important;gap:16px;align-items:start}
 .kcol{min-width:0}
 .kcard{overflow-wrap:anywhere}
+.kmeta{display:flex;align-items:center;gap:8px;margin-top:8px}.kstatus{font-size:12px;color:var(--mut)}.kcard .kmenu{opacity:.55;width:28px;height:28px}.kcard:hover .kmenu{opacity:1}
+
 .kcard .row{flex-wrap:wrap}
 .filter-grid{grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr))}
 .base-toolbar,.view-tabs{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none;padding-bottom:2px}
@@ -3253,7 +3255,7 @@ viewTasks=function(){
   const orphans=liveTasks().filter(t=>!lists.some(l=>String(l.id)===String(t.listId)));
   const cols=lists.map(l=>({id:l.id,title:l.title||'Lista',tasks:liveTasks().filter(t=>String(t.listId)===String(l.id)&&!t.parentId)}));
   if(orphans.length)cols.push({id:'__outras',title:'Outras',tasks:orphans.filter(t=>!t.parentId)});
-  body='<p class="small mut" style="margin-bottom:12px">Colunas são as suas listas de tarefas (Google Tasks/espelho e lista local). Arraste os cartões entre colunas ou use “Mover para”.</p>'+
+  body='' +
   '<div class="kanban kanban-lists">'+cols.map(c=>
    '<div class="kcol" data-kcol="'+esc(c.id)+'"><h3>'+esc(c.title)+' <span class="chip">'+c.tasks.filter(t=>t.status!=='completed').length+'</span><span class="spacer"></span>'+
    (c.id!=='__outras'?'<button class="iconbtn" data-action3="klist-rename" data-id="'+c.id+'" title="Renomear lista">'+icon('edit')+'</button>':'')+
@@ -3263,12 +3265,9 @@ viewTasks=function(){
     return '<div class="kcard" draggable="true" data-ktask="'+t.id+'" data-action="edit-task" data-id="'+t.id+'"'+(p?' style="background:'+p[1]+'"':'')+'>'+
      '<div class="row"><button class="check'+(t.status==='completed'?' done':'')+'" data-action="toggle-task" data-id="'+t.id+'">'+icon('check')+'</button>'+
      '<span style="flex:1;min-width:0'+(p?';color:'+p[0]+';font-weight:600':'')+'" class="'+(t.status==='completed'?'done-title':'')+'">'+esc(t.title||'Sem título')+'</span></div>'+
-     (mat||(t.reminders||[]).length?'<div class="row wrap" style="margin-top:7px">'+materiaChipHtml(mat)+reminderChipHtml(t)+'</div>':'')+
-     (t.due||t.time||t.notes?'<div class="small mut" style="margin-top:6px">'+esc([t.due?fmtDate(t.due)+(t.time?' · '+t.time:''):(t.time||''),plainText(t.notes||'')].filter(Boolean).join(' · '))+'</div>':'')+
-     '<div class="row wrap" style="margin-top:8px"><select data-change3="ktask-stage" data-id="'+t.id+'" aria-label="Etapa">'+
-      [['a_fazer','A fazer'],['em_andamento','Em andamento'],['concluido','Concluído']].map(k=>'<option value="'+k[0]+'" '+(((t.kanban||(t.status==='completed'?'concluido':'a_fazer'))===k[0])?'selected':'')+'>'+k[1]+'</option>').join('')+'</select>'+
-     cols.filter(x=>String(x.id)!==String(c.id)&&x.id!=='__outras').map(x=>'<button class="btn sm" data-action3="ktask-move" data-id="'+t.id+'" data-to="'+x.id+'">→ '+esc(x.title)+'</button>').join('')+
-     '</div></div>'}).join('')+(c.tasks.length?'':'<p class="small mut">Nada aqui. Arraste um cartão para cá.</p>')+'</div>').join('')+'</div>'+
+     (t.due||t.time?'<div class="small mut" style="margin-top:6px">'+esc(t.due?fmtDate(t.due)+(t.time?' · '+t.time:''):t.time)+'</div>':'')+
+     '<div class="kmeta"><span class="kstatus">'+esc(taskStatusText(t))+'</span><span class="spacer"></span>'+
+     '<button class="iconbtn kmenu" data-action3="ktask-menu" data-id="'+t.id+'" onclick="event.stopPropagation()" title="Ações da tarefa" aria-label="Ações da tarefa">'+icon('dots')+'</button></div></div>'}).join('')+(c.tasks.length?'':'<p class="small mut">Nada aqui. Arraste um cartão para cá.</p>')+'</div>').join('')+'</div>'+
   '<button class="btn" style="margin-top:14px" data-action3="klist-new">'+icon('plus')+'Nova lista</button>';
  }else{
   body=S.taskLists.map(l=>{
@@ -3407,8 +3406,19 @@ document.addEventListener('click',e=>{
   let bd;if(a==='quadro-novo'){bd={id:uid(),name:'Quadro de '+(it.title||'página'),elements:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};S.boards.push(bd)}
   else bd=S.boards.find(x=>String(x.id)===String(id));
   b.type='quadro';b.refId=bd.id;b.text='';save();closeModal();render()}
+ else if(a==='ktask-menu'){const t=S.tasks.find(x=>String(x.id)===String(id));if(!t)return;
+  const r=el.getBoundingClientRect();
+  showMenu(r.right-230,r.bottom+4,
+   '<button class="mi" data-action3="ktask-open" data-id="'+t.id+'">'+icon('edit')+'Abrir tarefa</button>'+
+   '<div class="msep"></div><div class="mhead">Etapa</div>'+
+   [['a_fazer','A fazer'],['em_andamento','Em andamento'],['concluido','Concluído']].map(k=>'<button class="mi" data-action3="ktask-stage-set" data-id="'+t.id+'" data-stage="'+k[0]+'">'+icon('check')+k[1]+'</button>').join('')+
+   '<div class="msep"></div><div class="mhead">Mover para</div>'+
+   S.taskLists.filter(l=>String(l.id)!==String(t.listId)).map(l=>'<button class="mi" data-action3="ktask-move" data-id="'+t.id+'" data-to="'+l.id+'">'+icon('task')+esc(l.title||'Lista')+'</button>').join(''))}
+ else if(a==='ktask-open'){closeMenu();taskModal(S.tasks.find(x=>String(x.id)===String(id)))}
+ else if(a==='ktask-stage-set'){const t=S.tasks.find(x=>String(x.id)===String(id));
+  if(t){t.kanban=el.dataset.stage;t.status=el.dataset.stage==='concluido'?'completed':'needsAction';closeMenu();save();render()}}
  else if(a==='ktask-move'){const t=S.tasks.find(x=>String(x.id)===String(id));
-  if(t){t.listId=el.dataset.to;save();render();toast('Tarefa movida para outra lista.')}}
+  if(t){t.listId=el.dataset.to;closeMenu();save();render();toast('Tarefa movida para outra lista.')}}
  else if(a==='klist-new'){const name=prompt('Nome da nova lista de tarefas','Nova lista');if(!name)return;
   S.taskLists.push({id:uid(),title:name});save();render()}
  else if(a==='klist-rename'){const l=S.taskLists.find(x=>String(x.id)===String(id));if(!l)return;
@@ -3645,6 +3655,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-0730"></script>
+<script src="cloud.js?v=20261218-0745"></script>
 </body>
 </html>
