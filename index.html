@@ -1021,6 +1021,19 @@ body.side-closed #sidebar{transform:translateX(-100%)}body.side-closed #shell{ma
 .side-item.on{background:var(--hov);color:var(--tx);font-weight:600}
 .side-item .badge{margin-left:auto}
 .side-label{padding:16px 8px 5px;font-size:12px;font-weight:600;color:var(--mut);letter-spacing:.02em}
+.side-sec-head{display:flex;align-items:center;gap:2px;width:100%;padding:16px 8px 5px;font-size:12px;font-weight:600;color:var(--mut);letter-spacing:.02em;text-align:left;border-radius:6px}
+.side-sec-head:hover{background:var(--hov);color:var(--tx)}
+.side-sec-head .chev{display:inline-flex;transition:transform .15s ease}
+.side-sec-head .chev svg{width:13px;height:13px}
+.side-sec-head[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.side-sec-head .count{margin-left:auto;font-weight:500}
+.calpill{display:flex;align-items:center;gap:4px}
+.calpill .calcheck{flex:none;width:16px;height:16px;border:1.5px solid currentColor;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;padding:0;background:transparent;color:inherit;cursor:pointer}
+.calpill .calcheck svg{width:11px;height:11px;opacity:0}
+.calpill .calcheck.done{background:currentColor}
+.calpill .calcheck.done svg{opacity:1;color:var(--bg)}
+.calpill .caltitle{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calpill.done-task .caltitle{text-decoration:line-through;opacity:.65}
 .side-page{padding-left:calc(8px + var(--depth,0)*16px)}
 .side-page .picon{width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;flex:none;font-size:15px}
 .side-page .picon svg{width:16px;height:16px}
@@ -1161,7 +1174,7 @@ function rich(text){
 function plainText(s){return String(s==null?'':s).replace(/<[^>]+>/g,'').replace(/\[\[([^\]]+)\]\]/g,'$1')}
 /* ============ Estado ============ */
 function emptyState(){return{version:2,exportedAt:null,bases:[],items:[],relations:[],boards:[],
- settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,showTasks:true,showEvents:true,showCalendars:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{}},
+ settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,showTasks:true,showEvents:true,showCalendars:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{},sideCollapsed:{}},
  reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],
  calendars:[{id:'cal-padrao',name:'Pessoal',color:'azul'}],events:[],
  taskLists:[{id:'lista-padrao',title:'Tarefas'}],tasks:[]}}
@@ -1178,6 +1191,7 @@ function normalize(st){
  if(!st.settings.defaultTemplate)st.settings.defaultTemplate='sem-modelo';
  if(!st.settings.tasksMode)st.settings.tasksMode='lista';
  if(!st.settings.baseViews||typeof st.settings.baseViews!=='object')st.settings.baseViews={};
+ if(!st.settings.sideCollapsed||typeof st.settings.sideCollapsed!=='object')st.settings.sideCollapsed={};
  if(!Array.isArray(st.settings.navOrder)||!st.settings.navOrder.length)st.settings.navOrder=e.settings.navOrder;
  if(!Array.isArray(st.settings.navPinned))st.settings.navPinned=e.settings.navPinned;
  st.reviews=Object.assign({sets:[],cards:[],attempts:[],topics:[]},st.reviews||{});
@@ -1186,14 +1200,14 @@ function normalize(st){
  st.calendars.forEach(c=>{c.name=c.name||c.title||'Calendário';c.title=c.title||c.name});
  st.taskLists.forEach(l=>{l.title=l.title||l.name||'Tarefas';l.name=l.name||l.title});
  st.tasks.forEach(t=>{if(!Array.isArray(t.reminders))t.reminders=[];if(!Array.isArray(t.tags))t.tags=[];
-  if(t.googleId){t.source='google';t._googleUpload='uploaded'}else if(/^(task|gtask)-\d+$/.test(String(t.id))||t.source==='google'){t._mirror=true;t._origin=t._origin||'mirror';t._googleUpload='blocked-mirror'}
+  if(t.googleId){t.source='google';t._googleUpload=(t.deletedAt&&t._googleDeleteConfirmedAt)?'deleted':'uploaded'}else if(/^(task|gtask)-\d+$/.test(String(t.id))||t.source==='google'){t._mirror=true;t._origin=t._origin||'mirror';t._googleUpload='blocked-mirror'}
   else if(t._origin==='import')t._googleUpload='blocked-import';
   else if(!(t._origin==='local-create'&&t._clientMutationId&&(t._googleUpload==='pending'||t._googleUpload==='sending'))){t._googleUpload='held-unknown-origin'}
   if(!t.due&&t.date)t.due=String(t.date).slice(0,10);
   if(t.status==='concluido'||t.done===true)t.status='completed';else if(t.status==='a_fazer'||t.status==='em_andamento'||!t.status)t.status='needsAction';
   if(!t.kanban)t.kanban=t.status==='completed'?'concluido':'a_fazer';t.done=t.status==='completed';if(t.parentId===undefined)t.parentId=null});
  st.events.forEach(ev=>{if(!Array.isArray(ev.reminders))ev.reminders=[];
-  if(ev.googleId){ev.source='google';ev._googleUpload='uploaded'}else if(/^ev-\d+$/.test(String(ev.id))||ev.source==='google'){ev._mirror=true;ev._origin=ev._origin||'mirror';ev._googleUpload='blocked-mirror'}
+  if(ev.googleId){ev.source='google';ev._googleUpload=(ev.deletedAt&&ev._googleDeleteConfirmedAt)?'deleted':'uploaded'}else if(/^ev-\d+$/.test(String(ev.id))||ev.source==='google'){ev._mirror=true;ev._origin=ev._origin||'mirror';ev._googleUpload='blocked-mirror'}
   else if(ev._origin==='import')ev._googleUpload='blocked-import';
   else if(!(ev._origin==='local-create'&&ev._clientMutationId&&(ev._googleUpload==='pending'||ev._googleUpload==='sending'))){ev._googleUpload='held-unknown-origin'}
   if(!ev.startAt&&ev.date)ev.startAt=String(ev.date).slice(0,10)+'T'+(ev.startTime||ev.time||'00:00');
@@ -1457,7 +1471,7 @@ function dayModal(dateStr){const d=parseDate(dateStr);if(!d)return;
 /* ============ Navegação ============ */
 function navOrder(){const o=S.settings.navOrder.filter(id=>NAVS[id]);Object.keys(NAVS).forEach(id=>{if(!o.includes(id))o.push(id)});return o}
 function go(view,opts){opts=opts||{};document.body.classList.remove('side-open');const _sc=$('#side-scrim');if(_sc)_sc.hidden=true;
- if(!opts.replace&&UI.view!==view||opts.pageId&&opts.pageId!==UI.pageId)
+ if(!opts.replace&&(UI.view!==view||(opts.pageId&&opts.pageId!==UI.pageId)))
   UI.history.push({view:UI.view,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme});
  UI.view=view;if(opts.pageId!==undefined)UI.pageId=opts.pageId;if(opts.boardId!==undefined)UI.boardId=opts.boardId;if(opts.theme!==undefined)UI.theme=opts.theme;
  closeMenu();render();window.scrollTo(0,0)}
@@ -1465,6 +1479,12 @@ function goBack(){const h=UI.history.pop();if(!h)return;UI.view=h.view;UI.pageId
 function openPage(id){const it=itemById(id);if(it&&!isDeleted(it))go('pagina',{pageId:id});else if(it)toast('Esta página está na lixeira.')}
 function areaOf(it){const p=it.props||{};return p['Área']||p.Area||p.area||p['area']||''}
 function sidePage(it,depth){return '<button class="side-item side-page'+(String(UI.pageId)===String(it.id)&&UI.view==='pagina'?' on':'')+'" style="--depth:'+(depth||0)+'" data-action="open-page" data-id="'+esc(it.id)+'"><span class="picon">'+pageIcon(it.icon)+'</span><span>'+esc(it.title||'Sem título')+'</span></button>'}
+function sideCollapsed(key,def){const v=(S.settings.sideCollapsed||{})[key];return v===undefined?!!def:!!v}
+function sideSection(key,label,body,count,defCollapsed){
+ const col=sideCollapsed(key,defCollapsed);
+ return '<button class="side-sec-head" data-action="side-section-toggle" data-id="'+esc(key)+'" aria-expanded="'+(!col)+'"><span class="chev">'+icon('chevR')+'</span><span>'+esc(label)+'</span>'+(count!=null?'<span class="count">'+count+'</span>':'')+'</button>'+(col?'':body);
+}
+function estudosPage(){const c=liveItems().filter(i=>String(i.title||'').trim().toLowerCase()==='estudos');return c.find(i=>!i.baseId)||c[0]||null}
 function renderSidebar(){
  const el=$('#sidebar');if(!el)return;
  const cur=UI.view==='pagina'?'notas':UI.view==='quadro'?'quadros':UI.view==='tema'?'temas':UI.view==='sessao'?'revisoes':UI.view;
@@ -1474,6 +1494,7 @@ function renderSidebar(){
  const byArea=a=>liveItems().filter(i=>areaOf(i)===a).slice(0,8);
  const tops=liveItems().filter(i=>!i.parentId).slice(0,40);
  const tree=tops.map(it=>sidePage(it,0)+liveItems().filter(c=>String(c.parentId)===String(it.id)).slice(0,6).map(c=>sidePage(c,1)).join('')).join('');
+ const est=estudosPage();
  el.innerHTML=
   '<button class="side-brand" data-action="nav" data-view="inicio"><span class="brand-mark" aria-hidden="true">Li</span><span>LiDesigner</span></button>'+
   '<label class="side-search">'+icon('search')+'<input id="side-search" type="search" placeholder="Buscar" value="'+esc(UI.pagesSearch||'')+'" aria-label="Buscar páginas"></label>'+
@@ -1481,12 +1502,13 @@ function renderSidebar(){
   nav('inicio','Início','home')+
   '<button class="side-item" data-action="inbox-open">'+icon('inbox')+'<span>Caixa de entrada</span>'+(liveInbox().length?'<span class="badge">'+liveInbox().length+'</span>':'')+'</button>'+
   nav('calendario','Calendário','cal')+nav('tarefas','Tarefas','task')+nav('revisoes','Revisões','refresh')+
-  (favs.length?'<div class="side-label">Favoritas</div>'+favs.map(i=>sidePage(i,0)).join(''):'')+
-  areas.map(a=>{const items=byArea(a);return items.length?'<div class="side-label">'+a+'</div>'+items.map(i=>sidePage(i,0)).join(''):''}).join('')+
-  '<div class="side-label">Privado</div>'+(tree||'<div class="side-empty">Nenhuma página ainda</div>')+
-  (S.bases.length?'<div class="side-label">Bases</div>'+S.bases.map(b=>'<button class="side-item'+(UI.view==='bases'&&String(UI.baseId)===String(b.id)?' on':'')+'" data-action="open-base" data-id="'+esc(b.id)+'">'+icon('base')+'<span>'+esc(b.name)+'</span></button>').join(''):'')+
-  '<div class="side-label">Mais</div>'+nav('quadros','Quadros','board')+nav('grafo','Grafo','graph')+nav('temas','Temas','tag')+
-  '<button class="side-item" data-action="nav" data-view="config">'+icon('gear')+'<span>Configurações</span></button>'+
+  (est?'<button class="side-item side-page'+(String(UI.pageId)===String(est.id)&&UI.view==='pagina'?' on':'')+'" data-action="open-page" data-id="'+esc(est.id)+'"><span class="picon">'+pageIcon(est.icon||'line:grad')+'</span><span><strong>Estudos</strong></span></button>':'')+
+  (favs.length?sideSection('favoritas','Favoritas',favs.map(i=>sidePage(i,0)).join(''),favs.length,false):'')+
+  areas.map(a=>{const items=byArea(a);return items.length?sideSection('area-'+a,a,items.map(i=>sidePage(i,0)).join(''),items.length,true):''}).join('')+
+  sideSection('geral','Geral',tree||'<div class="side-empty">Nenhuma página ainda</div>',tops.length,true)+
+  (S.bases.length?sideSection('bases','Bases',S.bases.map(b=>'<button class="side-item'+(UI.view==='bases'&&String(UI.baseId)===String(b.id)?' on':'')+'" data-action="open-base" data-id="'+esc(b.id)+'">'+icon('base')+'<span>'+esc(b.name)+'</span></button>').join(''),S.bases.length,false):'')+
+  sideSection('mais','Mais',nav('quadros','Quadros','board')+nav('grafo','Grafo','graph')+nav('temas','Temas','tag')+
+  '<button class="side-item" data-action="nav" data-view="config">'+icon('gear')+'<span>Configurações</span></button>',null,false)+
   '</div>'+
   '<button class="side-new" data-action="new-page-menu">'+icon('plus')+'<span>Nova página</span></button>';
  const sc=$('#side-scrim');if(sc&&!sc._bound){sc._bound=1;sc.addEventListener('click',()=>{document.body.classList.remove('side-open');sc.hidden=true})}
@@ -1496,7 +1518,7 @@ function renderTop(){
  renderSidebar();
  const pinned=['inicio','calendario','tarefas','notas'];
  const cur=UI.view==='pagina'?'notas':UI.view==='quadro'?'quadros':UI.view==='tema'?'temas':UI.view==='sessao'?'revisoes':UI.view;
- const crumb=UI.view==='pagina'&&itemById(UI.pageId)?esc(itemById(UI.pageId).title||'Sem título'):(NAVS[cur]||(cur==='config'?'Configurações':'LiDesigner'));
+ const _pg=UI.view==='pagina'?itemById(UI.pageId):null;const crumb=_pg?('Páginas › '+esc(_pg.title||'Sem título')):(NAVS[cur]||(cur==='config'?'Configurações':'LiDesigner'));
  $('#topbar').innerHTML=
   '<button class="iconbtn" data-action="toggle-sidebar" title="Menu" aria-label="Abrir ou fechar menu">'+icon('panel')+'</button>'+
   (UI.history.length?'<button class="iconbtn" data-action="back" title="Voltar" aria-label="Voltar">'+icon('back')+'</button>':'')+
@@ -1593,9 +1615,10 @@ function pillHtml(ci){
   :ci.kind==='task'?statusPastel(taskStatusText(ci.task))
   :(statusPastel(itemStatusText(ci.item))||pastel(ci.item&&(ci.item.bgColor||ci.item.color)));
  const style=p?' style="background:'+p[1]+';color:'+p[0]+'"':'';
- const pre=ci.kind==='task'?(ci.task.status==='completed'?'✓ ':'☐ '):'';
  const time=ci.kind==='event'&&!ci.allDay?fmtTime(ci.date.toISOString())+' ':ci.kind==='task'&&ci.task.time?ci.task.time+' ':'';
- return '<span class="calpill"'+style+' data-action="cal-item" data-kind="'+ci.kind+'" data-id="'+ci.id+'" title="'+esc(ci.title)+'">'+esc(time+pre+ci.title)+'</span>';
+ const done=ci.kind==='task'&&ci.task.status==='completed';
+ const check=ci.kind==='task'?'<button class="calcheck'+(done?' done':'')+'" data-action="toggle-task" data-id="'+ci.id+'" title="'+(done?'Reabrir tarefa':'Concluir tarefa')+'" aria-label="'+(done?'Reabrir tarefa':'Concluir tarefa')+'">'+icon('check')+'</button>':'';
+ return '<span class="calpill'+(done?' done-task':'')+'"'+style+' data-action="cal-item" data-kind="'+ci.kind+'" data-id="'+ci.id+'" title="'+esc(ci.title)+'">'+check+'<span class="caltitle">'+esc(time+ci.title)+'</span></span>';
 }
 function calGridHtml(cursor,view,compact){
  const items=calItems(addDays(cursor,-45),addDays(cursor,60));
@@ -2565,7 +2588,11 @@ document.addEventListener('click',e=>{
   case 'new-page-template':{const t=TEMPLATES.find(x=>x.id===id);closeModal();
    const it=newItem({title:t.title(),icon:t.icon,date:UI.pendingDate||null,blocks:t.blocks.map(b=>({id:uid(),type:b[0],text:b[1]}))});openPage(it.id);break}
   case 'open-page':openPage(id);break;
-  case 'open-base':UI.baseId=id;go('bases');break;
+  case 'side-section-toggle':{S.settings.sideCollapsed=S.settings.sideCollapsed||{};const k=id;const cur=sideCollapsed(k,k==='geral'||String(k).startsWith('area-'));S.settings.sideCollapsed[k]=!cur;save();renderSidebar();break}
+  case 'open-base':{document.body.classList.remove('side-open');const _sc2=$('#side-scrim');if(_sc2)_sc2.hidden=true;closeMenu();closeModal();
+   if(UI.view==='bases'&&String(UI.baseId)===String(id))break;
+   const _now=Date.now();if(UI._baseNavAt&&_now-UI._baseNavAt<400&&String(UI._baseNavId)===String(id))break;
+   UI._baseNavAt=_now;UI._baseNavId=id;UI.baseId=id;go('bases',{replace:UI.view==='bases'});break}
   case 'open-wiki':{const t=liveItems().find(i=>(i.title||'').toLowerCase()===el.dataset.name.toLowerCase());
    if(t)openPage(t.id);else{const it=newItem({title:el.dataset.name});openPage(it.id);toast('Página criada: '+el.dataset.name)}break}
   case 'open-theme':go('tema',{theme:el.dataset.name});break;
@@ -2671,9 +2698,10 @@ document.addEventListener('click',e=>{
    else S.tasks.push(markLocalCreate(Object.assign({id:uid(),parentId:null},data)));
    save();closeModal();render();toast('Salvando tarefa…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
   case 'delete-task':{const t=S.tasks.find(x=>x.id===id);if(t)t.deletedAt=new Date().toISOString();save();closeModal();render();toast('Tarefa movida para a lixeira.');break}
-  case 'toggle-task':e.stopPropagation();{const t=S.tasks.find(x=>x.id===id);
+  case 'toggle-task':e.stopPropagation();{const t=S.tasks.find(x=>String(x.id)===String(id));if(!t)break;
    t.status=t.status==='completed'?'needsAction':'completed';
-   t.kanban=t.status==='completed'?'concluido':'a_fazer';save();render();break}
+   t.kanban=t.status==='completed'?'concluido':'a_fazer';t.done=t.status==='completed';t.updatedAt=new Date().toISOString();save();render();
+   if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
   case 'task-move':{const t=S.tasks.find(x=>x.id===id);t.kanban=el.dataset.to;
    t.status=el.dataset.to==='concluido'?'completed':'needsAction';save();render();break}
   case 'tasks-mode':UI.tasksMode=el.dataset.mode;S.settings.tasksMode=el.dataset.mode;save();render();break;
@@ -2838,7 +2866,13 @@ document.addEventListener('click',e=>{
   case 'trash-open':closeMenu();go('lixeira');break;
   case 'trash-restore':{const kind=el.dataset.kind;
    const coll={item:S.items,task:S.tasks,event:S.events,board:S.boards,inbox:S.inbox||[]}[kind]||[];
-   const obj=coll.find(x=>x.id===id);if(obj)obj.deletedAt=null;
+   const obj=coll.find(x=>x.id===id);
+   if(obj){obj.deletedAt=null;
+    /* Exclusão já confirmada no Google: restaurar recria do zero, com
+       mutação nova, em vez de apontar para o googleId apagado. */
+    if((kind==='task'||kind==='event')&&obj._googleDeleteConfirmedAt){
+     delete obj.googleId;delete obj._googleHash;delete obj._googleDeleteConfirmedAt;
+     obj.source='local';markLocalCreate(obj)}}
    save();closeModal();render();toast('Restaurado.');break}
   case 'trash-delete':confirmModal('Excluir definitivamente','Excluir este item para sempre? Não dá para desfazer.','confirm-trash-delete','data-kind="'+el.dataset.kind+'" data-id="'+id+'"');break;
   case 'confirm-trash-delete':{const kind=el.dataset.kind;
@@ -3655,6 +3689,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-0745"></script>
+<script src="cloud.js?v=20261218-0830"></script>
 </body>
 </html>
