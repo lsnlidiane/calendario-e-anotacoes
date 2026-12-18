@@ -64,7 +64,7 @@ function googleHashMatches(x, kind) {
 const VOLATILE_STATE_KEYS = new Set(["_cloudUpdatedAt", "_googleSyncedAt",
   "_googleSync", "_googleSyncPausedUntil", "exportedAt", "_googleUpdatedAt",
   "_googleSentAt", "_googleUploadStartedAt", "_googleAttempts",
-  "_googleLastError", "_googleNextAttemptAt"]);
+  "_googleLastError", "_googleNextAttemptAt", "_googleDeleteConfirmedAt"]);
 function canonicalStateValue(v) {
   if (Array.isArray(v)) {
     const arr = v.map(canonicalStateValue);
@@ -82,7 +82,10 @@ function canonicalStateValue(v) {
     const out = {};
     for (const k of Object.keys(v).sort()) {
       if (VOLATILE_STATE_KEYS.has(k) || v[k] === undefined) continue;
-      out[k] = canonicalStateValue(v[k]);
+      const cv = canonicalStateValue(v[k]);
+      if (Array.isArray(cv) && !cv.length) continue;
+      if (cv && typeof cv === "object" && !Object.keys(cv).length) continue;
+      out[k] = cv;
     }
     return out;
   }
@@ -108,6 +111,38 @@ function isEligibleCreate(x) {
 }
 function isDeleteConfirmed(x) {
   return !!(x && x.deletedAt && x._googleDeleteConfirmedAt);
+}
+// Pendência gravada no estado (pendingDeletes/pendingCount de versões
+// antigas) é stale: pendência real é só outbox não-done + desired atual.
+// Limpa sempre que o estado passa pelo servidor, sem gerar escrita nova
+// (_googleSync é volátil no hash canônico).
+function stripStaleSyncMeta(state) {
+  if (!state || typeof state !== "object") return state;
+  for (const k of ["pendingDeletes", "pendingCount", "pendingItems", "pending"]) {
+    delete state[k];
+    if (state._googleSync) delete state._googleSync[k];
+  }
+  return state;
+}
+// Tombstone sem item correspondente no outbox não-done: exclusão já done
+// ou item já gone no Google. Confirma em vez de gerar desired eterno.
+function reconcileFinalDeletes(state, pendingItems, now) {
+  let changed = false;
+  for (const [key, kind] of [["tasks", "task"], ["events", "event"]]) {
+    for (const row of state[key] || []) {
+      if (!row.deletedAt || !row.googleId || isDeleteConfirmed(row)) continue;
+      const inOutbox = (pendingItems || []).some((i) => i.kind === kind &&
+        ((i.localId && String(i.localId) === String(row.id)) ||
+         (i.googleId && i.googleId === row.googleId) ||
+         (i.operation === "delete" && i.title && row.title && i.title === row.title)));
+      if (!inOutbox) {
+        row._googleDeleteConfirmedAt = now || Date.now();
+        row._googleUpload = "deleted";
+        changed = true;
+      }
+    }
+  }
+  return changed;
 }
 function isHeldRow(x) {
   return !!(x && !x.googleId && !x.deletedAt && !isMirrorRow(x) && !isEligibleCreate(x));
@@ -823,7 +858,7 @@ function desiredOutbox(state) {
 // Confirmações recentes da fila: o cliente usa para limpar a pendência local
 // correspondente (local_id/mutação + hash + google_id) sem reenviar estado.
 async function completedOutboxItems(ctx, ownerId) {
-  const select = "google_outbox?select=kind,operation,local_id,client_mutation_id,google_id,payload_hash,completed_at" +
+  const select = "google_outbox?select=kind,operation,local_id,client_mutation_id,google_id,payload_hash,completed_at,payload" +
     "&owner_id=eq." + q(ownerId) + "&status=eq.done&order=completed_at.desc";
   const rows = await dbRequest(ctx, select + "&limit=50");
   // Exclusões confirmadas antigas precisam continuar confirmando a
@@ -842,6 +877,7 @@ async function completedOutboxItems(ctx, ownerId) {
     kind: r.kind, operation: r.operation, localId: r.local_id,
     clientMutationId: r.client_mutation_id || null,
     googleId: r.google_id || null, payloadHash: r.payload_hash,
+    title: (r.payload && r.payload.title) || null,
     completedAt: r.completed_at ? Date.parse(r.completed_at) : null,
   }));
 }
@@ -853,15 +889,18 @@ function applyCompletedToState(state, completed) {
   if (!state || !completed || !completed.length) return state;
   for (const kind of ["task", "event"]) {
     const key = kind === "task" ? "tasks" : "events";
-    const items = completed.filter((c) => c.kind === kind && c.googleId);
+    const items = completed.filter((c) => c.kind === kind &&
+      (c.googleId || c.operation === "delete"));
     if (!items.length) continue;
     const rows = Array.isArray(state[key]) ? state[key] : [];
     for (const row of rows) {
       const matches = items.filter((c) =>
         (String(row.id) === String(c.localId) ||
          (c.clientMutationId && row._clientMutationId === c.clientMutationId) ||
-         (c.operation === "delete" && row.googleId &&
-          row.googleId === c.googleId)) &&
+         (c.operation === "delete" && row.googleId && c.googleId &&
+          row.googleId === c.googleId) ||
+         (c.operation === "delete" && row.deletedAt && c.title &&
+          row.title && c.title === row.title)) &&
         (c.operation === "delete" ||
          googleHash(row, kind) === c.payloadHash));
       // Linha na lixeira só é confirmada por delete done; create/update
@@ -935,11 +974,16 @@ async function enqueueDesired(ctx, ownerId, desired, force) {
     // isso prendia a exclusão como pendência para sempre, mesmo com o
     // item já apagado direto no Google. Delete done do mesmo google_id
     // confirma em qualquer hash e sob qualquer id local.
-    if (rows.some((r) => r.status === "done" &&
-        ((item.operation !== "delete" &&
-          r.payload_hash === item.payload_hash) ||
-         (item.operation === "delete" && r.operation === "delete" &&
-          r.google_id === item.google_id)))) continue;
+    const alreadyDone = rows.some((r) => {
+      if (r.status !== "done") return false;
+      if (item.operation !== "delete") {
+        return r.payload_hash === item.payload_hash;
+      }
+      return r.operation === "delete" &&
+        (r.google_id === item.google_id ||
+         String(r.local_id) === String(item.local_id));
+    });
+    if (alreadyDone) continue;
     let existing = null;
     if (item.operation === "create") {
       existing = rows.find((r) => r.operation === "create" &&
@@ -1479,7 +1523,7 @@ async function syncOwner(ctx, ownerId, opts) {
 
   try {
     const initial = await readSettings(ctx, ownerId);
-    const state = initial.appState || {};
+    const state = stripStaleSyncMeta(initial.appState || {});
     if (!opts.force && state._googleSyncPausedUntil &&
         Number(state._googleSyncPausedUntil) > ctx.now()) {
       return { connected: true, skipped: true, reason: "importing",
@@ -1516,6 +1560,7 @@ async function syncOwner(ctx, ownerId, opts) {
         completedSeen.add(k); return true;
       });
 
+    const rawPendingItems = await pendingOutboxItems(ctx, ownerId);
     let written = false;
     let finalState = null;
     let finalRevision = initial.revision;
@@ -1533,13 +1578,21 @@ async function syncOwner(ctx, ownerId, opts) {
       // Done de rodadas anteriores também confirma o estado (a linha local
       // pode ter ficado pending mesmo com a fila done).
       applyCompletedToState(finalState, completedItems);
+      if (!enqueueFailures.length) {
+        reconcileFinalDeletes(finalState, rawPendingItems, ctx.now());
+      }
+      stripStaleSyncMeta(finalState);
       // Sem mudança real de conteúdo NÃO grava settings: era o motor do
       // loop (revisão subia a cada rodada, cliente via estado "novo",
       // mesclava, empurrava, servidor reescrevia...). Cursores/timestamps
       // vivem em google_sync_state, não precisam de settings.
       if (canonicalStateHash(finalState) ===
           canonicalStateHash(latest.appState || {})) {
-        finalState = latest.appState || {};
+        finalState = stripStaleSyncMeta(clone(latest.appState || {}));
+        applyCompletedToState(finalState, completedItems);
+        if (!enqueueFailures.length) {
+          reconcileFinalDeletes(finalState, rawPendingItems, ctx.now());
+        }
         written = true;
         finalRevision = latest.revision;
         break;
@@ -1552,7 +1605,15 @@ async function syncOwner(ctx, ownerId, opts) {
       const e = new Error("settings_conflict"); e.code = 409; throw e;
     }
 
-    const pendingItems = await pendingOutboxItems(ctx, ownerId);
+    // Pendência derivada só de outbox não-done que ainda é desired real
+    // no estado final; órfão/stale não conta nem prende a UI.
+    const desiredFinal = desiredOutbox(finalState);
+    const pendingItems = rawPendingItems.filter((i) =>
+      desiredFinal.some((d) => d.kind === i.kind &&
+        ((i.localId && String(d.local_id) === String(i.localId)) ||
+         (i.googleId && d.google_id === i.googleId) ||
+         (d.operation === i.operation && d.payload &&
+          d.payload.title && d.payload.title === i.title))));
     const activeItems = pendingItems.filter((i) => i.status !== "held");
     const pending = activeItems.length;
     const nextPending = activeItems
@@ -1680,12 +1741,13 @@ async function connectGoogle(ctx, user, code) {
 }
 async function pendingOutboxItems(ctx, ownerId) {
   const rows = await dbRequest(ctx,
-    "google_outbox?select=kind,operation,status,last_error_code,next_attempt_at,payload" +
+    "google_outbox?select=kind,operation,status,last_error_code,next_attempt_at,payload,local_id,google_id" +
     "&owner_id=eq." + q(ownerId) +
     "&status=in.(pending,sending,held)&order=created_at.asc&limit=20");
   return (Array.isArray(rows) ? rows : []).map((r) => ({
     kind: r.kind, operation: r.operation, status: r.status,
     title: (r.payload && r.payload.title) || "Sem título",
+    localId: r.local_id || null, googleId: r.google_id || null,
     error: r.last_error_code || null,
     nextAttemptAt: r.next_attempt_at ? Date.parse(r.next_attempt_at) : null,
   }));
@@ -2197,6 +2259,8 @@ export const __test = {
   completedOutboxItems,
   applyCompletedToState,
   confirmAbsentDeletes,
+  stripStaleSyncMeta,
+  reconcileFinalDeletes,
   isAlreadyGone,
   exactAdoptionCandidate,
   partialAdoptionCandidate,

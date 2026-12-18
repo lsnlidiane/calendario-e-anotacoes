@@ -141,7 +141,8 @@
   var VOLATILE_KEYS = { _cloudUpdatedAt: 1, _googleSyncedAt: 1, _googleSync: 1,
     _googleSyncPausedUntil: 1, exportedAt: 1, _googleUpdatedAt: 1,
     _googleSentAt: 1, _googleUploadStartedAt: 1, _googleAttempts: 1,
-    _googleLastError: 1, _googleNextAttemptAt: 1 };
+    _googleLastError: 1, _googleNextAttemptAt: 1,
+    _googleDeleteConfirmedAt: 1, _googleUpload: 1 };
   function canonicalValue(v) {
     if (Array.isArray(v)) {
       var arr = v.map(canonicalValue);
@@ -160,7 +161,12 @@
       var out = {};
       Object.keys(v).sort().forEach(function (k) {
         if (VOLATILE_KEYS[k] || v[k] === undefined) return;
-        out[k] = canonicalValue(v[k]);
+        var cv = canonicalValue(v[k]);
+        /* vazio = ausente: merge/normalize preencher [] não é mudança
+           real nem pode reempurrar estado (revisão subindo à toa) */
+        if (Array.isArray(cv) && !cv.length) return;
+        if (cv && typeof cv === 'object' && !Object.keys(cv).length) return;
+        out[k] = cv;
       });
       return out;
     }
@@ -253,6 +259,64 @@
   function isDeleteConfirmed(r) {
     return !!(r && r.deletedAt && r._googleDeleteConfirmedAt);
   }
+  /* Metadados de pendência gravados no estado (pendingDeletes/pendingCount
+     de versões antigas) são STALE por definição: pendência de verdade é
+     só outbox não-done no servidor + linha local desejada não confirmada.
+     Nunca deixar esses campos contarem na UI nem dispararem reenvio. */
+  function stripStaleSyncMeta(st) {
+    if (!st || typeof st !== 'object') return false;
+    var changed = false;
+    ['pendingDeletes', 'pendingCount', 'pendingItems', 'pending'].forEach(function (k) {
+      if (st[k] !== undefined) { delete st[k]; changed = true; }
+      if (st._googleSync && st._googleSync[k] !== undefined) {
+        delete st._googleSync[k]; changed = true;
+      }
+    });
+    return changed;
+  }
+  function rowMatchesServerRow(row, serverRows) {
+    return (serverRows || []).some(function (r) {
+      return String(r.id) === String(row.id) ||
+        (row.googleId && r.googleId === row.googleId) ||
+        (row._clientMutationId && r._clientMutationId === row._clientMutationId);
+    });
+  }
+  /* Resposta do servidor com outbox zerado (pending=0): tombstone local
+     ausente do appState já foi confirmada/removida no servidor — limpa em
+     vez de ressuscitar pela fila durável e reempurrar (revisão subindo).
+     Tombstone presente mas sem item no outbox: exclusão done/gone, marca
+     confirmada. Só roda com appState do servidor (ele já viu o estado
+     empurrado antes do sync), nunca por status isolado. */
+  function reconcileServerDeletes(st, result) {
+    if (!st || !result || !result.appState) return false;
+    var pendingItems = Array.isArray(result.pendingItems) ? result.pendingItems : null;
+    if (result.failures && result.failures.length) return stripStaleSyncMeta(st);
+    if (Number(result.pending || 0) > 0 && !(pendingItems && pendingItems.length)) return false;
+    var changed = stripStaleSyncMeta(st);
+    [['tasks', 'tarefa'], ['events', 'evento']].forEach(function (pair) {
+      var key = pair[0];
+      if (!Array.isArray(st[key])) return;
+      var serverRows = result.appState[key] || [];
+      var before = st[key].length;
+      st[key] = st[key].filter(function (row) {
+        if (!row.deletedAt || !row.googleId || isDeleteConfirmed(row)) return true;
+        var inOutbox = (pendingItems || []).some(function (i) {
+          return (i.kind === (key === 'tasks' ? 'task' : 'event')) &&
+            ((i.localId && String(i.localId) === String(row.id)) ||
+             (i.googleId && i.googleId === row.googleId) ||
+             (i.operation === 'delete' && i.title && row.title && i.title === row.title));
+        });
+        if (inOutbox) return true;
+        if (!rowMatchesServerRow(row, serverRows)) return false; /* ausente: limpa */
+        row._googleDeleteConfirmedAt = Date.now();
+        row._googleUpload = 'deleted';
+        changed = true;
+        return true;
+      });
+      if (st[key].length !== before) changed = true;
+    });
+    return changed;
+  }
   function isPendingLikeRow(r) {
     /* Linha já vinculada ao Google só é pendente com edição REAL
        (hash do conteúdo divergente) ou exclusão. Antes qualquer linha
@@ -285,11 +349,17 @@
         if (idx === undefined && r.googleId) idx = byGoogle[r.googleId];
         if (idx === undefined && r._clientMutationId) idx = byMutation[r._clientMutationId];
         if (idx === undefined) {
+          /* Tombstone ausente no remoto já foi confirmada/removida no
+             servidor: ressuscitar da fila antiga recriava a pendência e
+             reempurrava o estado a cada rodada (revisão subindo). */
+          if (r.deletedAt && r.googleId) return;
           if (fullSnapshot ? !isMirrorRow(r) : isPendingLikeRow(r)) { rows.push(clone(r)); changed = true; }
           return;
         }
         var cur = rows[idx];
         if (JSON.stringify(cur) === JSON.stringify(r)) return;
+        /* Confirmada no remoto vence cópia antiga não confirmada da fila. */
+        if (isDeleteConfirmed(cur) && !isDeleteConfirmed(r)) return;
         if (cur.googleId && !r.googleId && isEligibleGoogleUpload(r)) return; /* já subiu: bound vence */
         if (!fullSnapshot && !isPendingLikeRow(r) && !(r.updatedAt && (!cur.updatedAt || r.updatedAt > cur.updatedAt))) return;
         rows[idx] = clone(r); changed = true;
@@ -768,6 +838,7 @@
         /* NUNCA substituir apagando pendente: remoto é a base, fila local
            durável (ou linhas pending do estado atual) é reaplicada por cima. */
         var merged = clone(remote);
+        stripStaleSyncMeta(merged); stripStaleSyncMeta(remote);
         mergeGoogleRows(merged, local);
         if (pending) mergePendingInto(merged, pending.state, true);
         else if (local) mergePendingInto(merged, local, false);
@@ -1026,14 +1097,17 @@
     var changed = false;
     ['task', 'event'].forEach(function (kind) {
       var key = kind === 'task' ? 'tasks' : 'events';
-      var hits = items.filter(function (c) { return c && c.kind === kind && c.googleId; });
+      var hits = items.filter(function (c) { return c && c.kind === kind &&
+        (c.googleId || c.operation === 'delete'); });
       if (!hits.length || !Array.isArray(st[key])) return;
       st[key].forEach(function (row) {
         var matches = hits.filter(function (c) {
           return (String(row.id) === String(c.localId) ||
             (c.clientMutationId && row._clientMutationId === c.clientMutationId) ||
-            (c.operation === 'delete' && row.googleId &&
-             row.googleId === c.googleId)) &&
+            (c.operation === 'delete' && row.googleId && c.googleId &&
+             row.googleId === c.googleId) ||
+            (c.operation === 'delete' && row.deletedAt && c.title &&
+             row.title && c.title === row.title)) &&
             (c.operation === 'delete' ||
              googleHash(row, kind) === c.payloadHash);
         });
@@ -1081,7 +1155,8 @@
     var beforeHash = stateHash(cur);
     var confirmed = getConfirmedHash(ownerId);
     var next = clone(cur);
-    if (!applyCompletedToState(next, items)) return false;
+    var stripped = stripStaleSyncMeta(next);
+    if (!applyCompletedToState(next, items) && !stripped) return false;
     /* Fila durável também é confirmada, para o merge não ressuscitar a
        cópia pending antiga por cima do vínculo. */
     var pendingRec = readPending(ownerId);
@@ -1100,7 +1175,11 @@
     /* Só confirmação, sem edição real junto: avança o hash confirmado e
        limpa a fila — NÃO reenvia estado (0 push). Com edição real junto,
        a fila continua e o push leva só essa edição, uma vez. */
-    if (!confirmed || beforeHash === confirmed) {
+    /* Diff só de confirmação/meta stale (hash canônico ignora os dois):
+       avança o confirmado e limpa a fila com 0 push, mesmo se o hash
+       anterior já divergia por causa da tombstone stale. */
+    if (!confirmed || beforeHash === confirmed ||
+        stateHash(cur) === stateHash(after)) {
       setConfirmedHash(ownerId, stateHash(after));
       var rec = readPending(ownerId);
       if (rec && (rec.hash === beforeHash || rec.hash === stateHash(after) ||
@@ -1224,8 +1303,10 @@
       if (!isCurrentOwner(ownerId)) return serverSync;
       serverSync.checked = true; serverSync.available = true;
       serverSync.connected = !!r.connected;
-      serverSync.pending = r.pending || 0;
       serverSync.pendingItems = r.pendingItems || [];
+      serverSync.pending = serverSync.pendingItems.length
+        ? serverSync.pendingItems.filter(function (i) { return i.status !== 'held'; }).length
+        : (r.pending || 0);
       serverSync.completedItems = r.completedItems || [];
       confirmCompletedLocally(serverSync.completedItems, ownerId);
       serverSync.lastSyncAt = r.lastSyncAt || null;
@@ -1283,8 +1364,13 @@
     var ownerId = activeOwnerId;
     serverSync.available = true;
     serverSync.connected = result.connected !== false;
-    serverSync.pending = result.pending || 0;
-    serverSync.pendingItems = result.pendingItems || serverSync.pendingItems || [];
+    serverSync.pendingItems = Array.isArray(result.pendingItems)
+      ? result.pendingItems : (serverSync.pendingItems || []);
+    /* Pendência derivada só do outbox não-done devolvido; pendingCount
+       stale no estado não conta. */
+    serverSync.pending = serverSync.pendingItems.filter(function (i) {
+      return i.status !== 'held';
+    }).length;
     serverSync.completedItems = result.completedItems || serverSync.completedItems || [];
     serverSync.lastSyncAt = result.lastSyncAt || Date.now();
     serverSync.nextAttemptAt = result.nextAttemptAt || null;
@@ -1302,8 +1388,12 @@
           else mergePendingInto(merged, localNow, false);
           /* Confirmações done limpam a pendência local no merge também. */
           applyCompletedToState(merged, serverSync.completedItems);
+          reconcileServerDeletes(merged, result);
+          stripStaleSyncMeta(merged);
           var confirmedBase = clone(result.appState);
           applyCompletedToState(confirmedBase, serverSync.completedItems);
+          reconcileServerDeletes(confirmedBase, result);
+          stripStaleSyncMeta(confirmedBase);
           /* Resposta do servidor é o confirmado. Só reenvia se sobrou
              diferença real (edição feita durante a sincronização) —
              diferença só de confirmação NÃO reenvia estado. */
@@ -2356,6 +2446,9 @@
     });
     (serverSync.pendingItems || []).forEach(function (i) {
       var kind = i.kind === 'task' ? 'tarefa' : 'evento';
+      var confirmedGone = ((i.kind === 'task' ? st.tasks : st.events) || [])
+        .some(function (r) { return isDeleteConfirmed(r) && i.title && r.title === i.title; });
+      if (confirmedGone) return;
       var same = out.filter(function (o) { return o.kind === kind && o.title === i.title; })[0];
       if (same) { if (i.error && !same.error) same.error = i.error; }
       else out.push({ kind: kind, title: i.title, status: i.status === 'held' ? 'retido no servidor' : 'aguardando envio no servidor', error: i.error || null });
@@ -2758,6 +2851,8 @@
         applyCompletedToState: applyCompletedToState,
         confirmCompletedLocally: confirmCompletedLocally,
         pendingGoogleRows: pendingGoogleRows, pendingGoogleList: pendingGoogleList,
+        mergePendingInto: mergePendingInto, reconcileServerDeletes: reconcileServerDeletes,
+        stripStaleSyncMeta: stripStaleSyncMeta,
         isDeleteConfirmed: isDeleteConfirmed, googleHash: googleHash } };
     registerServiceWorker();
     refreshPushState();
