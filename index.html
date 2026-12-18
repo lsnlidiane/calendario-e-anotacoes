@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-1945-estudos-limpo">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2015-estudos-limpo2">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1945-estudos-limpo',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2015-estudos-limpo2',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-1945-estudos-limpo"></script>
+<script src="config.js?v=20261218-2015-estudos-limpo2"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -9189,6 +9189,124 @@ window.LiDesignerEstudosLimpo={dedupeViews:dedupeViews,cleanDom:cleanDom};
 try{dedupeViews();cleanDom()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1945-estudos-limpo"></script>
+<script id="lidesigner-estudos-limpo2">
+(function(){
+'use strict';
+/* Conferência Estudos limpo: na página Estudos fica só a base inline
+   do Notion (Nova fonte de dados) — o bloco inline Matérias duplicado
+   sai da página, mas a base Matérias continua existindo e acessível
+   pela menção nas colunas/sidebar. Limpa o "Sem título" vazio da Nova
+   fonte (lixeira) e unifica Design e Sustentabilidade em
+   "Em andamento" (recuperação) em props.status + status, para Quadro,
+   Tabela, Galeria e Lista mostrarem o mesmo. Uma vez por conta. */
+function key(t){var x=String(t==null?'':t).replace(/<[^>]+>/g,' ');
+ x=x.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,' ');
+ return normTxt(x).replace(/\s+/g,' ').trim();}
+function live(){return (S.items||[]).filter(function(i){return !isDeleted(i)})}
+function textOf(v){return String(v||'').replace(/<[^>]+>/g,'').trim()}
+function blockHasContent(b){
+ if(!b||typeof b!=='object')return false;
+ if(textOf(b.text)||textOf(b.text2)||b.url)return true;
+ if(b.type!=='base'&&b.refId)return true;
+ if(Array.isArray(b.pageIds)&&b.pageIds.length)return true;
+ if(Array.isArray(b.cols))return b.cols.some(function(col){
+  var kids=Array.isArray(col)?col:(col&&col.children)||[col];
+  return kids.some(function(c){return c&&(typeof c!=='object'?textOf(c):(c.label||c.refId||c.url))});
+ });
+ return false;
+}
+function isEmptyUntitled(it){
+ var t=key(it.title);
+ if(t&&t!=='sem titulo'&&t!=='untitled'&&t!=='sem nome')return false;
+ if(textOf(it.body))return false;
+ if((it.blocks||[]).some(blockHasContent))return false;
+ if((it.tags||[]).length||it.cover||it.date||it.parentId)return false;
+ if(live().some(function(i){return String(i.parentId)===String(it.id)}))return false;
+ if((S.relations||[]).some(function(r){return String(r.fromItemId)===String(it.id)||String(r.toItemId)===String(it.id)}))return false;
+ var props=it.props||{};
+ return !Object.keys(props).some(function(k){
+  var v=props[k];
+  if(k==='nome'||k==='name')return !!textOf(v)&&key(v)!=='sem titulo';
+  if(Array.isArray(v))return v.length>0;
+  if(v===null||v===undefined||String(v).trim()==='')return false;
+  if(k==='status'&&['sem status','nao iniciada','a fazer'].indexOf(key(v))>=0)return false;
+  if(k==='area'&&key(v)==='estudos')return false;
+  return true;
+ });
+}
+function migrate(){
+ if(!S||!Array.isArray(S.bases)||!Array.isArray(S.items))return false;
+ S.settings=S.settings||{};
+ if(S.settings.estudosLimpo2V1)return false;
+ var materiasBases=S.bases.filter(function(b){return key(b.name)==='materias'});
+ var novaBases=S.bases.filter(function(b){return key(b.name)==='nova fonte de dados'});
+ var estudosPages=live().filter(function(i){return key(i.title)==='estudos'&&!i.baseId});
+ if(!materiasBases.length||!novaBases.length||!estudosPages.length)return false;
+ var materia=live().find(function(i){
+  return materiasBases.some(function(b){return String(i.baseId)===String(b.id)})&&
+         key(i.title)==='design e sustentabilidade';});
+ if(!materia)return false; /* espera os dados da conta chegarem */
+ var now=new Date().toISOString(),changed=false;
+ var materiasIds=materiasBases.map(function(b){return String(b.id)});
+ var novaIds=novaBases.map(function(b){return String(b.id)});
+ /* 1) Estudos: fora bloco inline Matérias; exatamente 1 Nova fonte */
+ estudosPages.forEach(function(estudos){
+  var seenNova=false,blocks=[];
+  (estudos.blocks||[]).forEach(function(b){
+   if(b&&b.type==='base'&&materiasIds.indexOf(String(b.refId))>=0){changed=true;return}
+   if(b&&b.type==='base'&&novaIds.indexOf(String(b.refId))>=0){
+    if(seenNova){changed=true;return}
+    seenNova=true;
+   }
+   blocks.push(b);
+  });
+  if(!seenNova){
+   blocks.push({id:uid(),type:'base',replicaKey:'estudos-v1',refId:novaBases[0].id,text:'',view:'tabela'});
+   changed=true;
+  }
+  if(blocks.length!==(estudos.blocks||[]).length||!seenNova){
+   estudos.blocks=blocks;estudos.updatedAt=now;changed=true;
+  }
+ });
+ /* 2) Nova fonte: "Sem título" vazio -> lixeira (com conteúdo fica) */
+ live().filter(function(i){return novaIds.indexOf(String(i.baseId))>=0}).forEach(function(it){
+  if(isEmptyUntitled(it)){it.deletedAt=now;it.mergedInto=null;it.updatedAt=now;changed=true}
+ });
+ /* 3) Design e Sustentabilidade: Em andamento em todas as views */
+ materia.props=materia.props||{};
+ if(materia.props.status!=='Em andamento'){materia.props.status='Em andamento';changed=true}
+ if(materia.status!=='em_andamento'){materia.status='em_andamento';changed=true}
+ if(materia.props.nome&&key(materia.props.nome)!==key(materia.title)){
+  materia.props.nome=materia.title;changed=true;
+ }
+ if(changed)materia.updatedAt=now;
+ S.settings.estudosLimpo2V1=now;S.settings.updatedAt=now;
+ try{saveNow('local')}catch(e){try{save()}catch(e2){}}
+ return true;
+}
+function counts(){
+ function n(name){var ids=S.bases.filter(function(b){return key(b.name)===name})
+   .map(function(b){return String(b.id)});
+  return live().filter(function(i){return ids.indexOf(String(i.baseId))>=0}).length}
+ var estudos=live().find(function(i){return key(i.title)==='estudos'&&!i.baseId});
+ var inline=estudos?(estudos.blocks||[]).filter(function(b){return b&&b.type==='base'})
+  .map(function(b){var base=baseById(b.refId);return base?base.name:String(b.refId)}):[];
+ var materia=live().find(function(i){return key(i.title)==='design e sustentabilidade'&&i.baseId});
+ return{inlineEstudos:inline,novaFonte:n('nova fonte de dados'),
+  designStatus:materia?(materia.props||{}).status:null,
+  designStatusKey:materia?materia.status:null};
+}
+var _renderLimpo2=render;
+render=function(){try{migrate()}catch(e){}_renderLimpo2()};
+if(window.AppState){
+ var _setStateLimpo2=window.AppState.setState;
+ window.AppState.setState=function(st,opts){var r=_setStateLimpo2(st,opts);
+  try{if(migrate())render()}catch(e){}return r;};
+}
+window.LiDesignerEstudosLimpo2={migrate:migrate,counts:counts};
+try{migrate()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-2015-estudos-limpo2"></script>
 </body>
 </html>
