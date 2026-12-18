@@ -1856,13 +1856,24 @@ function colorMenuHtml(kind,id){
   '<button class="mi" data-action="set-color" data-kind="'+kind+'" data-id="'+id+'" data-mode="clear" data-color="">'+icon('x')+'Sem cor</button>';
 }
 /* ============ Modal ============ */
-function showModal(html){$('#modal-root').innerHTML='<div id="overlay"><div class="modal" role="dialog">'+html+'</div></div>';
+let modalReturnFocus=null;
+function showModal(html,opts){opts=opts||{};modalReturnFocus=document.activeElement;
+ /* Modal sempre acima de folhas (lixeira/config/caixa); confirmação acima de tudo */
+ if(typeof closeMenu==='function')closeMenu();
+ document.querySelectorAll('#csel-menu,#cdate-pop').forEach(el=>el.remove());
+ const confirm=!!opts.confirm;
+ $('#modal-root').innerHTML='<div id="overlay" class="'+(confirm?'confirm-overlay':'')+'"><div class="modal'+(confirm?' confirm-modal':'')+'" role="'+(confirm?'alertdialog':'dialog')+'" aria-modal="true">'+html+'</div></div>';
  $('#overlay').addEventListener('click',e=>{if(e.target.id==='overlay')closeModal()});
- const f=$('.modal input,.modal textarea,.modal select');if(f)setTimeout(()=>f.focus(),30)}
-function closeModal(){const root=$('#modal-root'),ov=root&&root.firstElementChild;if(!ov)return;if(ov.classList.contains('closing'))return;ov.classList.add('closing');setTimeout(()=>{if(root.firstElementChild===ov)root.innerHTML=''},155)}
+ /* Confirmação destrutiva: foco inicial no Cancelar (Enter não apaga sem querer) */
+ const f=confirm?$('.modal [data-action="close-modal"],.modal button'):$('.modal input,.modal textarea,.modal select');
+ if(f)setTimeout(()=>f.focus(),30)}
+function closeModal(){const root=$('#modal-root'),ov=root&&root.firstElementChild;if(!ov)return;if(ov.classList.contains('closing'))return;ov.classList.add('closing');
+ const back=modalReturnFocus;modalReturnFocus=null;
+ setTimeout(()=>{if(root.firstElementChild===ov)root.innerHTML='';
+  if(back&&document.contains(back))back.focus()},155)}
 function field(id,label,inner){return '<div class="frow"><label for="'+id+'">'+esc(label)+'</label>'+inner+'</div>'}
 function confirmModal(title,msg,action,attrs){
- showModal('<h2>'+esc(title)+'</h2><p class="mut">'+esc(msg)+'</p><div class="factions"><button class="btn" data-action="close-modal">Cancelar</button><button class="btn danger" data-action="'+action+'" '+(attrs||'')+'>Confirmar</button></div>')}
+ showModal('<h2>'+esc(title)+'</h2><p class="mut">'+esc(msg)+'</p><div class="factions"><button class="btn" data-action="close-modal">Cancelar</button><button class="btn danger" data-action="'+action+'" '+(attrs||'')+'>Confirmar</button></div>',{confirm:true})}
 /* ============ Dados de calendário ============ */
 function expandEvent(ev,from,to){
  const out=[];const start=parseDate(ev.startAt);if(!start)return out;
@@ -6996,7 +7007,7 @@ document.addEventListener('click',function(e){
    ?'Excluir '+n+' base(s)? Os itens ficam e passam a ficar sem base.'
    :'Mover '+n+' página(s) para a lixeira? Você pode restaurar depois.')+'</p>'+
    '<div class="factions"><button class="btn" data-action="close-modal">Cancelar</button>'+
-   '<button class="btn danger" data-sel="delete-confirm">'+icon('trash')+'Apagar</button></div>');
+   '<button class="btn danger" data-sel="delete-confirm">'+icon('trash')+'Apagar</button></div>',{confirm:true});
  }else if(act==='delete-confirm'){
   e.preventDefault();e.stopPropagation();closeModal();doDelete();
  }else if(act==='favorite'){
@@ -7031,6 +7042,36 @@ try{render()}catch(e){}
 window.__selecao={openSection:openSection,viewSelecao:viewSelecao,doDelete:doDelete};
 })();
 </script>
-<script src="cloud.js?v=20261218-1530-selecao"></script>
+
+<!-- ===== Camadas: confirmação sempre na frente ===== -->
+<style>
+/* Escala: folha 160 < modal 900 < menu 950 < seleção/autocomplete 960
+   < select/data 970 < confirmação 1000 < toast 10001.
+   Antes o modal (150) ficava atrás da folha da lixeira (160). */
+#overlay{z-index:900}
+#overlay.confirm-overlay{z-index:1000}
+#menu{z-index:950}
+#selbar,#acmenu{z-index:960}
+#csel-menu,#cdate-pop{z-index:970}
+.confirm-modal{max-width:440px}
+</style>
+<script>
+(function(){
+ /* Esc fecha só o modal/confirmação da frente (a folha atrás fica aberta);
+    Tab fica preso dentro da confirmação. */
+ document.addEventListener('keydown',function(e){
+  var ov=document.getElementById('overlay');if(!ov)return;
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeModal();return}
+  if(e.key==='Tab'&&ov.classList.contains('confirm-overlay')){
+   var btns=[].slice.call(ov.querySelectorAll('button:not([disabled])'));
+   if(!btns.length)return;
+   var first=btns[0],last=btns[btns.length-1];
+   if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+  }
+ },true);
+})();
+</script>
+<script src="cloud.js?v=20261218-1545-confirm"></script>
 </body>
 </html>
