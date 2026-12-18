@@ -7534,6 +7534,138 @@ html[data-theme="dark"] #graphwrap{background:#191919}
  try{renderSidebar()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1630-hub"></script>
+
+<style id="lidesigner-real-compare-1645">
+/* Comparação real com Notion: largura, tabela, abas e cor contida */
+body[data-view="bases"] #main,body[data-view="tarefas"] #main,body[data-view="calendario"] #main{max-width:none;width:auto;margin-inline:0;padding:24px 96px 72px}
+body[data-view="pagina"] .page-screen{max-width:none;width:100%;padding:20px 24px 140px}
+body[data-view="pagina"] .doc,body[data-view="pagina"] .doc.wide{width:min(708px,100%);max-width:708px;margin-inline:auto}
+body[data-view="pagina"] .breadcrumb{width:min(708px,100%);margin-inline:auto}
+body[data-view="pagina"] .cover{width:100%;margin:-20px 0 0;border-radius:0}
+@media(max-width:900px){
+ body[data-view="bases"] #main,body[data-view="tarefas"] #main,body[data-view="calendario"] #main{padding:20px 24px 92px}
+ body[data-view="pagina"] .page-screen{padding:16px 24px 120px}
+ body[data-view="pagina"] .cover{margin:-16px 0 0}
+}
+/* tabela densa estilo Notion */
+.base-table-wrap{scrollbar-width:thin;scrollbar-color:transparent transparent}
+.base-table-wrap:hover{scrollbar-color:rgba(55,53,47,.28) transparent}
+.base-table-wrap::-webkit-scrollbar{height:8px;width:8px}
+.base-table-wrap::-webkit-scrollbar-thumb{background:transparent;border-radius:999px}
+.base-table-wrap:hover::-webkit-scrollbar-thumb{background:rgba(55,53,47,.28)}
+table.notion-table tbody tr{height:33px}
+table.notion-table td{min-height:33px;padding:5px 10px;line-height:1.4}
+table.notion-table th{padding:6px 10px}
+.rel-cell{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.rel-item{display:inline-flex;align-items:center;gap:1px}
+.rel-link{display:inline-flex;align-items:center;gap:5px;background:rgba(55,53,47,.06);border-radius:4px;padding:2px 6px;font-size:14px;line-height:1.35;color:var(--tx)}
+.rel-link:hover{background:rgba(55,53,47,.1)}
+.rel-link .rel-name{text-decoration:none;overflow-wrap:anywhere}
+.rel-link .rel-ic svg{width:14px;height:14px;vertical-align:-2px}
+.rel-more{background:rgba(55,53,47,.06);border-radius:4px;padding:2px 6px;font-size:13px;line-height:1.35}
+.rel-x,.rel-cell select[data-change="prop-relation-add"],table.notion-table .row-open,table.notion-table .cell-actions,table.notion-table th .iconbtn{opacity:0;transition:opacity .12s ease}
+.rel-item:hover .rel-x,.rel-cell:hover select[data-change="prop-relation-add"],.rel-cell:focus-within select[data-change="prop-relation-add"],table.notion-table tr:hover .row-open,table.notion-table tr:hover .cell-actions,table.notion-table th:hover .iconbtn,table.notion-table :focus-visible{opacity:1}
+.rel-cell select[data-change="prop-relation-add"]{width:auto;max-width:118px;min-height:26px;padding:2px 4px;border-color:transparent;background:transparent;color:var(--mut);font-size:13px}
+@media(hover:none){.rel-x,.rel-cell select[data-change="prop-relation-add"]{opacity:.55}}
+/* abas de visualização rotuladas */
+.base-bar{border-bottom:1px solid var(--bd);padding-bottom:0}
+.view-tabs{display:flex;align-items:stretch;gap:2px;overflow-x:auto;scrollbar-width:none}
+.view-tabs::-webkit-scrollbar{display:none}
+.view-tab{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:14px;color:var(--mut);padding:7px 8px;border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:6px 6px 0 0;background:transparent;box-shadow:none}
+.view-tab svg{width:16px;height:16px;color:var(--mut)}
+.view-tab:hover{background:var(--hov);color:var(--tx)}
+.view-tab.on{color:var(--tx);font-weight:500;border-bottom-color:var(--tx);background:transparent;box-shadow:none}
+.view-tab.view-add{padding-inline:7px}
+.seg.seg-tabs{background:transparent;padding:0;gap:2px;border-bottom:1px solid var(--bd);border-radius:0}
+.seg.seg-tabs button{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:34px;padding:7px 8px;font-size:14px;color:var(--mut);border-bottom:2px solid transparent;margin-bottom:-1px;border-radius:6px 6px 0 0;background:transparent;box-shadow:none}
+.seg.seg-tabs button svg{width:16px;height:16px}
+.seg.seg-tabs button:hover{background:var(--hov);color:var(--tx)}
+.seg.seg-tabs button.on{color:var(--tx);font-weight:500;border-bottom-color:var(--tx);background:transparent;box-shadow:none}
+.btn-new-blue{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:4px 10px;border:0;border-radius:6px;background:#2383E2;color:#fff;font-size:14px;font-weight:500;line-height:1.2;cursor:pointer}
+.btn-new-blue:hover{background:#1B74CC;opacity:1}
+.btn-new-blue svg{width:15px;height:15px;color:#fff}
+/* cor só como detalhe dessaturado; cartões brancos */
+.chip,.status-pill,.opt-chip,.csel-btn.chip-mode{filter:saturate(.55)}
+.chip:hover,.status-pill:hover{filter:saturate(.75)}
+.kcard,.gcard,.bcard,.calpill,.listrow.ev-inject{background:var(--bg)!important;color:var(--tx)!important;border:1px solid var(--bd);border-left:1px solid var(--bd)!important;border-radius:6px;box-shadow:0 1px 3px rgba(15,15,15,.08)}
+.kcard:hover,.gcard:hover,.bcard:hover{border-color:var(--bd2);box-shadow:0 2px 6px rgba(15,15,15,.1)}
+.calpill{padding:2px 6px}
+.calpill .caltitle{color:var(--tx)}
+.listrow.ev-inject .chip{background:var(--bg3)!important;color:var(--mut)!important}
+/* capa e contadores só no hover/foco */
+.cover-tools{opacity:0!important}
+.cover:hover .cover-tools,.cover:focus-within .cover-tools{opacity:1!important}
+.doc>.row:has(>[data-action="cover-menu"]){opacity:0;transition:opacity .12s ease}
+.doc:hover>.row:has(>[data-action="cover-menu"]),.doc:focus-within>.row:has(>[data-action="cover-menu"]){opacity:1}
+#sidebar .badge,#sidebar .side-sec-wrap .count{opacity:0;transition:opacity .12s ease}
+#sidebar .side-item:hover .badge,#sidebar .side-item:focus-visible .badge,#sidebar .side-sec-wrap:hover .count,#sidebar .side-sec-wrap:focus-within .count{opacity:1}
+#sidebar .side-add,#sidebar .side-sec-add{opacity:0;transition:opacity .12s ease}
+#sidebar .side-row:hover .side-add,#sidebar .side-sec-wrap:hover .side-sec-add,#sidebar .side-row:focus-within .side-add,#sidebar .side-sec-wrap:focus-within .side-sec-add{opacity:1}
+@media(hover:none){#sidebar .badge,#sidebar .side-sec-wrap .count{opacity:.65}.doc>.row:has(>[data-action="cover-menu"]){opacity:.65}}
+/* busca Ctrl+K e rodapé discreto */
+.side-search{position:relative}
+.side-search kbd{margin-left:auto;flex:none;font:500 11px/1.4 inherit;color:var(--mut);background:var(--bg3);border:1px solid var(--bd);border-radius:4px;padding:1px 5px}
+.side-footer{border-top:1px solid var(--bd);padding:6px 0 2px;margin-top:4px}
+.side-footer .side-item{color:var(--mut);font-size:14px}
+.side-footer .side-item:hover{color:var(--tx)}
+</style>
+<script id="lidesigner-real-compare-js-1645">
+(function(){
+ function labelButton(btn){
+  if(!btn||btn.dataset.labeled)return;
+  var label=btn.getAttribute('aria-label')||btn.getAttribute('title')||'';
+  if(!label)return;
+  btn.dataset.labeled='1';
+  var span=document.createElement('span');span.textContent=label;btn.appendChild(span);
+ }
+ function enhanceTabs(){
+  document.querySelectorAll('.base-view-tabs .view-tab-icon').forEach(function(btn){btn.classList.remove('view-tab-icon');labelButton(btn)});
+  document.querySelectorAll('.base-view-tabs .view-tab:not(.view-add)').forEach(function(btn){
+   if(!btn.querySelector('svg')&&typeof icon==='function')btn.insertAdjacentHTML('afterbegin',icon('base'));
+  });
+  document.querySelectorAll('body[data-view="tarefas"] .tasks-head .seg,body[data-view="calendario"] #main .seg,.inline-base-head .seg').forEach(function(seg){
+   seg.classList.remove('seg-icons');seg.classList.add('seg-tabs');
+   seg.querySelectorAll('button').forEach(labelButton);
+  });
+  document.querySelectorAll('.base-tools [data-action="base-new-item"]').forEach(function(btn){
+   if(btn.dataset.novoBlue)return;btn.dataset.novoBlue='1';
+   btn.className='btn-new-blue';btn.title='Novo item';btn.setAttribute('aria-label','Novo item');
+   btn.innerHTML=(typeof icon==='function'?icon('plus'):'+')+'<span>Novo</span>';
+  });
+ }
+ function enhanceSidebar(){
+  var el=document.querySelector('#sidebar');if(!el)return;
+  var search=el.querySelector('.side-search');
+  if(search&&!search.querySelector('kbd')){
+   var k=document.createElement('kbd');k.textContent=/Mac|iPhone|iPad/.test(navigator.platform||'')?'⌘K':'Ctrl K';search.appendChild(k);
+   var input=search.querySelector('input');if(input)input.setAttribute('aria-keyshortcuts','Control+K Meta+K');
+  }
+  el.querySelectorAll('.side-scroll [data-action="nav"][data-view="config"]').forEach(function(b){b.remove()});
+  if(!el.querySelector('.side-footer')){
+   var foot=document.createElement('div');foot.className='side-footer';
+   foot.innerHTML='<button class="side-item" data-action="nav" data-view="config">'+(typeof icon==='function'?icon('gear'):'')+'<span>Configurações</span></button>'+
+    '<button class="side-item" data-action="trash-open">'+(typeof icon==='function'?icon('trash'):'')+'<span>Lixeira</span></button>';
+   var novo=el.querySelector('.side-new');
+   if(novo)el.insertBefore(foot,novo);else el.appendChild(foot);
+  }
+ }
+ var prevSidebar=renderSidebar;
+ renderSidebar=function(){prevSidebar();enhanceSidebar()};
+ var prevRender=render;
+ render=function(){prevRender();enhanceTabs();enhanceSidebar()};
+ document.addEventListener('keydown',function(e){
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&String(e.key).toLowerCase()==='k'){
+   e.preventDefault();
+   if(window.innerWidth<=900){document.body.classList.add('side-open');var sc=document.querySelector('#side-scrim');if(sc)sc.hidden=false}
+   else document.body.classList.remove('side-closed');
+   var input=document.querySelector('#side-search');
+   if(input){input.focus();input.select()}
+  }
+ },true);
+ window.LiDesignerRealCompare={enhanceTabs:enhanceTabs,enhanceSidebar:enhanceSidebar};
+ try{enhanceTabs();enhanceSidebar()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-1645-real"></script>
 </body>
 </html>
