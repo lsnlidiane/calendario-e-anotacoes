@@ -22,6 +22,7 @@
   var hasSupabase = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
   var hasGoogle = !!CFG.GOOGLE_CLIENT_ID;
   var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, googleTokenExpiresAt = 0, googleRenewTimer = null, userIsGoogle = false, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pushRetryTimer = null, pushRetryAttempt = 0, pendingSeq = 0, pulling = null, pullingOwnerId = null, googleSyncing = null;
+  var lastCloudError = null, lastKnownRevision = null, lastPushBytes = 0, lastPushAt = 0, mirrorInFlight = false, mirrorQueued = null;
   var googleRequestChain = Promise.resolve(), lastGoogleRequestAt = 0, googleRetryTimer = null;
   var serverSync = { checked: false, available: false, connected: false, pending: 0,
     lastSyncAt: null, nextAttemptAt: null, needsReconnect: false, checking: null };
@@ -42,7 +43,7 @@
   function classifySyncError(err) {
     if (err && typeof err.code === 'string' &&
         ['transient', 'rate_limit', 'token_expired', 'sync_token_expired',
-         'insufficient_scopes', 'not_found', 'permanent'].indexOf(err.code) >= 0)
+         'insufficient_scopes', 'not_found', 'permanent', 'timeout'].indexOf(err.code) >= 0)
       return err.code;
     var code = Number(err && (err.code || err.status) || 0);
     var msg = String(err && err.message || err || '');
@@ -65,6 +66,71 @@
   }
   function sleepMs(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
   function state() { return window.AppState && window.AppState.getState(); }
+
+  /* Diagnóstico discreto: o motivo real fica no painel da nuvem (nunca
+     toast técnico), para não ficar só "aguardando conexão" sem explicação. */
+  function describeCloudError(err) {
+    var code = err && (err.code || err.status) || '';
+    var msg = String(err && err.message || err || 'erro desconhecido')
+      .replace(/Bearer\s+[A-Za-z0-9._-]+/gi, 'Bearer [oculto]')
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[e-mail oculto]')
+      .slice(0, 180);
+    return (code ? String(code) + ': ' : '') + msg;
+  }
+  function recordCloudError(context, err) {
+    lastCloudError = { context: context, message: describeCloudError(err),
+      kind: classifySyncError(err), at: Date.now(), attempt: pushRetryAttempt };
+    syncLog(context, lastCloudError.message);
+    if (typeof setStatus === 'function') setStatus(cloudDiagnosticsText());
+    return lastCloudError;
+  }
+  function cloudDiagnosticsText() {
+    var parts = [];
+    if (hasPendingLocal(activeOwnerId)) parts.push('Salvando… suas alterações estão guardadas neste aparelho e tentam de novo sozinhas.');
+    else if (lastPushAt) parts.push('Sincronizado ' + new Date(lastPushAt).toLocaleTimeString('pt-BR') + '.');
+    if (lastCloudError) parts.push('Último erro (' + lastCloudError.context + '): ' + lastCloudError.message);
+    if (lastKnownRevision != null) parts.push('Revisão do servidor: ' + lastKnownRevision + '.');
+    if (lastPushBytes) parts.push('Estado enviado: ' + Math.max(1, Math.round(lastPushBytes / 1024)) + ' KB.');
+    return parts.join(' ');
+  }
+  function isRevisionConflict(err) {
+    var code = String(err && (err.code || err.status) || '');
+    var msg = String(err && err.message || err || '');
+    return code === '409' || code === '23505' ||
+      /state_revision|revision|conflict|duplicate key/i.test(msg);
+  }
+  /* Timeout de verdade: sem isso, uma requisição pendurada segurava o
+     lock `pushing` para sempre e nenhuma tentativa nova acontecia. */
+  function queryWithTimeout(builder, ms, label) {
+    var ctrl = null, timer = null;
+    try {
+      if (typeof AbortController !== 'undefined' && builder && builder.abortSignal) {
+        ctrl = new AbortController();
+        builder = builder.abortSignal(ctrl.signal);
+      }
+    } catch (e) { ctrl = null; }
+    return Promise.race([
+      Promise.resolve(builder),
+      new Promise(function (_res, rej) {
+        timer = setTimeout(function () {
+          if (ctrl) { try { ctrl.abort(); } catch (e) {} }
+          var err = new Error('timeout ao ' + label + ' (' + Math.round(ms / 1000) + 's)');
+          err.code = 'timeout';
+          rej(err);
+        }, ms);
+      })
+    ]).then(function (v) { clearTimeout(timer); return v; },
+            function (e) { clearTimeout(timer); throw e; });
+  }
+  function safePush(force) {
+    return Promise.resolve().then(function () { return pushState(force); })
+      .catch(function (e) {
+        recordCloudError('salvar', e);
+        setSyncIndicator('pending', 'Salvando… aguardando conexão');
+        if (activeOwnerId) schedulePushRetry(activeOwnerId);
+        return false;
+      });
+  }
 
   /* ---- Fila local durável (anti-perda de dados) ----
      Toda alteração local é gravada SINCRONAMENTE em localStorage, por conta,
@@ -151,10 +217,10 @@
       pushRetryTimer = null;
       if (!isCurrentOwner(ownerId) || !sb || !user) return;
       if (!hasPendingLocal(ownerId)) { pushRetryAttempt = 0; return; }
-      pushState(true).then(function (ok) {
+      safePush(true).then(function (ok) {
         if (ok && !hasPendingLocal(ownerId)) pushRetryAttempt = 0;
         else if (hasPendingLocal(ownerId)) schedulePushRetry(ownerId);
-      }).catch(function () { schedulePushRetry(ownerId); });
+      });
     }, delay);
   }
 
@@ -587,9 +653,10 @@
     var ownerId = String(user.id);
     if (pulling && pullingOwnerId === ownerId) return pulling;
     pullingOwnerId = ownerId;
-    pulling = sb.from('settings').select('data,updated_at,state_revision').eq('owner_id', ownerId).maybeSingle().then(function (r) {
+    pulling = queryWithTimeout(sb.from('settings').select('data,updated_at,state_revision').eq('owner_id', ownerId).maybeSingle(), 20000, 'ler o servidor').then(function (r) {
       if (!isCurrentOwner(ownerId)) return;
       if (r.error) throw r.error;
+      if (r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
       var remote = r.data && r.data.data && r.data.data.appState;
       var local = state();
       var pending = readPending(ownerId);
@@ -616,8 +683,8 @@
       }
     }).catch(function (e) {
       if (isCurrentOwner(ownerId)) {
-        syncLog('pull adiado', classifySyncError(e));
-        setStatus('Salvando… tentando de novo sozinho.');
+        recordCloudError('ler o servidor', e);
+        setStatus(cloudDiagnosticsText());
         setSyncIndicator('pending', 'Salvando… aguardando conexão');
         if (hasPendingLocal(ownerId)) schedulePushRetry(ownerId);
       }
@@ -636,7 +703,7 @@
       return new Promise(function (res) { pushWaiters.push(res); });
     }
     if (!force && now - lastPush < 1500) {
-      if (!pushTimer) pushTimer = setTimeout(function () { pushTimer = null; pushState(true); }, 1500 - (now - lastPush));
+      if (!pushTimer) pushTimer = setTimeout(function () { pushTimer = null; safePush(true); }, 1500 - (now - lastPush));
       setSyncIndicator('syncing', 'Salvando…');
       return Promise.resolve(false);
     }
@@ -650,36 +717,69 @@
     if (!S) return Promise.resolve(false);
     var seq = pending ? pending.seq : null;
     pushing = true; lastPush = now;
-    S._cloudUpdatedAt = now;
     setSyncIndicator('syncing', 'Salvando…');
-    var payload = { owner_id: ownerId, data: { appState: S, savedAt: now } };
-    return sb.from('settings').upsert(payload, { onConflict: 'owner_id' }).then(function (r) {
-      if (r.error) throw r.error;
-      /* Confirmação do servidor: só agora a fila daquela sequência limpa.
-         Mudança feita durante o envio tem seq maior e continua pendente. */
-      clearPendingIf(ownerId, seq);
-      pushRetryAttempt = 0;
-      if (!isCurrentOwner(ownerId)) return false;
-      return mirrorTables(S, ownerId);
-    }).then(function () {
+    function attemptPush(snapshot, snapSeq, retried) {
+      var sentAt = Date.now();
+      snapshot._cloudUpdatedAt = sentAt;
+      var payload = { owner_id: ownerId, data: { appState: snapshot, savedAt: sentAt } };
+      try { lastPushBytes = JSON.stringify(payload).length; } catch (e) {}
+      var query = sb.from('settings').upsert(payload, { onConflict: 'owner_id' });
+      if (query.select) query = query.select('state_revision,updated_at');
+      if (query.maybeSingle) query = query.maybeSingle();
+      return queryWithTimeout(query, 25000, 'salvar no servidor').then(function (r) {
+        if (r && r.error) throw r.error;
+        if (r && r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
+        /* Confirmação do servidor: só agora a fila daquela sequência limpa.
+           Mudança feita durante o envio tem seq maior e continua pendente. */
+        clearPendingIf(ownerId, snapSeq);
+        pushRetryAttempt = 0;
+        lastCloudError = null;
+        lastPushAt = Date.now();
+        /* Espelho normalizado é secundário: nunca segura a confirmação
+           nem o lock de salvamento (1021 eventos iam num upsert só). */
+        scheduleMirror(snapshot, ownerId);
+        return sentAt;
+      }).catch(function (e) {
+        if (!retried && isRevisionConflict(e) && isCurrentOwner(ownerId)) {
+          /* Conflito de revisão: relê o remoto, reaplica o pendente por
+             cima (sem apagar nada) e tenta uma vez com o estado mesclado. */
+          recordCloudError('conflito de revisão, mesclando', e);
+          return queryWithTimeout(
+            sb.from('settings').select('data,state_revision').eq('owner_id', ownerId).maybeSingle(),
+            20000, 'reler o servidor').then(function (r) {
+            if (r && r.error) throw r.error;
+            if (r && r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
+            var remote = r && r.data && r.data.data && r.data.data.appState;
+            var merged = remote ? clone(remote) : clone(snapshot);
+            if (remote) mergePendingInto(merged, snapshot, true);
+            var newer = readPending(ownerId);
+            if (newer && newer.seq !== snapSeq) mergePendingInto(merged, newer.state, true);
+            var rec = writePending(ownerId, merged);
+            return attemptPush(merged, rec ? rec.seq : snapSeq, true);
+          });
+        }
+        throw e;
+      });
+    }
+    return attemptPush(S, seq, false).then(function (sentAt) {
       if (!isCurrentOwner(ownerId)) return false;
       var cur = state();
-      if (cur && (cur._cloudUpdatedAt || 0) < now && !hasPendingLocal(ownerId)) {
-        cur._cloudUpdatedAt = now;
+      if (cur && (cur._cloudUpdatedAt || 0) < sentAt && !hasPendingLocal(ownerId)) {
+        cur._cloudUpdatedAt = sentAt;
         window.AppState.setState(cur, { source: 'cloud', render: false, ownerId: ownerId });
       }
       if (hasPendingLocal(ownerId)) {
         setSyncIndicator('syncing', 'Salvando…');
         schedulePushRetry(ownerId);
       } else {
-        setStatus('Sincronizado ' + new Date().toLocaleTimeString('pt-BR'));
+        setStatus(cloudDiagnosticsText());
         if (!pendingGoogleRows()) setSyncIndicator('ok', 'Sincronizado');
         else setSyncIndicator('pending', 'Salvando no Google…');
       }
       return true;
     }).catch(function (e) {
-      syncLog('push adiado', classifySyncError(e));
-      setStatus('Salvando… tentando de novo sozinho quando a conexão voltar.');
+      recordCloudError('salvar', e);
+      setStatus(cloudDiagnosticsText());
       setSyncIndicator('pending', 'Salvando… aguardando conexão');
       schedulePushRetry(ownerId); /* retry automático curto, sem foco/manual */
       return false;
@@ -688,7 +788,7 @@
       if (pushQueued) {
         pushQueued = false;
         var waiters = pushWaiters; pushWaiters = [];
-        return pushState(true).then(function (ok2) { waiters.forEach(function (w) { w(ok2); }); return ok2; });
+        return safePush(true).then(function (ok2) { waiters.forEach(function (w) { w(ok2); }); return ok2; });
       }
       return ok;
     });
@@ -701,8 +801,21 @@
     var jobs = [];
     function up(table, rows, conflict) {
       if (!rows.length) return;
-      jobs.push(sb.from(table).upsert(rows, conflict ? { onConflict: conflict } : undefined)
-        .then(function (r) { if (r.error) syncLog('espelho adiado', table, classifySyncError(r.error)); }));
+      /* Em lotes: google_mirror com 1000+ eventos num upsert só estourava
+         tempo/tamanho e travava o salvamento junto. */
+      var chain = Promise.resolve();
+      for (var i = 0; i < rows.length; i += 200) {
+        (function (chunk) {
+          chain = chain.then(function () {
+            return queryWithTimeout(
+              sb.from(table).upsert(chunk, conflict ? { onConflict: conflict } : undefined),
+              20000, 'espelhar ' + table).then(function (r) {
+              if (r && r.error) syncLog('espelho adiado', table, describeCloudError(r.error));
+            }).catch(function (e) { syncLog('espelho adiado', table, describeCloudError(e)); });
+          });
+        })(rows.slice(i, i + 200));
+      }
+      jobs.push(chain);
     }
     up('bases', (S.bases || []).map(function (b, i) {
       return { id: uid('base:' + b.id), owner_id: ownerId, name: b.name || 'Sem título', color: b.color || null,
@@ -749,6 +862,19 @@
     ), 'owner_id,kind,external_id');
     return Promise.all(jobs);
   }
+  function scheduleMirror(S, ownerId) {
+    if (mirrorInFlight) { mirrorQueued = { S: S, ownerId: ownerId }; return; }
+    mirrorInFlight = true;
+    Promise.resolve().then(function () { return mirrorTables(S, ownerId); })
+      .catch(function (e) { syncLog('espelho adiado', describeCloudError(e)); })
+      .then(function () {
+        mirrorInFlight = false;
+        if (mirrorQueued) {
+          var nextMirror = mirrorQueued; mirrorQueued = null;
+          if (isCurrentOwner(nextMirror.ownerId)) scheduleMirror(nextMirror.S, nextMirror.ownerId);
+        }
+      });
+  }
 
   var googleAutoTimer = null, googleHintAt = 0;
   function pendingGoogleRows(st) {
@@ -780,7 +906,7 @@
     /* Fila durável primeiro, rede depois: se fechar/recarregar agora,
        a alteração continua gravada neste aparelho para esta conta. */
     if (activeOwnerId && e.detail && e.detail.state) writePending(activeOwnerId, e.detail.state);
-    if (sb && user) { setSyncIndicator('syncing', 'Salvando…'); pushState(false); }
+    if (sb && user) { setSyncIndicator('syncing', 'Salvando…'); safePush(false); }
     else if (src === 'local') setSyncIndicator('pending', 'Salvo neste aparelho');
     if (src === 'google' || src === 'owner-switch' || !hasGoogle) return;
     if (hasSupabase && !user) return; /* modo local separado: Google só dentro da conta */
@@ -938,7 +1064,7 @@
           if (pendingRec || reaplicou) {
             writePending(ownerId, merged);
             setSyncIndicator('syncing', 'Salvando…');
-            setTimeout(function () { pushState(true); }, 300);
+            setTimeout(function () { safePush(true); }, 300);
           }
         }
       }
@@ -952,7 +1078,7 @@
   }
   function serverGoogleSync(opts) {
     var localAtStart = clone(state() || {});
-    return pushState(true).catch(function () { return false; }).then(function (pushed) {
+    return safePush(true).then(function (pushed) {
       if (!pushed && hasPendingLocal(activeOwnerId)) {
         /* Não chamar o servidor com estado velho: ele devolveria o remoto
            sem o item novo. A fila local tenta de novo sozinha. */
@@ -981,7 +1107,7 @@
           callback: function (resp) {
             if (!resp || !resp.code) { reject(new Error('oauth_cancelled')); return; }
             var localAtStart = clone(state() || {});
-            pushState(true).catch(function () {}).then(function () {
+            safePush(true).then(function () {
               return invokeGoogleSyncFunction('connect', { code: resp.code });
             }).then(function (result) {
               applyServerResult(result, localAtStart);
@@ -1599,7 +1725,7 @@
                 persistGoogleRowPatch('event', oldEventId, mutationId,
                   { googleId: created.id, source: 'google', calendarId: targetCal,
                     _googleUpload: 'uploaded', _googleSentAt: e._googleSentAt }, syncOwnerId);
-                if (sb && user) pushState(true).catch(function () {});
+                if (sb && user) safePush(true);
               })
               .catch(function (err) {
                 e._googleUpload = 'pending';
@@ -1626,7 +1752,7 @@
                 persistGoogleRowPatch('task', oldTaskId, mutationId,
                   { googleId: created.id, source: 'google', listId: listId,
                     _googleUpload: 'uploaded', _googleSentAt: t._googleSentAt }, syncOwnerId);
-                if (sb && user) pushState(true).catch(function () {});
+                if (sb && user) safePush(true);
               })
               .catch(function (err) {
                 t._googleUpload = 'pending';
@@ -1902,7 +2028,7 @@
      Assinatura por aparelho, salva na conta (push_subscriptions, RLS).
      O envio é do servidor (cron da Edge Function); aqui só ativamos,
      desativamos e testamos. Sem suporte/permissão: mensagem simples. */
-  var pushState = { supported: false, permission: 'default', subscribed: false, busy: false, checked: false };
+  var notifState = { supported: false, permission: 'default', subscribed: false, busy: false, checked: false };
   function pushSupported() {
     return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   }
@@ -1922,23 +2048,23 @@
     if (!pushSupported()) return 'Este navegador não suporta notificações do app.';
     if (!CFG.VAPID_PUBLIC_KEY) return 'Notificações ainda não configuradas neste app.';
     if (!user) return 'Entre na sua conta para ativar as notificações neste aparelho.';
-    if (pushState.permission === 'denied')
+    if (notifState.permission === 'denied')
       return 'Notificações bloqueadas neste navegador. Libere nas configurações do site para ativar.';
-    if (pushState.subscribed) return 'Notificações ativadas neste aparelho.';
+    if (notifState.subscribed) return 'Notificações ativadas neste aparelho.';
     return 'Notificações desativadas neste aparelho.';
   }
   function refreshPushState() {
-    pushState.supported = pushSupported();
-    pushState.permission = pushState.supported ? Notification.permission : 'denied';
-    if (!pushState.supported) { pushState.checked = true; return Promise.resolve(pushState); }
+    notifState.supported = pushSupported();
+    notifState.permission = notifState.supported ? Notification.permission : 'denied';
+    if (!notifState.supported) { notifState.checked = true; return Promise.resolve(notifState); }
     return registerServiceWorker().then(function (reg) {
-      if (!reg || !reg.pushManager) { pushState.subscribed = false; pushState.checked = true; return pushState; }
+      if (!reg || !reg.pushManager) { notifState.subscribed = false; notifState.checked = true; return notifState; }
       return reg.pushManager.getSubscription().then(function (sub) {
-        pushState.subscribed = !!sub;
-        pushState.checked = true;
-        return pushState;
+        notifState.subscribed = !!sub;
+        notifState.checked = true;
+        return notifState;
       });
-    }).catch(function () { pushState.checked = true; return pushState; });
+    }).catch(function () { notifState.checked = true; return notifState; });
   }
   function savePushSubscription(sub) {
     var json = sub.toJSON();
@@ -1954,13 +2080,13 @@
     }).then(function (r) { if (r.error) throw r.error; });
   }
   function enablePush() {
-    if (pushState.busy) return Promise.resolve(false);
+    if (notifState.busy) return Promise.resolve(false);
     if (!pushSupported()) { toast('Este navegador não suporta notificações do app.'); return Promise.resolve(false); }
     if (!CFG.VAPID_PUBLIC_KEY) { toast('Notificações ainda não configuradas neste app.'); return Promise.resolve(false); }
     if (!user) { toast('Entre na sua conta para ativar as notificações.'); openPanel(); return Promise.resolve(false); }
-    pushState.busy = true;
+    notifState.busy = true;
     return Notification.requestPermission().then(function (permission) {
-      pushState.permission = permission;
+      notifState.permission = permission;
       if (permission !== 'granted') {
         toast('Notificações não ativadas. Você pode liberar depois nas configurações do site.');
         return false;
@@ -1973,7 +2099,7 @@
         });
       }).then(function (sub) {
         return savePushSubscription(sub).then(function () {
-          pushState.subscribed = true;
+          notifState.subscribed = true;
           toast('Notificações ativadas neste aparelho.');
           return true;
         });
@@ -1982,18 +2108,18 @@
       toast('Não consegui ativar as notificações agora. Tente de novo em instantes.');
       return false;
     }).then(function (ok) {
-      pushState.busy = false;
+      notifState.busy = false;
       renderPushUi();
       return ok;
     });
   }
   function disablePush() {
-    if (pushState.busy) return Promise.resolve(false);
-    pushState.busy = true;
+    if (notifState.busy) return Promise.resolve(false);
+    notifState.busy = true;
     return registerServiceWorker().then(function (reg) {
       return reg && reg.pushManager ? reg.pushManager.getSubscription() : null;
     }).then(function (sub) {
-      if (!sub) { pushState.subscribed = false; return true; }
+      if (!sub) { notifState.subscribed = false; return true; }
       var endpoint = sub.endpoint;
       var removeRow = user && sb
         ? sb.from('push_subscriptions').delete().eq('owner_id', user.id).eq('endpoint', endpoint)
@@ -2001,7 +2127,7 @@
       return Promise.resolve(removeRow).catch(function () {}).then(function () {
         return sub.unsubscribe();
       }).then(function () {
-        pushState.subscribed = false;
+        notifState.subscribed = false;
         toast('Notificações desativadas neste aparelho.');
         return true;
       });
@@ -2009,7 +2135,7 @@
       toast('Não consegui desativar agora. Tente de novo em instantes.');
       return false;
     }).then(function (ok) {
-      pushState.busy = false;
+      notifState.busy = false;
       renderPushUi();
       return ok;
     });
@@ -2033,17 +2159,17 @@
       return Promise.resolve(false);
     }
     return Notification.requestPermission().then(function (permission) {
-      pushState.permission = permission;
+      notifState.permission = permission;
       if (permission !== 'granted') { toast('Notificações não ativadas.'); renderPushUi(); return false; }
       return show().then(function () { renderPushUi(); return true; });
     });
   }
   function pushUiHtml() {
     var canToggle = pushSupported() && !!CFG.VAPID_PUBLIC_KEY && !!user &&
-      pushState.permission !== 'denied';
+      notifState.permission !== 'denied';
     var btn = '';
     if (canToggle) {
-      btn = pushState.subscribed
+      btn = notifState.subscribed
         ? '<button id="push-disable" data-push-action="disable" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Desativar notificações neste aparelho</button>'
         : '<button id="push-enable" data-push-action="enable" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Ativar notificações neste aparelho</button>';
     }
@@ -2185,6 +2311,7 @@
     }
     card.innerHTML = html; wrap.appendChild(card); document.body.appendChild(wrap);
     statusEl = card.querySelector('#cloud-status');
+    if (statusEl && (lastCloudError || hasPendingLocal(activeOwnerId) || lastPushAt)) statusEl.textContent = cloudDiagnosticsText();
     renderPushUi();
     refreshPushState().then(renderPushUi);
     wrap.addEventListener('click', function (e) { if (e.target === wrap) closePanel(); });
@@ -2207,8 +2334,9 @@
       signInWithGoogle(false).catch(function () { setStatus('Não consegui abrir o Google agora.'); });
     };
     if (q('#cloud-sync')) q('#cloud-sync').onclick = function () {
-      pullState().then(function () { return pushState(true); })
-        .then(function () { if (hasGoogle && user) return googleSync({ silent: true, auto: true }).catch(function () {}); });
+      setStatus('Sincronizando…');
+      pullState().then(function () { return safePush(true); })
+        .then(function () { setStatus(cloudDiagnosticsText()); if (hasGoogle && user) return googleSync({ silent: true, auto: true }).catch(function () {}); });
     };
     if (q('#cloud-logout')) q('#cloud-logout').onclick = function () {
       sb.auth.signOut().then(function () {
@@ -2258,7 +2386,10 @@
   function closePanel() { var p = document.getElementById('cloud-panel'); if (p) p.remove(); statusEl = null; }
 
   function mount() {
-    window.CloudAPI = { mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle };
+    window.CloudAPI = { mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
+      diagnostics: function () { return { lastError: lastCloudError, revision: lastKnownRevision,
+        pushBytes: lastPushBytes, lastPushAt: lastPushAt, pendingLocal: hasPendingLocal(activeOwnerId),
+        indicator: syncIndicator }; } };
     registerServiceWorker();
     refreshPushState();
     mountBtn();
@@ -2277,16 +2408,16 @@
       if (wasConnected || CFG.GOOGLE_AUTO_SYNC) setTimeout(function () { autoSync(true); }, 800);
       document.addEventListener('visibilitychange', function () {
         if (document.visibilityState === 'visible') {
-          if (user && hasPendingLocal(activeOwnerId)) pushState(true).catch(function () {});
+          if (user && hasPendingLocal(activeOwnerId)) safePush(true);
           autoSync(false);
         }
       });
       window.addEventListener('focus', function () {
-        if (user && hasPendingLocal(activeOwnerId)) pushState(true).catch(function () {});
+        if (user && hasPendingLocal(activeOwnerId)) safePush(true);
         autoSync(false);
       });
       window.addEventListener('online', function () {
-        if (user && hasPendingLocal(activeOwnerId)) pushState(true).catch(function () {});
+        if (user && hasPendingLocal(activeOwnerId)) safePush(true);
         autoSync(true);
       });
       setInterval(function () {
