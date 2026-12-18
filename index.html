@@ -4976,6 +4976,208 @@ render=function(){_render7();enhanceTasks7()};
 window.LiDesigner7={createBase7,addRow7,eventsForTasks,taskFilterChips,baseItems7,sideRow7};
 })();
 
+
+/* ---------- Menu / com busca, igual Notion ----------
+   Digitar depois da barra filtra em tempo real (/tit, /lista, /tarefa,
+   /base, /quadro...), sem acento. Enter/Tab escolhe a opção destacada,
+   setas navegam, Esc fecha. Ao escolher, o "/busca" sai do bloco.
+   Sem correspondência, o menu fecha e o texto fica como texto comum. */
+(function(){
+ const SLASH_OPTS=[
+  {g:'Texto',type:'text',label:'Texto',icon:'note',sub:'Comece a escrever',kw:['paragrafo','texto simples']},
+  {g:'Texto',type:'h1',label:'Título 1',icon:'edit',sub:'Título grande',kw:['titulo','cabecalho','h1','heading']},
+  {g:'Texto',type:'h2',label:'Título 2',icon:'edit',sub:'Título médio',kw:['titulo','cabecalho','h2','heading']},
+  {g:'Texto',type:'h3',label:'Título 3',icon:'edit',sub:'Título pequeno',kw:['titulo','cabecalho','h3','heading']},
+  {g:'Texto',type:'bullet',label:'Lista com marcadores',icon:'task',sub:'Lista simples com pontos',kw:['lista','marcadores','bullet','topicos']},
+  {g:'Texto',type:'numbered',label:'Lista numerada',icon:'task',sub:'Lista com números',kw:['lista','numerada','numeros','ordenada']},
+  {g:'Texto',type:'todo',label:'Caixa de seleção',icon:'check',sub:'Acompanhe tarefas com check',kw:['check','checkbox','selecao','afazer','to-do','todo']},
+  {g:'Texto',type:'toggle',label:'Tópico recolhível',icon:'chevR',sub:'Esconda e mostre conteúdo',kw:['toggle','recolhivel','topico','sanfona']},
+  {g:'Texto',type:'quote',label:'Citação',icon:'note',sub:'Destaque uma citação',kw:['citacao','quote']},
+  {g:'Texto',type:'callout',label:'Destaque',icon:'light',sub:'Chame atenção para algo',kw:['destaque','callout','aviso','alerta']},
+  {g:'Texto',type:'code',label:'Código',icon:'code',sub:'Trecho de código',kw:['codigo','code']},
+  {g:'Texto',type:'divider',label:'Divisor',icon:'x',sub:'Linha para separar',kw:['divisor','linha','separador']},
+  {g:'Conteúdo',type:'table',label:'Tabela',icon:'base',sub:'Tabela simples de linhas e colunas',kw:['tabela','table','planilha']},
+  {g:'Conteúdo',type:'columns',label:'Colunas',icon:'board',sub:'Divida em colunas',kw:['colunas','columns']},
+  {g:'Conteúdo',type:'page',label:'Subpágina',icon:'page',sub:'Nova página dentro desta',kw:['subpagina','pagina','page']},
+  {g:'Conteúdo',type:'link-card',label:'Link em card',icon:'link',sub:'Cartão com prévia do link',kw:['link','card','url']},
+  {g:'Conteúdo',type:'link-mention',label:'Link como menção',icon:'link',sub:'Link discreto com ícone',kw:['link','mencao','url']},
+  {g:'Conteúdo',type:'link-embed',label:'Embedar link',icon:'link',sub:'Mostre o site aqui dentro',kw:['embedar','embed','link','incorporar']},
+  {g:'Conteúdo',type:'arquivo',label:'Imagem / arquivo',icon:'upload',sub:'Envie ou cole o endereço',kw:['imagem','arquivo','foto','upload','anexo']},
+  {g:'Conteúdo',type:'base',label:'Base inline (existente)',icon:'base',sub:'Mostre uma base aqui',kw:['base','database','banco de dados']},
+  {g:'Conteúdo',type:'base-nova',label:'Base inline (nova)',icon:'base',sub:'Crie uma base aqui',kw:['base','database','banco de dados','nova base']},
+  {g:'Conteúdo',type:'quadro',label:'Quadro branco',icon:'board',sub:'Desenhe e organize visualmente',kw:['quadro','quadro branco','whiteboard','canvas']},
+  {g:'Conteúdo',type:'agenda',label:'Agenda viva',icon:'cal',sub:'Próximos eventos do Google Agenda',kw:['agenda','eventos','calendario']},
+  {g:'Conteúdo',type:'tarefas',label:'Tarefas vivas',icon:'task',sub:'Suas tarefas pendentes',kw:['tarefas','lista de tarefas']},
+  {g:'Criar',action:'slash-new-task',label:'Nova tarefa',icon:'task',sub:'Cria no Google Tasks e liga aqui',kw:['tarefa','nova tarefa','criar tarefa']},
+  {g:'Criar',action:'slash-new-event',label:'Novo evento',icon:'cal',sub:'Cria no Google Agenda e liga aqui',kw:['evento','novo evento','compromisso','criar evento']}
+ ];
+ let slashState=null,slashDismissed=null;
+ const st=document.createElement('style');
+ st.textContent='#menu.slash-menu{width:320px;padding:6px}#menu .mi .mi-main{display:flex;flex-direction:column;min-width:0}#menu .mi .mi-sub{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#menu .mi.on{background:var(--hov)}#menu .mi.on .mi-sub{color:var(--mut)}';
+ document.head.appendChild(st);
+ function slashScore(o,q){
+  if(!q)return 5;
+  const label=normTxt(o.label),kws=(o.kw||[]).map(normTxt);
+  if(kws.includes(q))return 0;
+  if(label===q)return 0;
+  if(label.startsWith(q))return 1;
+  if(kws.some(k=>k.startsWith(q)))return 2;
+  if(label.includes(q))return 3;
+  if(kws.some(k=>k.includes(q)))return 4;
+  if(normTxt(o.sub).includes(q))return 6;
+  return 99;
+ }
+ function slashFilter(query){
+  const q=normTxt(query);
+  return SLASH_OPTS.map((o,i)=>({o,i,s:slashScore(o,q)})).filter(x=>x.s<99)
+   .sort((a,b)=>a.s-b.s||a.i-b.i).map(x=>x.o);
+ }
+ function slashHtml(items,idx,itemId,blockId){
+  let html='',lastG=null;
+  items.forEach((o,i)=>{
+   if(o.g!==lastG){html+='<div class="mhead">'+esc(o.g)+'</div>';lastG=o.g}
+   const action=o.action||'slash-type';
+   html+='<button type="button" role="option" aria-selected="'+(i===idx)+'" class="mi'+(i===idx?' on':'')+'" data-action="'+action+'" data-slash-idx="'+i+'" data-item="'+itemId+'" data-block="'+blockId+'"'+(o.type?' data-type="'+o.type+'"':'')+'>'+icon(o.icon)+'<span class="mi-main"><span>'+esc(o.label)+'</span><span class="mi-sub">'+esc(o.sub)+'</span></span></button>';
+  });
+  return html;
+ }
+ function slashPosition(menu){
+  if(!slashState)return;
+  const x=slashState.x,y=slashState.y;
+  menu.style.maxHeight='min(430px,70dvh)';menu.style.overflowY='auto';
+  const mw=menu.offsetWidth||320,mh=menu.offsetHeight||0;
+  menu.style.left=Math.max(6,Math.min(x,window.innerWidth-mw-6))+'px';
+  /* ancorado logo abaixo do bloco; se não couber, abre acima */
+  menu.style.top=(y+mh<=window.innerHeight-6?y:Math.max(6,y-mh-28))+'px';
+ }
+ function slashRender(){
+  if(!slashState)return;
+  const menu=document.getElementById('menu');if(!menu)return;
+  const html=slashHtml(slashState.items,slashState.idx,slashState.itemId,slashState.blockId);
+  if(menu.hidden||!menu.classList.contains('slash-menu')){
+   showMenu(slashState.x,slashState.y,html);
+  }else{
+   menu.classList.remove('closing');menu.innerHTML=html;menu.hidden=false;
+  }
+  menu.classList.add('slash-menu');menu.setAttribute('role','listbox');
+  slashPosition(menu);
+  const on=menu.querySelector('.mi.on');if(on&&on.scrollIntoView)on.scrollIntoView({block:'nearest'});
+ }
+ function slashClose(clearDismissed){
+  slashState=null;
+  if(clearDismissed)slashDismissed=null;
+  const menu=document.getElementById('menu');
+  if(menu)menu.classList.remove('slash-menu');
+  closeMenu();
+ }
+ function slashOpen(itemId,blockId,x,y,query){
+  const items=slashFilter(query||'');
+  if(!items.length)return false;
+  slashState={itemId,blockId,x,y,query:query||'',items,idx:0};
+  slashRender();
+  return true;
+ }
+ function slashApply(opt){
+  if(!slashState||!opt)return;
+  const{itemId,blockId}=slashState;
+  const it=itemById(itemId);const b=it&&it.blocks.find(x=>x.id===blockId);
+  /* o "/busca" digitado não fica no bloco */
+  if(b&&/^\s*\/[^\s/]*$/.test(b.text||''))b.text='';
+  slashState=null;slashDismissed=null;
+  const menu=document.getElementById('menu');if(menu)menu.classList.remove('slash-menu');
+  closeMenu();
+  if(opt.action==='slash-new-task'){
+   if(b){b.type='tarefas';b.text='';save();render()}
+   taskModal();return;
+  }
+  if(opt.action==='slash-new-event'){
+   if(b){b.type='agenda';b.text='';save();render()}
+   eventModal();return;
+  }
+  transformBlock(itemId,blockId,opt.type);
+ }
+ /* abertura pelo "/" sozinho (e qualquer chamada antiga) */
+ slashMenu=function(itemId,blockId,x,y){slashDismissed=null;slashOpen(itemId,blockId,x,y,'')};
+ /* filtrar enquanto digita depois da barra */
+ document.addEventListener('input',e=>{
+  const el=e.target;
+  if(!(el.dataset&&el.dataset.blockEdit))return;
+  const text=(el.innerText!=null?el.innerText:el.textContent).replace(/\n+$/,'');
+  const m=text.match(/^\s*\/([^\s/]*)$/);
+  if(!m){
+   if(slashState&&String(slashState.blockId)===String(el.dataset.blockEdit))slashClose(true);
+   else if(slashDismissed&&String(slashDismissed.blockId)===String(el.dataset.blockEdit))slashDismissed=null;
+   return;
+  }
+  const query=m[1];
+  if(slashDismissed&&String(slashDismissed.blockId)===String(el.dataset.blockEdit)){
+   /* Esc/sem match: continua fechado enquanto a busca só cresce a partir
+      da mesma palavra; apagar ou mudar a palavra reabre filtrando */
+   if(query.startsWith(slashDismissed.query))return;
+   slashDismissed=null;
+  }
+  const r=el.getBoundingClientRect();
+  const items=slashFilter(query);
+  if(!items.length){
+   /* nada corresponde: fecha e vira texto comum */
+   slashDismissed={blockId:el.dataset.blockEdit,query};
+   if(slashState)slashClose(false);
+   return;
+  }
+  if(slashState&&String(slashState.blockId)===String(el.dataset.blockEdit)){
+   slashState.query=query;slashState.items=items;slashState.idx=0;
+   slashState.x=r.left;slashState.y=r.bottom+4;
+   slashRender();
+  }else{
+   slashOpen(el.dataset.item,el.dataset.blockEdit,r.left,r.bottom+4,query);
+  }
+ });
+ /* teclado: setas, Enter/Tab, Esc (antes do Enter criar bloco novo) */
+ document.addEventListener('keydown',e=>{
+  if(!slashState)return;
+  const menu=document.getElementById('menu');
+  if(!menu||menu.hidden){slashState=null;return}
+  const el=e.target;
+  if(!(el.dataset&&String(el.dataset.blockEdit)===String(slashState.blockId)))return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();e.stopPropagation();
+   const n=slashState.items.length;
+   slashState.idx=(slashState.idx+(e.key==='ArrowDown'?1:-1)+n)%n;
+   slashRender();
+  }else if(e.key==='Enter'||e.key==='Tab'){
+   e.preventDefault();e.stopPropagation();
+   slashApply(slashState.items[slashState.idx]);
+  }else if(e.key==='Escape'){
+   e.preventDefault();e.stopPropagation();
+   slashDismissed={blockId:slashState.blockId,query:slashState.query||''};
+   slashClose(false);
+  }
+ },true);
+ /* mouse/toque: destacar ao passar, escolher sem perder o foco do bloco */
+ document.addEventListener('mouseover',e=>{
+  if(!slashState)return;
+  const btn=e.target.closest&&e.target.closest('#menu .mi[data-slash-idx]');
+  if(!btn)return;
+  const i=Number(btn.dataset.slashIdx);
+  if(i!==slashState.idx){slashState.idx=i;slashRender()}
+ });
+ document.addEventListener('mousedown',e=>{
+  if(slashState&&e.target.closest&&e.target.closest('#menu .mi[data-slash-idx]'))e.preventDefault();
+ },true);
+ document.addEventListener('click',e=>{
+  if(!slashState)return;
+  const btn=e.target.closest&&e.target.closest('#menu .mi[data-slash-idx]');
+  if(btn){
+   e.preventDefault();e.stopPropagation();
+   slashApply(slashState.items[Number(btn.dataset.slashIdx)]);
+   return;
+  }
+  const el=e.target.closest&&e.target.closest('[data-block-edit]');
+  if(!el||String(el.dataset.blockEdit)!==String(slashState.blockId))slashClose(true);
+ },true);
+ window.LiDesignerSlash={filter:slashFilter,state:()=>slashState};
+})();
+
 render();
 /* Clique numa notificação: abre direto no item (?page=, ?task=, ?event=).
    Tenta de novo por alguns segundos, pois os dados da conta podem chegar
@@ -5002,6 +5204,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-0930"></script>
+<script src="cloud.js?v=20261218-0945"></script>
 </body>
 </html>
