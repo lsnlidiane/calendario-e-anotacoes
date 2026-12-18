@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2145-dia-aberto">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2155-estudos-tela">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2145-dia-aberto',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2155-estudos-tela',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2145-dia-aberto"></script>
+<script src="config.js?v=20261218-2155-estudos-tela"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -9922,6 +9922,92 @@ try{migrate()}catch(e){}
  try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-2145-dia-aberto"></script>
+
+<style id="lidesigner-estudos-tela-css">
+/* Estudos em largura total útil: sem coluna estreita centralizada */
+body[data-view="pagina"] #main:has(.estudos-page){padding:0!important}
+body[data-view="pagina"] .page-screen.estudos-page{width:100%;max-width:none;margin:0;padding:20px 96px 120px;box-sizing:border-box}
+body[data-view="pagina"] .estudos-page .breadcrumb{width:100%;max-width:none;margin:0;padding-left:0;padding-right:0}
+body[data-view="pagina"] .estudos-page .breadcrumb>button:first-child{padding-left:0}
+body[data-view="pagina"] .doc.estudos-doc{width:100%;max-width:none;margin:0}
+.estudos-doc .cover{width:auto;margin:-20px -96px 0}
+.estudos-doc .doc-icon{margin-left:0;font-size:64px;line-height:1.1}
+.estudos-doc .doc-icon.no-cover{margin-top:12px}
+.estudos-doc #doc-title{padding-left:0;margin-left:0}
+.estudos-doc .estudos-meta{padding-left:0!important;margin-left:0}
+.estudos-doc .props{margin-left:0;padding-left:0}
+.estudos-doc .props summary,.estudos-doc .proprow{padding-left:0}
+.estudos-doc #blocks,.estudos-doc .page-tail,.estudos-doc .conn-sec{width:100%;max-width:none}
+.estudos-doc .block{width:100%}
+.estudos-doc .ncols{width:100%;gap:24px;margin:8px 0 16px;align-items:start}
+.estudos-doc .ncol{align-items:flex-start;justify-content:flex-start;text-align:left;min-width:0}
+.estudos-doc .nmention{width:fit-content;max-width:100%;padding-left:0;margin-left:0;text-align:left}
+.estudos-doc .notion-btn{width:fit-content;max-width:100%;margin-left:0}
+.estudos-doc .inline-base{width:100%;max-width:none;flex:1 1 auto;box-sizing:border-box}
+.estudos-doc .inline-base .base-table-wrap,.estudos-doc .inline-base table{width:100%;max-width:none}
+@media(max-width:1100px){body[data-view="pagina"] .page-screen.estudos-page{padding-left:48px;padding-right:48px}.estudos-doc .cover{margin-left:-48px;margin-right:-48px}}
+@media(max-width:760px){
+ body[data-view="pagina"] .page-screen.estudos-page{padding:16px 16px 120px}
+ .estudos-doc .cover{margin:-16px -16px 0}
+ .estudos-doc .doc-icon{font-size:52px}
+ .estudos-doc .ncols{grid-template-columns:1fr!important;gap:10px}
+ .estudos-doc .ncol{grid-column:1/-1!important}
+}
+</style>
+<script id="lidesigner-estudos-tela">
+(function(){
+'use strict';
+function isEstudos(it){return it&&!isDeleted(it)&&normTxt(it.title)==='estudos'&&!it.baseId}
+function migrate(){
+ try{
+  var it=(S.items||[]).find(function(x){return isEstudos(x)&&((x.blocks||[]).some(function(b){return b.replicaKey==='estudos-v1'})||x.notionReplica)});
+  if(!it)return false;
+  var changed=false;
+  if(it.icon!=='💭'){it.icon='💭';changed=true}
+  if(it.width!=='wide'){it.width='wide';changed=true}
+  if(!it.smallText){it.smallText=true;changed=true}
+  if(changed){it.updatedAt=new Date().toISOString();try{saveNow('local')}catch(e){try{save()}catch(e2){}}}
+  return changed;
+ }catch(e){return false}
+}
+function apply(){
+ try{
+  var it=itemById(UI&&UI.pageId);
+  if(!isEstudos(it))return;
+  var screen=document.querySelector('.page-screen'),doc=document.querySelector('.page-screen .doc');
+  if(!screen||!doc)return;
+  screen.classList.add('estudos-page');doc.classList.add('estudos-doc','wide');
+  var iconEl=doc.querySelector('.doc-icon');if(iconEl)iconEl.innerHTML='<span>💭</span>';
+  var meta=doc.querySelector('#doc-title + .row');if(meta)meta.classList.add('estudos-meta');
+  var saved=(S.settings&&S.settings.columnWidths&&S.settings.columnWidths.blocks)||{};
+  doc.querySelectorAll('.ncols').forEach(function(el){
+   var kids=[].filter.call(el.children,function(c){return c.classList&&c.classList.contains('ncol')});
+   if(!kids.length||12%kids.length)return;
+   var row=el.closest('[data-block-row]');
+   var key=String(it.id)+':'+(row?row.getAttribute('data-block-row'):'cols');
+   if(Array.isArray(saved[key]))return; /* largura ajustada por ela manda */
+   if(window.matchMedia&&matchMedia('(max-width:760px)').matches)return;
+   el.style.gridTemplateColumns='repeat(12,minmax(0,1fr))';
+   kids.forEach(function(k){k.style.gridColumn='span '+(12/kids.length)});
+   el.querySelectorAll(':scope>.col-divider').forEach(function(h){
+    if(h.dataset.estudosGrid)return;h.dataset.estudosGrid='1';
+    h.addEventListener('pointerdown',function(){
+     kids.forEach(function(k){k.style.gridColumn=''});
+    },true);
+   });
+  });
+ }catch(e){}
+}
+var _renderEstudosTela=render;
+render=function(){migrate();_renderEstudosTela();apply()};
+if(window.AppState){
+ var _setStateEstudosTela=window.AppState.setState;
+ window.AppState.setState=function(st,opts){var r=_setStateEstudosTela(st,opts);try{migrate();apply()}catch(e){}return r};
+}
+window.LiDesignerEstudosTela={migrate:migrate,apply:apply};
+try{migrate();apply()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-2155-estudos-tela"></script>
 </body>
 </html>
