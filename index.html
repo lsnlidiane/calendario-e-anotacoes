@@ -1601,14 +1601,14 @@ function itemDate(it){if(it.date)return it.date;const b=baseById(it.baseId);if(b
 function applyTheme(){const dark=S.settings.colorMode==='escuro'||(S.settings.colorMode==='sistema'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light'}
 
 /* ============ Status, matéria, lembretes, lixeira, caixa de entrada, compartilhar ============ */
-const STATUS_COLORS={'em andamento':'amarelo','nao iniciada':'cinza','nao iniciado':'cinza','a fazer':'azul','rever':'roxo','em exame':'vermelho','concluido':'verde','concluida':'verde','arquivado':'marrom','arquivada':'marrom'};
+const STATUS_COLORS={'em andamento':'azul','nao iniciada':'cinza','nao iniciado':'cinza','a fazer':'azul','rever':'roxo','em exame':'vermelho','concluido':'verde','concluida':'verde','arquivado':'marrom','arquivada':'marrom'};
 function normTxt(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()}
 function statusColorName(s){const k=normTxt(s);if(!k||k==='sem status')return null;return STATUS_COLORS[k]||null}
 function itemStatusText(it){if(!it)return '';const v=it.props&&it.props.status;const t=Array.isArray(v)?v[0]:v;if(t)return String(t);return STATUS_LABEL[itemStatus(it)]||''}
 function taskStatusText(t){if(!t)return '';if(t.status==='completed'||t.kanban==='concluido')return 'Concluído';if(t.kanban==='em_andamento')return 'Em andamento';return 'A fazer'}
 function eventStatusText(ev){if(!ev)return '';if(ev.status&&STATUS_LABEL[ev.status])return STATUS_LABEL[ev.status];if(ev.status&&statusColorName(ev.status))return String(ev.status);const v=ev.props&&ev.props.status;return String(Array.isArray(v)?(v[0]||''):(v||''))}
 function statusPastel(text){return pastel(statusColorName(text))}
-function statusChipHtml(text){const p=statusPastel(text);if(!p||!text)return '';return '<span class="chip" style="background:'+p[1]+';color:'+p[0]+';font-weight:600">'+esc(text)+'</span>'}
+function statusChipHtml(text){const p=statusPastel(text);if(!p||!text)return '';return '<span class="chip status-pill" style="background:'+p[1]+';color:'+p[0]+'"><span class="status-dot" style="background:'+p[0]+'"></span>'+esc(text)+'</span>'}
 function isDeleted(x){return !!(x&&x.deletedAt)}
 function liveItems(){return S.items.filter(i=>!isDeleted(i))}
 function liveTasks(){return S.tasks.filter(t=>!isDeleted(t))}
@@ -2336,18 +2336,28 @@ function viewTasks(){
 /* ============ Bases ============ */
 function baseCell(it,p){
  const v=it.props[p.key];
- if(p.type==='relation'){const ids=Array.isArray(v)?v:(v?[v]:[]);return ids.map(id=>{const li=itemById(id);return li&&!isDeleted(li)?'<button class="chip" data-action="open-page" data-id="'+li.id+'" style="cursor:pointer">'+esc(li.title||'Sem título')+'</button>':''}).join(' ')||'<span class="mut">—</span>'}
+ if(p.type==='relation'){const ids=Array.isArray(v)?v:(v?[v]:[]);return ids.map(id=>{const li=itemById(id);return li&&!isDeleted(li)?'<button class="rel-link" data-action="open-page" data-id="'+li.id+'">'+pageIcon(li.icon)+'<span>'+esc(li.title||'Sem título')+'</span></button>':''}).join('')}
  if(p.type==='formula')return esc(computeFormula(it,p));
  if(p.type==='rollup')return esc(computeRollup(it,p));
  if(p.type==='select'||p.type==='status'||p.type==='multi_select'){
   const opts=(p.options||[]).map(o=>typeof o==='string'?o:o.value);const cur=Array.isArray(v)?v[0]:v;
-  const curOpt=(p.options||[]).find(o=>typeof o!=='string'&&o.value===cur);const pc=pastel((curOpt&&curOpt.color)||statusColor(cur));
-  return '<select data-change="prop" data-item="'+it.id+'" data-key="'+esc(p.key)+'" '+(pc?'style="background:'+pc[1]+';color:'+pc[0]+';font-weight:600;border-radius:4px"':'')+'><option value="">—</option>'+opts.map(o=>'<option '+(o===cur?'selected':'')+' value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>'}
+  const curOpt=(p.options||[]).find(o=>typeof o!=='string'&&o.value===cur);
+  const pc=cur?pastel((curOpt&&curOpt.color)||statusColor(cur)||selectColorName(cur)):null;
+  return '<select class="pill-select'+(p.type==='status'?' status-select':'')+'" data-change="prop" data-item="'+it.id+'" data-key="'+esc(p.key)+'" aria-label="'+esc(p.name||p.key)+'" '+(pc?'style="background:'+pc[1]+';color:'+pc[0]+'"':'')+'><option value=""></option>'+opts.map(o=>'<option '+(o===cur?'selected':'')+' value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>'}
  if(p.type==='date')return '<input type="date" data-change="prop" data-item="'+it.id+'" data-key="'+esc(p.key)+'" value="'+esc(String(v||'').slice(0,10))+'">';
- if(p.type==='url')return v?'<a class="urllink" href="'+esc(v)+'" target="_blank" rel="noopener" title="'+esc(v)+'">'+faviconHtml(v)+'<span>'+esc(hostOf(v)||String(v).replace(/^https?:\/\//,''))+'</span></a>':'<span class="mut">—</span>';
+ if(p.type==='url'){
+  if(!v)return '<input type="url" class="cell-url-input" data-change="prop" data-item="'+it.id+'" data-key="'+esc(p.key)+'" value="" placeholder="" aria-label="'+esc(p.name||'URL')+'">';
+  const href=/^https?:\/\//i.test(v)?v:'https://'+v;
+  const label=String(v).replace(/^https?:\/\//i,'').replace(/\/$/,'');
+  return '<span class="cell-url"><a class="urllink" href="'+esc(href)+'" target="_blank" rel="noopener" title="'+esc(v)+'"><span>'+esc(label)+'</span></a>'+
+   '<input type="url" class="cell-url-input" data-change="prop" data-item="'+it.id+'" data-key="'+esc(p.key)+'" value="'+esc(v)+'" aria-label="Editar '+esc(p.name||'URL')+'"></span>'}
  if(p.type==='checkbox')return '<input type="checkbox" data-change="prop-check" data-item="'+it.id+'" data-key="'+esc(p.key)+'" '+(v?'checked':'')+'>';
- return '<input type="text" data-change="prop" data-item="'+it.id+'" data-key="'+esc(p.key)+'" value="'+esc(Array.isArray(v)?v.join(', '):(v==null?'':v))+'" style="min-width:110px">';
+ if(p.type==='number')return '<input type="number" data-change="prop" data-item="'+it.id+'" data-key="'+esc(p.key)+'" value="'+esc(v==null?'':v)+'">';
+ const txt=Array.isArray(v)?v.join(', '):(v==null?'':String(v));
+ const rows=Math.min(4,Math.max(1,txt.split('\n').length));
+ return '<textarea class="cell-text" rows="'+rows+'" data-change="prop" data-item="'+it.id+'" data-key="'+esc(p.key)+'" aria-label="'+esc(p.name||p.key)+'">'+esc(txt)+'</textarea>';
 }
+function selectColorName(v){const known={'estudos':'azul','profissional':'roxo','pessoal':'rosa','referencias':'verde','trabalho':'laranja'};const k=typeof normTxt==='function'?normTxt(v):String(v||'').toLowerCase();if(known[k])return known[k];const names=['azul','verde','roxo','rosa','laranja','amarelo','marrom','vermelho','cinza'];let h=0;const t=String(v||'');for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return names[h%names.length]}
 function statusColor(s){return statusColorName(s)}
 function viewBases(){
  if(!S.bases.length)return '<div class="pagehead"><h1>Bases</h1></div><div class="empty">Nenhuma base ainda.</div>';
@@ -3815,10 +3825,11 @@ function selLabel(sel){const o=sel.options[sel.selectedIndex];return o?o.textCon
 function syncSelBtn(sel){const btn=sel._cselBtn;if(!btn)return;
  const label=selLabel(sel);
  btn.querySelector('.csel-label').textContent=label;
- const p=statusPastel(label);
+ let p=statusPastel(label);
+ if(!p&&btn.classList.contains('pill-select')&&label&&typeof selectColorName==='function')p=pastel(selectColorName(label));
  if(p&&(btn.classList.contains('chip-mode')||sel.classList.contains('inline-select'))){
   btn.classList.add('chip-mode');btn.style.background=p[1];btn.style.color=p[0]}
- else if(btn.classList.contains('chip-mode')&&!p){btn.classList.remove('chip-mode');btn.style.background='';btn.style.color=''}
+ else if(btn.classList.contains('chip-mode')&&!p){btn.style.background='';btn.style.color=''}
  btn.disabled=!!sel.disabled;btn.setAttribute('aria-label',sel.getAttribute('aria-label')||sel.title||label)}
 function openSelMenu(sel,btn){
  closePops();
@@ -3849,6 +3860,8 @@ function enhanceSelect(sel){
  if(sel._cselBtn||sel.closest('#csel-menu'))return;
  const btn=document.createElement('button');btn.type='button';btn.className='csel-btn';
  if(sel.classList.contains('inline-select'))btn.classList.add('inline-mode');
+ if(sel.classList.contains('pill-select'))btn.classList.add('chip-mode','pill-select');
+ if(sel.classList.contains('status-select'))btn.classList.add('status-select');
  if(sel.style&&sel.style.background)btn.classList.add('chip-mode');
  btn.innerHTML='<span class="csel-label"></span>'+icon('chevD').replace('<svg','<svg class="csel-chev"');
  sel.classList.add('csel-native');sel.setAttribute('aria-hidden','true');sel.tabIndex=-1;
@@ -4788,9 +4801,13 @@ function relationCell7(it,p){
  const ids=Array.isArray(v)?v:(v?[v]:[]);
  const linked=ids.map(id=>itemById(id)).filter(x=>x&&!isDeleted(x));
  const opts=liveItems().filter(i=>String(i.id)!==String(it.id)&&(!p.relationBaseId||String(i.baseId)===String(p.relationBaseId))&&!ids.map(String).includes(String(i.id)));
+ const MAX=8;
+ const linkHtml=(li,extra)=>'<span class="rel-item'+(extra?' rel-extra':'')+'"><button type="button" class="rel-link" data-action="open-page" data-id="'+esc(li.id)+'" title="Abrir '+esc(li.title||'página')+'"><span class="rel-ic">'+pageIcon(li.icon)+'</span><span class="rel-name">'+esc(li.title||'Sem título')+'</span></button>'+
+  '<button type="button" class="rel-x" data-action7="rel-remove" data-item="'+esc(it.id)+'" data-key="'+esc(p.key)+'" data-to="'+esc(li.id)+'" title="Desligar" aria-label="Desligar '+esc(li.title||'página')+'">'+icon('x')+'</button></span>';
  return '<div class="rel-cell">'+
-  linked.map(li=>'<span class="chip rel-chip"><button type="button" data-action="open-page" data-id="'+esc(li.id)+'" title="Abrir '+esc(li.title||'página')+'">'+esc(li.title||'Sem título')+'</button>'+
-   '<button type="button" class="rel-x" data-action7="rel-remove" data-item="'+esc(it.id)+'" data-key="'+esc(p.key)+'" data-to="'+esc(li.id)+'" title="Desligar" aria-label="Desligar '+esc(li.title||'página')+'">'+icon('x')+'</button></span>').join('')+
+  linked.slice(0,MAX).map(li=>linkHtml(li,false)).join('')+
+  linked.slice(MAX).map(li=>linkHtml(li,true)).join('')+
+  (linked.length>MAX?'<button type="button" class="rel-more" data-rel-more aria-expanded="false" title="Mostrar todos">+ '+(linked.length-MAX)+'</button>':'')+
   '<select data-change="prop-relation-add" data-item="'+esc(it.id)+'" data-key="'+esc(p.key)+'" aria-label="Ligar a outra página"><option value="">+ Ligar...</option>'+
   opts.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.title||'Sem título')+'</option>').join('')+'</select></div>';
 }
@@ -4807,18 +4824,27 @@ function groupValue7(it,base,key){
  const txt=p?propText(it,p):'';
  return txt||'Sem valor';
 }
+function propTypeIcon7(p){
+ const m={title:'Aa',text:'menu',number:'#',date:'cal',select:'chevD',status:'refresh',multi_select:'tag',url:'link',email:'note',phone:'note',checkbox:'check',person:'eye',relation:'arrow',rollup:'layers',formula:'code',created_time:'clock',last_edited_time:'clock'};
+ const ic=m[p.type]||'note';
+ return ic.length<=2?'<span class="th-type-txt">'+ic+'</span>':icon(ic);
+}
+function colWidth7(p){
+ const m={relation:340,status:150,select:130,multi_select:170,url:220,date:140,number:110,checkbox:72,person:150,formula:160,rollup:150,text:180,email:200,phone:150,created_time:140,last_edited_time:140};
+ return m[p.type]||170;
+}
 function baseTable7(base,items,props){
- const head='<thead><tr><th class="th-name">'+icon('page')+' Nome</th>'+
-  props.map(p=>'<th><span class="th-prop" title="'+esc(p.type)+'">'+esc(p.name||p.key)+'</span></th>').join('')+
-  '<th class="th-add"><button type="button" class="th-addbtn" data-action7="base-add-prop" data-id="'+esc(base.id)+'" title="Nova propriedade">'+icon('plus')+'</button></th></tr></thead>';
+ const cols='<colgroup><col style="width:200px">'+props.map(p=>'<col style="width:'+colWidth7(p)+'px">').join('')+'<col style="width:44px"></colgroup>';
+ const head='<thead><tr><th class="th-name"><span class="th-prop"><span class="th-type-txt">Aa</span>Nome</span></th>'+
+  props.map(p=>'<th><span class="th-prop" title="'+esc(p.type)+'">'+propTypeIcon7(p)+esc(p.name||p.key)+'</span></th>').join('')+
+  '<th class="th-add"><button type="button" class="th-addbtn" data-action7="base-add-prop" data-id="'+esc(base.id)+'" title="Nova propriedade" aria-label="Nova propriedade">'+icon('plus')+'</button></th></tr></thead>';
  const row=it=>{
-  const p=statusPastel(itemStatusText(it));
-  return '<tr'+(p?' style="background:'+p[1]+'"':'')+'>'+
-   '<td class="td-name"><span class="row" style="gap:4px"><span class="picon" style="font-size:15px;width:20px">'+pageIcon(it.icon)+'</span>'+
-   '<input class="title-input" data-change7="item-title" data-item="'+esc(it.id)+'" value="'+esc(it.title||'')+'" placeholder="Sem título" aria-label="Nome do item"'+(p?' style="color:'+p[0]+';font-weight:600"':'')+'>'+
-   '<button type="button" class="iconbtn row-open" data-action="open-page" data-id="'+esc(it.id)+'" title="Abrir página">'+icon('ext')+'</button></span></td>'+
+  return '<tr>'+
+   '<td class="td-name"><span class="row td-name-row"><span class="picon">'+pageIcon(it.icon)+'</span>'+
+   '<input class="title-input" data-change7="item-title" data-item="'+esc(it.id)+'" value="'+esc(it.title||'')+'" placeholder="Sem título" aria-label="Nome do item">'+
+   '<button type="button" class="iconbtn row-open" data-action="open-page" data-id="'+esc(it.id)+'" title="Abrir página" aria-label="Abrir página">'+icon('ext')+'</button></span></td>'+
    props.map(pr=>'<td>'+cell7(it,pr)+'</td>').join('')+
-   '<td><button class="iconbtn" data-action="page-menu" data-id="'+esc(it.id)+'" title="Ações">'+icon('dots')+'</button></td></tr>';
+   '<td class="td-actions"><button class="iconbtn" data-action="page-menu" data-id="'+esc(it.id)+'" title="Ações" aria-label="Ações">'+icon('dots')+'</button></td></tr>';
  };
  let rows='';
  if(UI.baseGroup){
@@ -4828,8 +4854,8 @@ function baseTable7(base,items,props){
    '<tr class="group-row"><td colspan="'+(props.length+2)+'">'+esc(g)+' <span class="chip">'+groups[g].length+'</span></td></tr>'+
    groups[g].map(row).join('')).join('');
  }else rows=items.map(row).join('');
- return '<div class="base-table-wrap"><table class="base notion-table">'+head+'<tbody>'+rows+
-  '<tr class="new-row"><td colspan="'+(props.length+2)+'"><button type="button" class="new-row-btn" data-action7="base-add-row" data-id="'+esc(base.id)+'">'+icon('plus')+' Novo item</button></td></tr>'+
+ return '<div class="base-table-wrap"><table class="base notion-table">'+cols+head+'<tbody>'+rows+
+  '<tr class="new-row"><td colspan="'+(props.length+2)+'"><button type="button" class="new-row-btn" data-action7="base-add-row" data-id="'+esc(base.id)+'">'+icon('plus')+' Nova página</button></td></tr>'+
   '</tbody></table></div>';
 }
 function baseCalendar7(base,items){
@@ -6302,6 +6328,94 @@ try{render()}catch(e){}
  .filter-panel>.row,.filter-panel>.row.wrap{margin-top:16px!important;padding-top:14px}
 }
 </style>
-<script src="cloud.js?v=20261218-1415-color"></script>
+
+<style id="lidesigner-notion-table-1430">
+/* Tabela de bases igual Notion: linhas brancas, cor só na pill */
+.base-table-wrap{overflow-x:auto;border-top:1px solid var(--bd);-webkit-overflow-scrolling:touch}
+table.notion-table{border-collapse:collapse;width:100%;table-layout:fixed;background:var(--bg);color:var(--tx);font-size:14px}
+table.notion-table th{font-size:13px;font-weight:500;color:var(--mut);text-align:left;padding:8px 10px;border-bottom:1px solid var(--bd);border-right:1px solid var(--bd);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--bg)}
+table.notion-table th:last-child{border-right:0}
+table.notion-table td{padding:7px 10px;border-bottom:1px solid var(--bd);border-right:1px solid var(--bd);vertical-align:top;background:var(--bg)!important;color:var(--tx);overflow:hidden}
+table.notion-table td:last-child{border-right:0}
+table.notion-table tbody tr{background:var(--bg)!important}
+table.notion-table tbody tr:hover td{background:var(--bg)!important}
+table.notion-table tbody tr:hover{background:rgba(55,53,47,.025)!important}
+html[data-theme="dark"] table.notion-table tbody tr:hover{background:rgba(255,255,255,.03)!important}
+.th-prop{display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.th-prop svg{width:15px;height:15px;flex:none;color:var(--mut)}
+.th-type-txt{font-size:13px;color:var(--mut);flex:none}
+.td-name-row{gap:6px;align-items:flex-start;flex-wrap:nowrap}
+.td-name .picon{font-size:15px;width:20px;flex:none;line-height:1.45}
+table.notion-table .title-input{border:0;background:transparent;font:inherit;font-size:14px;font-weight:500;padding:2px 2px;min-width:0;width:100%;flex:1;color:var(--tx)!important;line-height:1.45}
+table.notion-table .title-input:focus{outline:none;background:var(--hov);border-radius:4px}
+table.notion-table td input,table.notion-table td textarea,table.notion-table td select,table.notion-table td .csel-btn,table.notion-table td .cdate-btn{max-width:100%;min-width:0!important}
+table.notion-table .cell-text{width:100%;border:0;background:transparent;font:inherit;font-size:14px;line-height:1.45;color:var(--tx);resize:none;overflow:hidden;padding:2px 2px;border-radius:4px}
+table.notion-table .cell-text:focus{outline:none;background:var(--hov)}
+table.notion-table td input[type="text"],table.notion-table td input[type="number"],table.notion-table td input[type="url"]{width:100%;border:0;background:transparent;font:inherit;font-size:14px;color:var(--tx);padding:2px;border-radius:4px;text-overflow:ellipsis}
+table.notion-table td input:focus{outline:none;background:var(--hov)}
+/* status/select: pill pastel pequena */
+table.notion-table .csel-btn.pill-select{border:0;border-radius:999px;min-height:24px;padding:2px 9px;font-size:13px;font-weight:500;line-height:1.35;width:auto;max-width:100%}
+table.notion-table .csel-btn.pill-select .csel-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.notion-table .csel-btn.status-select::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+table.notion-table .csel-btn.pill-select .csel-chev{display:none}
+table.notion-table tr:hover .csel-btn.pill-select .csel-chev{display:block;opacity:.55;width:12px;height:12px}
+.chip.status-pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:2px 9px;font-size:13px;font-weight:500;line-height:1.35}
+.status-dot{width:7px;height:7px;border-radius:50%;flex:none}
+/* relação: links inline com ícone, quebrando linha */
+.rel-cell{display:flex;flex-wrap:wrap;align-items:flex-start;gap:3px 12px;min-width:0;line-height:1.5}
+.rel-item{display:inline-flex;align-items:flex-start;gap:2px;max-width:100%}
+.rel-link{display:inline-flex;align-items:flex-start;gap:5px;background:none;border:0;padding:1px 0;font:inherit;font-size:14px;color:var(--tx);cursor:pointer;text-align:left;line-height:1.45}
+.rel-link .rel-ic{flex:none;line-height:1.45}
+.rel-link .rel-ic svg{width:15px;height:15px;vertical-align:-2px}
+.rel-link .rel-name{text-decoration:underline;text-decoration-color:rgba(55,53,47,.28);text-underline-offset:3px;overflow-wrap:anywhere}
+.rel-link:hover .rel-name{text-decoration-color:currentColor}
+.rel-extra{display:none}
+.rel-cell.expanded .rel-extra{display:inline-flex}
+.rel-more{background:none;border:0;padding:1px 2px;font:inherit;font-size:14px;color:var(--mut);cursor:pointer}
+.rel-more:hover{color:var(--tx);background:var(--hov);border-radius:4px}
+.rel-x{opacity:0;background:none;border:0;padding:2px;cursor:pointer;color:var(--mut);display:inline-flex}
+.rel-x svg{width:11px;height:11px}
+.rel-item:hover .rel-x,.rel-x:focus-visible{opacity:.75}
+.rel-cell select.csel-native{display:none!important}
+.rel-cell .csel-btn{opacity:0;border:0;background:transparent;min-height:24px;padding:2px 6px;font-size:13px;color:var(--mut);width:auto}
+table.notion-table tr:hover .rel-cell .csel-btn,.rel-cell:focus-within .csel-btn{opacity:1}
+@media(hover:none){.rel-cell .csel-btn{opacity:.55}.rel-x{opacity:.4}}
+/* URL truncada */
+.cell-url{display:block;min-width:0}
+.cell-url .urllink{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tx);text-decoration:underline;text-decoration-color:rgba(55,53,47,.28);text-underline-offset:3px;font-size:14px;line-height:1.45;padding:2px 0}
+.cell-url .urllink:hover{text-decoration-color:currentColor}
+.cell-url .cell-url-input{display:none}
+.cell-url:focus-within .urllink{display:none}
+.cell-url:focus-within .cell-url-input{display:block}
+/* novo item discreto */
+table.notion-table .new-row td{border-bottom:0;padding:4px 10px}
+table.notion-table .new-row-btn{display:inline-flex;align-items:center;gap:6px;width:auto;text-align:left;padding:6px 6px;color:var(--mut);font-size:14px;border-radius:5px;background:transparent;border:0;cursor:pointer}
+table.notion-table .new-row-btn:hover{background:var(--hov);color:var(--tx)}
+table.notion-table .new-row-btn svg{width:15px;height:15px}
+/* listas/cartões: sem fundo colorido grande */
+.listrow,.pagerow{background:transparent!important;color:var(--tx)}
+.listrow>span,.pagerow>span{color:var(--tx)!important}
+.kcard,.gcard,.bcard{background:var(--bg)!important;color:var(--tx)}
+.kcard strong,.gcard strong,.bcard strong,.kcard .row>span{color:var(--tx)!important}
+.gcard .gbody,.bcard .bbody{background:var(--bg)!important;color:var(--tx)}
+.gcard .gcover{background:var(--bg3)!important}
+.gcard .gcover img{display:block}
+.evcard,.ev-inject{background:var(--bg)!important}
+.listrow.ev-inject{background:transparent!important}
+</style>
+<script>
+(function(){
+ document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-rel-more]');
+  if(!b)return;
+  var cell=b.closest('.rel-cell');if(!cell)return;
+  if(!b.dataset.moreLabel)b.dataset.moreLabel=b.textContent;
+  var open=cell.classList.toggle('expanded');
+  b.setAttribute('aria-expanded',String(open));
+  b.textContent=open?'Mostrar menos':b.dataset.moreLabel;
+ });
+})();
+</script>
+<script src="cloud.js?v=20261218-1430-notiontable"></script>
 </body>
 </html>
