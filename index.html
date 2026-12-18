@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2015-estudos-limpo2">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2030-estudos-limpo3">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2015-estudos-limpo2',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2030-estudos-limpo3',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2015-estudos-limpo2"></script>
+<script src="config.js?v=20261218-2030-estudos-limpo3"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -9307,6 +9307,210 @@ window.LiDesignerEstudosLimpo2={migrate:migrate,counts:counts};
 try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-2015-estudos-limpo2"></script>
+<script id="lidesigner-estudos-limpo3">
+(function(){
+'use strict';
+/* Limpeza final e idempotente da página Estudos.
+   A rodada anterior rodava uma vez e só reconhecia bloco top-level
+   {type:'base',refId}. Na conta real sobrou uma linked view de
+   Matérias (formato aninhado/alternativo e/ou recriada por migração
+   antiga durante o render) e um "Sem título" na Nova fonte com
+   props Nome/Name vazias. Esta camada roda antes E depois das
+   migrações antigas, remove qualquer bloco que renderize tabela de
+   Matérias em Estudos (preservando a menção nas colunas) e manda o
+   item vazio para a lixeira. Só grava quando algo muda. */
+function key(t){var x=String(t==null?'':t).replace(/<[^>]+>/g,' ');
+ x=x.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,' ');
+ return normTxt(x).replace(/\s+/g,' ').trim();}
+function live(){return (S.items||[]).filter(function(i){return !isDeleted(i)})}
+function textOf(v){return String(v||'').replace(/<[^>]+>/g,'').trim()}
+function baseIds(name){return (S.bases||[]).filter(function(b){return key(b.name)===name})
+ .map(function(b){return String(b.id)})}
+function refOf(b){
+ if(!b||typeof b!=='object')return null;
+ var fields=['refId','baseId','databaseId','sourceBaseId','sourceId','targetId','linkedBaseId'];
+ for(var i=0;i<fields.length;i++)if(b[fields[i]]!=null&&b[fields[i]]!=='')return String(b[fields[i]]);
+ return null;
+}
+function isTableBlock(b){
+ if(!b||typeof b!=='object')return false;
+ var type=key(b.type||b.kind||'').replace(/[-_]+/g,' ');
+ if(type==='base mention'||type==='mention'||type==='subpage'||type==='page')return false;
+ return ['base','database','linked view','linkedview','base view','baseview',
+  'database view','view','inline base','base inline'].indexOf(type)>=0;
+}
+function blockBaseName(b){
+ var ref=refOf(b);
+ if(ref){var base=(S.bases||[]).find(function(x){return String(x.id)===ref});
+  if(base)return key(base.name)}
+ return key(b.label||b.title||b.name||b.text||'');
+}
+function cleanBlocks(blocks,state){
+ var out=[];
+ (blocks||[]).forEach(function(b){
+  if(!b||typeof b!=='object'){out.push(b);return}
+  if(isTableBlock(b)){
+   var name=blockBaseName(b);
+   if(name==='materias'){state.changed=true;return}
+   if(name==='nova fonte de dados'){
+    if(state.seenNova){state.changed=true;return}
+    state.seenNova=true;out.push(b);return;
+   }
+   /* Tabela de outra base também não pertence à réplica Estudos. */
+   if(refOf(b)||name){state.changed=true;return}
+  }
+  var copy=b;
+  ['cols','children','blocks'].forEach(function(field){
+   if(!Array.isArray(b[field]))return;
+   if(field==='cols'){
+    var cols=b.cols.map(function(col){
+     if(Array.isArray(col))return cleanBlocks(col,state);
+     if(col&&Array.isArray(col.children)){
+      var kids=cleanBlocks(col.children,state);
+      if(kids.length!==col.children.length){copy=Object.assign({},copy);copy.cols=b.cols.slice()}
+      return Object.assign({},col,{children:kids});
+     }
+     return col;
+    });
+    if(JSON.stringify(cols)!==JSON.stringify(b.cols)){
+     if(copy===b)copy=Object.assign({},b);
+     copy.cols=cols;state.changed=true;
+    }
+   }else{
+    var kids=cleanBlocks(b[field],state);
+    if(kids.length!==b[field].length){
+     if(copy===b)copy=Object.assign({},b);
+     copy[field]=kids;state.changed=true;
+    }
+   }
+  });
+  out.push(copy);
+ });
+ return out;
+}
+function blockHasContent(b){
+ if(!b||typeof b!=='object')return false;
+ if(textOf(b.text)||textOf(b.text2)||b.url)return true;
+ if(!isTableBlock(b)&&(b.refId||b.baseId))return true;
+ if(Array.isArray(b.pageIds)&&b.pageIds.length)return true;
+ return ['cols','children','blocks'].some(function(field){
+  if(!Array.isArray(b[field]))return false;
+  return b[field].some(function(col){
+   var kids=Array.isArray(col)?col:(col&&col.children)||[col];
+   return kids.some(function(c){return c&&(typeof c!=='object'?textOf(c):
+    (c.label||c.refId||c.url||textOf(c.text)))});
+  });
+ });
+}
+function isEmptyUntitled(it){
+ var props=it.props||{};
+ var names=[it.title,props.nome,props.name,props.Nome,props.Name]
+  .map(key).filter(Boolean);
+ if(names.some(function(n){return n!=='sem titulo'&&n!=='untitled'&&n!=='sem nome'}))return false;
+ if(textOf(it.body))return false;
+ if((it.blocks||[]).some(blockHasContent))return false;
+ if((it.tags||[]).length||it.cover||it.date||it.parentId)return false;
+ if(live().some(function(i){return String(i.parentId)===String(it.id)}))return false;
+ if((S.relations||[]).some(function(r){
+  return String(r.fromItemId)===String(it.id)||String(r.toItemId)===String(it.id)}))return false;
+ /* Nome/Name vazios não são conteúdo; demais props padrão também não
+    seguram um item sem título, corpo, bloco ou relação. Relações em
+    props, porém, são conteúdo real. */
+ return !Object.keys(props).some(function(k){
+  var v=props[k];
+  return Array.isArray(v)&&v.length>0;
+ });
+}
+function migrate(){
+ if(!S||!Array.isArray(S.bases)||!Array.isArray(S.items))return false;
+ var novaIds=baseIds('nova fonte de dados');
+ var estudosPages=live().filter(function(i){return key(i.title)==='estudos'});
+ if(!novaIds.length||!estudosPages.length)return false;
+ var now=new Date().toISOString(),changed=false;
+ estudosPages.forEach(function(estudos){
+  var state={changed:false,seenNova:false};
+  var blocks=cleanBlocks(estudos.blocks||[],state);
+  if(!state.seenNova){
+   blocks.push({id:uid(),type:'base',replicaKey:'estudos-v1',
+    refId:(S.bases.find(function(b){return String(b.id)===novaIds[0]})||{}).id,
+    text:'',view:'tabela'});
+   state.changed=true;
+  }
+  if(state.changed){
+   estudos.blocks=blocks;estudos.updatedAt=now;changed=true;
+  }
+ });
+ live().filter(function(i){return novaIds.indexOf(String(i.baseId))>=0})
+  .forEach(function(it){
+   if(isEmptyUntitled(it)){
+    it.deletedAt=now;it.mergedInto=null;it.updatedAt=now;changed=true;
+   }
+  });
+ if(changed){
+  S.settings=S.settings||{};
+  S.settings.estudosLimpo3V1=now;S.settings.updatedAt=now;
+  try{saveNow('local')}catch(e){try{save()}catch(e2){}}
+ }
+ return changed;
+}
+function cleanDom(){
+ try{
+  var estudos=live().find(function(i){return key(i.title)==='estudos'});
+  if(!estudos||String(UI.pageId||'')!==String(estudos.id))return;
+  document.querySelectorAll('.inline-base').forEach(function(wrap){
+   var title=wrap.querySelector('.inline-base-title');
+   var name=key(title?(title.value||title.textContent):'');
+   if(name&&name!=='nova fonte de dados'){
+    var row=wrap.closest('[data-block-row]')||wrap;
+    row.remove();
+   }
+  });
+ }catch(e){}
+}
+function counts(){
+ var estudos=live().find(function(i){return key(i.title)==='estudos'});
+ var names=[];
+ function walk(blocks){
+  (blocks||[]).forEach(function(b){
+   if(!b||typeof b!=='object')return;
+   if(isTableBlock(b))names.push(blockBaseName(b));
+   ['cols','children','blocks'].forEach(function(field){
+    if(Array.isArray(b[field]))b[field].forEach(function(col){
+     walk(Array.isArray(col)?col:(col&&col.children)||[col])});
+   });
+  });
+ }
+ if(estudos)walk(estudos.blocks);
+ var novaIds=baseIds('nova fonte de dados');
+ return{inlineEstudos:names,
+  novaFonte:live().filter(function(i){return novaIds.indexOf(String(i.baseId))>=0}).length};
+}
+var rendering=false;
+var _renderLimpo3=render;
+render=function(){
+ if(rendering){_renderLimpo3();cleanDom();return}
+ rendering=true;
+ try{
+  migrate();
+  _renderLimpo3();
+  /* Migrações antigas rodam dentro do render acima e podem recriar a
+     linked view; limpa de novo e redesenha uma única vez. */
+  if(migrate())_renderLimpo3();
+  cleanDom();
+ }finally{rendering=false}
+};
+if(window.AppState){
+ var _setStateLimpo3=window.AppState.setState;
+ window.AppState.setState=function(st,opts){
+  var r=_setStateLimpo3(st,opts);
+  try{if(migrate())render();else cleanDom()}catch(e){}
+  return r;
+ };
+}
+window.LiDesignerEstudosLimpo3={migrate:migrate,counts:counts,cleanDom:cleanDom};
+try{migrate()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-2030-estudos-limpo3"></script>
 </body>
 </html>
