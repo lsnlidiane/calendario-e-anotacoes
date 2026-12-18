@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261219-0010-escolher-agenda">
+<link rel="manifest" href="manifest.webmanifest?v=20261219-0025-agendas-escondidas">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261219-0010-escolher-agenda',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261219-0025-agendas-escondidas',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261219-0010-escolher-agenda"></script>
+<script src="config.js?v=20261219-0025-agendas-escondidas"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -1875,7 +1875,7 @@ function navOrder(){const o=S.settings.navOrder.filter(id=>NAVS[id]);Object.keys
 function go(view,opts){opts=opts||{};document.body.classList.remove('side-open');const _sc=$('#side-scrim');if(_sc)_sc.hidden=true;
  if(!opts.replace&&(UI.view!==view||(opts.pageId&&opts.pageId!==UI.pageId)))
   UI.history.push({view:UI.view,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme});
- UI.view=view;if(opts.pageId!==undefined)UI.pageId=opts.pageId;if(opts.boardId!==undefined)UI.boardId=opts.boardId;if(opts.theme!==undefined)UI.theme=opts.theme;
+ UI.view=view;UI.calPickOpen=false;if(opts.pageId!==undefined)UI.pageId=opts.pageId;if(opts.boardId!==undefined)UI.boardId=opts.boardId;if(opts.theme!==undefined)UI.theme=opts.theme;
  closeMenu();render();window.scrollTo(0,0)}
 function goBack(){const h=UI.history.pop();if(!h)return;UI.view=h.view;UI.pageId=h.pageId;UI.boardId=h.boardId;UI.theme=h.theme;render();window.scrollTo(0,0)}
 function openPage(id){const it=itemById(id);if(it&&!isDeleted(it))go('pagina',{pageId:id});else if(it)toast('Esta página está na lixeira.')}
@@ -2386,9 +2386,14 @@ function viewCalendar(){
   '<span class="spacer"></span><span class="seg seg-icons">'+[['mes','Mês','cal'],['semana','Semana','week'],['3dias','3 dias','columns'],['dia','Dia','clock']].map(x=>'<button class="'+(v===x[0]?'on':'')+'" data-action="cal-view" data-view="'+x[0]+'" title="'+x[1]+'" aria-label="'+x[1]+'">'+icon(x[2])+'</button>').join('')+'</span></div>'+
    '<div class="row wrap small" style="margin-bottom:12px">'+
   [['events','Eventos','cal'],['tasks','Tarefas','task'],['notes','Anotações','note']].map(x=>'<label class="icon-toggle" title="Mostrar '+x[1].toLowerCase()+'" aria-label="Mostrar '+x[1].toLowerCase()+'"><input type="checkbox" data-change="cal-show" data-key="'+x[0]+'" '+(show[x[0]]!==false?'checked':'')+'>'+icon(x[2])+'</label>').join('')+
-  (S.calendars||[]).filter(c=>calendarColors(c)).map(c=>{const on=calendarVisible(c.id);const cor=calendarColors(c)[1];
-   return '<button type="button" class="gcal-legend'+(on?'':' off')+'" data-action="cal-toggle" data-id="'+esc(c.id)+'" aria-pressed="'+on+'" title="'+(on?'Ocultar':'Mostrar')+' '+esc(c.name||'Calendário')+'"><span class="gcal-dot" style="'+(on?'background:'+cor:'background:transparent;border:2px solid '+cor)+'"></span>'+esc(c.name||'Calendário')+'</button>'}).join('')+
-  ((S.settings.hiddenCalendars||[]).length?'<button type="button" class="gcal-legend gcal-all" data-action="cal-show-all" title="Mostrar todas as agendas">mostrar todas</button>':'')+'</div>'+
+  (()=>{const cals=(S.calendars||[]).filter(c=>calendarColors(c));if(!cals.length)return '';
+   const vis=cals.filter(c=>calendarVisible(c.id)).length;
+   return '<button type="button" class="gcal-pick-btn'+(UI.calPickOpen?' on':'')+'" data-action="cal-pick-toggle" aria-expanded="'+!!UI.calPickOpen+'" title="Escolher quais agendas ver">'+icon('eye')+'<span>Agendas</span>'+(vis<cals.length?'<span class="gcal-pick-count">'+vis+'/'+cals.length+'</span>':'')+icon('chevD','gcal-pick-chev')+'</button>'})()+'</div>'+
+  (UI.calPickOpen?'<div class="gcal-pick-panel"><div class="row wrap" style="margin-bottom:6px"><span class="small mut">Agendas visíveis</span><span class="spacer"></span>'+
+   '<button type="button" class="gcal-legend gcal-all" data-action="cal-show-all">mostrar todas</button>'+
+   '<button type="button" class="gcal-legend gcal-all" data-action="cal-hide-all">ocultar todas</button></div>'+
+   '<div class="gcal-pick-list">'+(S.calendars||[]).filter(c=>calendarColors(c)).map(c=>{const on=calendarVisible(c.id);const cor=calendarColors(c)[1];
+    return '<button type="button" class="gcal-pick-row'+(on?'':' off')+'" data-action="cal-toggle" data-id="'+esc(c.id)+'" aria-pressed="'+on+'" title="'+(on?'Ocultar':'Mostrar')+' '+esc(c.name||'Calendário')+'"><span class="gcal-dot" style="'+(on?'background:'+cor:'background:transparent;border:2px solid '+cor)+'"></span><span class="gcal-pick-name">'+esc(c.name||'Calendário')+'</span>'+(on?icon('check','gcal-pick-check'):'')+'</button>'}).join('')+'</div></div>':'')+
   '<div class="calwrap">'+calGridHtml(UI.calCursor,v,false)+'</div>'+
   '<p class="small mut" style="margin-top:12px">Clique em um dia para criar nota, tarefa ou evento. Clique em um item para editar.</p>';
 }
@@ -3113,6 +3118,8 @@ document.addEventListener('click',e=>{
    if(hid.has(String(id)))hid.delete(String(id));else hid.add(String(id));
    S.settings.hiddenCalendars=[...hid];save();render();break}
   case 'cal-show-all':S.settings.hiddenCalendars=[];save();render();break;
+  case 'cal-hide-all':S.settings.hiddenCalendars=(S.calendars||[]).map(c=>String(c.id));save();render();break;
+  case 'cal-pick-toggle':UI.calPickOpen=!UI.calPickOpen;render();break;
   case 'cal-today':UI.calCursor=new Date();render();break;
   case 'cal-nav':{const d=Number(el.dataset.dir),v=S.settings.calendarView;
    UI.calCursor=v==='mes'?new Date(UI.calCursor.getFullYear(),UI.calCursor.getMonth()+d,1):addDays(UI.calCursor,d*(v==='dia'?1:v==='3dias'?3:7));render();break}
@@ -10880,7 +10887,21 @@ button.gcal-legend:hover{background:var(--hov);color:var(--tx)}
 button.gcal-legend.off{opacity:.5}
 button.gcal-legend .gcal-dot{box-sizing:border-box}
 button.gcal-all{text-decoration:underline;text-underline-offset:2px}
+.gcal-pick-btn{display:inline-flex;align-items:center;gap:5px;cursor:pointer;padding:5px 9px;margin-left:6px;border-radius:6px;color:var(--mut);font:inherit}
+.gcal-pick-btn:hover,.gcal-pick-btn.on{background:var(--hov);color:var(--tx)}
+.gcal-pick-btn svg{width:15px;height:15px}
+.gcal-pick-btn .gcal-pick-chev{width:12px;height:12px;transition:transform .15s}
+.gcal-pick-btn.on .gcal-pick-chev{transform:rotate(180deg)}
+.gcal-pick-count{font-size:11px;background:var(--bg3);border-radius:999px;padding:0 6px;color:var(--tx)}
+.gcal-pick-panel{border:1px solid var(--bd);border-radius:8px;background:var(--bg2,var(--bg));padding:10px 12px;margin-bottom:12px}
+.gcal-pick-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:2px 14px}
+.gcal-pick-row{display:flex;align-items:center;gap:7px;cursor:pointer;padding:5px 7px;border-radius:6px;color:var(--tx);font:inherit;text-align:left;min-width:0}
+.gcal-pick-row:hover{background:var(--hov)}
+.gcal-pick-row.off{opacity:.5}
+.gcal-pick-row .gcal-dot{margin:0;box-sizing:border-box;flex:none}
+.gcal-pick-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcal-pick-check{width:14px;height:14px;flex:none;color:var(--mut)}
 </style>
-<script src="cloud.js?v=20261219-0010-escolher-agenda"></script>
+<script src="cloud.js?v=20261219-0025-agendas-escondidas"></script>
 </body>
 </html>

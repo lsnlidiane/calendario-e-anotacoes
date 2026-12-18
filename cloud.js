@@ -2631,7 +2631,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261219-0010-escolher-agenda'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261219-0025-agendas-escondidas'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
