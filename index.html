@@ -1426,7 +1426,7 @@ const ICON_PATHS={
  leaf:'M5 19C5 10 12 4 20 4c0 9-5 15-13 15M5 19c3-6 7-10 11-12',code:'M8 6l-6 6 6 6M16 6l6 6-6 6',
  image:'M4 5h16v14H4zM4 16l5-5 3 3 4-4 4 4M9 9h.01',calendar:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
  bell:'M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 0 0 4 0',inbox:'M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h6l1 2h4l1-2h6',
- share:'M12 3v13M7 8l5-5 5 5M5 13v7h14v-7',menu:'M4 7h16M4 12h16M4 17h16',panel:'M4 4h16v16H4zM9 4v16',sort:'M7 4v13M4 7l3-3 3 3M17 20V7M14 17l3 3 3-3',group:'M4 6h16M4 12h10M4 18h13',sliders:'M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1M16 5v4M10 10v4M18 15v4'};
+ share:'M12 3v13M7 8l5-5 5 5M5 13v7h14v-7',menu:'M4 7h16M4 12h16M4 17h16',panel:'M4 4h16v16H4zM9 4v16',sort:'M7 4v13M4 7l3-3 3 3M17 20V7M14 17l3 3 3-3',group:'M4 6h16M4 12h10M4 18h13',sliders:'M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1M16 5v4M10 10v4M18 15v4',list:'M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01',columns:'M4 4h4v16H4zM10 4h4v16h-4zM16 4h4v16h-4z',week:'M4 5h16v16H4zM4 10h16M9.3 10v11M14.7 10v11M8 3v4M16 3v4',gallery:'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',layers:'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5'};
 const NAV_ICON={inicio:'home',notas:'page',calendario:'cal',revisoes:'refresh',tarefas:'task',bases:'base',quadros:'board',grafo:'graph',temas:'tag'};
 function icon(name,cls){const p=ICON_PATHS[name]||ICON_PATHS.page;return '<svg class="'+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+p+'"/></svg>'}
 function pageIcon(ic){if(!ic)return icon('page');if(typeof ic==='string'&&ic.startsWith('line:'))return icon(ic.slice(5));return '<span>'+esc(ic)+'</span>'}
@@ -1671,7 +1671,7 @@ function viewInbox(){const list=liveInbox().slice().sort((a,b)=>String(b.created
   (list.length?list.map(c=>'<div class="listrow inbox-row"><span class="picon" style="font-size:16px;width:22px">'+icon('inbox')+'</span>'+
    '<span style="flex:1;min-width:0"><span style="white-space:pre-wrap">'+esc(c.text)+'</span><br><span class="small mut">'+esc(fmtDate(c.createdAt))+(fmtTime(c.createdAt)?' · '+fmtTime(c.createdAt):'')+'</span> '+
    (c.tags||[]).map(t=>'<span class="themechip" data-action="open-theme" data-name="'+esc(t)+'">@'+esc(t)+'</span>').join(' ')+'</span>'+
-   '<button class="btn sm" data-action="inbox-categorize" data-id="'+c.id+'">Categorizar</button>'+
+   '<button class="btn sm" data-action="inbox-categorize" data-id="'+c.id+'" title="Categorizar" aria-label="Categorizar">'+icon('tag')+'</button>'+
    '<button class="iconbtn" data-action="inbox-delete" data-id="'+c.id+'" title="Apagar (vai para a lixeira)">'+icon('trash')+'</button></div>').join('')
   :'<div class="empty">Caixa de entrada vazia. Capture algo com Alt+C.</div>')}
 function inboxCategorizeModal(c){if(!c)return;const firstLine=String(c.text||'').split('\n')[0].slice(0,120);
@@ -2000,13 +2000,13 @@ function viewHome(){
  if(overdue.length)hoje+='<div class="small" style="color:var(--danger);font-weight:700;margin:4px 8px">Atrasadas</div>'+overdue.slice(0,5).map(t=>taskRow(t)).join('');
  hoje+=evs.map(eventRow).join('')+tks.map(i=>taskRow(i.task)).join('')+nts.map(i=>noteRow(i.item)).join('');
  if(!hoje)hoje='<p class="mut small" style="padding:0 8px">Nada para hoje. Aproveite o dia.</p>';
- hoje+='<div class="row wrap" style="margin-top:10px"><button class="btn sm" data-action="new-page-menu">'+icon('plus')+'Nota</button><button class="btn sm" data-action="new-task">'+icon('plus')+'Tarefa</button><button class="btn sm" data-action="new-event">'+icon('plus')+'Evento</button><button class="btn sm" data-action="capture-open">'+icon('inbox')+'Capturar</button></div>';
+ hoje+='<div class="row wrap" style="margin-top:10px"><button class="iconbtn" data-action="new-page-menu" title="Nova nota" aria-label="Nova nota">'+icon('page')+'</button><button class="iconbtn" data-action="new-task" title="Nova tarefa" aria-label="Nova tarefa">'+icon('task')+'</button><button class="iconbtn" data-action="new-event" title="Novo evento" aria-label="Novo evento">'+icon('cal')+'</button><button class="iconbtn" data-action="capture-open" title="Captura rápida" aria-label="Captura rápida">'+icon('inbox')+'</button></div>';
  const hv=S.settings.homeCalView||'3dias';
  const cal='<div class="row wrap" style="margin-bottom:8px"><strong class="capfirst">'+esc(calTitle(UI.homeCalCursor,hv))+'</strong><span class="spacer"></span>'+
-  '<button class="iconbtn" data-action="home-cal-nav" data-dir="-1">'+icon('chevL')+'</button><button class="btn sm" data-action="home-cal-today">Hoje</button><button class="iconbtn" data-action="home-cal-nav" data-dir="1">'+icon('chevR')+'</button>'+
-  '<span class="seg">'+[['3dias','3 dias'],['semana','Semana'],['mes','Mês']].map(v=>'<button class="'+(hv===v[0]?'on':'')+'" data-action="home-cal-view" data-view="'+v[0]+'">'+v[1]+'</button>').join('')+'</span></div>'+
+   '<button class="iconbtn" data-action="home-cal-nav" data-dir="-1" title="Anterior" aria-label="Anterior">'+icon('chevL')+'</button><button class="iconbtn" data-action="home-cal-today" title="Hoje" aria-label="Hoje">'+icon('target')+'</button><button class="iconbtn" data-action="home-cal-nav" data-dir="1" title="Próximo" aria-label="Próximo">'+icon('chevR')+'</button>'+
+  '<span class="seg seg-icons">'+[['3dias','3 dias','columns'],['semana','Semana','week'],['mes','Mês','cal']].map(v=>'<button class="'+(hv===v[0]?'on':'')+'" data-action="home-cal-view" data-view="'+v[0]+'" title="'+v[1]+'" aria-label="'+v[1]+'">'+icon(v[2])+'</button>').join('')+'</span></div>'+
   calGridHtml(UI.homeCalCursor,hv,true)+
-  '<div class="row wrap" style="margin-top:10px"><button class="btn sm" data-action="new-page-menu">'+icon('plus')+'Nota</button><button class="btn sm" data-action="new-task">'+icon('plus')+'Tarefa</button><button class="btn sm" data-action="new-event">'+icon('plus')+'Evento</button></div>';
+   '<div class="row wrap" style="margin-top:10px"><button class="iconbtn" data-action="new-page-menu" title="Nova nota" aria-label="Nova nota">'+icon('page')+'</button><button class="iconbtn" data-action="new-task" title="Nova tarefa" aria-label="Nova tarefa">'+icon('task')+'</button><button class="iconbtn" data-action="new-event" title="Novo evento" aria-label="Novo evento">'+icon('cal')+'</button></div>';
  const upcoming=calItems(t0,addDays(t0,30)).filter(i=>todayStr(i.date)!==todayStr()).slice(0,8);
  const prazos=upcoming.length?upcoming.map(ci=>ci.kind==='task'?taskRow(ci.task):ci.kind==='event'?eventRow(ci):noteRow(ci.item)).join(''):'<p class="mut small" style="padding:0 8px">Nenhum prazo nos próximos 30 dias.</p>';
  const acessos=(quickLinks().length?'':'<p class="mut small" style="padding:0 8px">Nenhum acesso rápido ainda. Adicione os seus.</p>')+'<div class="qlinks">'+quickLinks().map(q=>{let host='';try{host=new URL(q.url).hostname.replace(/^www\./,'')}catch(e){host=q.url}return '<div class="row" style="min-width:0"><a class="qlink" href="'+esc(q.url)+'" target="_blank" rel="noopener" style="flex:1;text-decoration:none">'+faviconHtml(q.url)+'<span style="flex:1;min-width:0"><span class="qname">'+esc(q.name)+'</span><span class="qsub">'+esc(host)+'</span></span></a><button class="iconbtn" style="width:28px;height:28px" data-action="ql-remove" data-id="'+q.id+'" title="Remover acesso">'+icon('x')+'</button></div>'}).join('')+'</div>'+
@@ -2022,7 +2022,7 @@ function viewHome(){
  const secs=order.filter(id=>!hidden.includes(id)).map(id=>homeSection(id,content[id],id==='revisoes'||id==='sugestoes')).join('');
  const hiddenBar=hidden.length?'<div class="row wrap" style="margin-top:26px"><span class="small mut">Seções ocultas:</span>'+hidden.map(id=>'<button class="chip" data-action="sec-show" data-id="'+id+'" style="cursor:pointer">'+icon('eye')+' '+esc(HOME_SECTIONS[id]||id)+'</button>').join('')+'</div>':'';
  const resumo=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
- return '<div class="home-head"><div class="home-head-text"><h1>'+esc(saudacao())+'</h1><p class="mut capfirst home-resumo">'+esc(resumo)+'</p></div><div class="home-head-actions"><button class="btn home-inbox" data-action="inbox-open">'+icon('inbox')+'Caixa de entrada'+(liveInbox().length?' ('+liveInbox().length+')':'')+'</button><button class="btn primary" data-action="new-page-menu">'+icon('page')+'Nova página</button></div></div>'+
+ return '<div class="home-head"><div class="home-head-text"><h1>'+esc(saudacao())+'</h1><p class="mut capfirst home-resumo">'+esc(resumo)+'</p></div><div class="home-head-actions"><button class="iconbtn home-inbox" data-action="inbox-open" title="Caixa de entrada" aria-label="Caixa de entrada">'+icon('inbox')+(liveInbox().length?'<span class="count-badge">'+liveInbox().length+'</span>':'')+'</button><button class="iconbtn create-plus" data-action="new-page-menu" title="Nova página" aria-label="Nova página">'+icon('plus')+'</button></div></div>'+
   '<div class="home-grid">'+secs+'</div>'+hiddenBar+
   '';
 }
@@ -2061,7 +2061,7 @@ function viewPages(){
   '<div><label>Status</label><select data-change="pages-status"><option value="">Todos os status</option>'+statuses.map(x=>'<option '+(UI.pagesStatus===x?'selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></div>'+
   '<div><label>Etiqueta / tema @</label><select data-change="pages-tag"><option value="">Todas</option>'+tags.map(x=>'<option '+(UI.pagesTag===x?'selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></div>'+
   '<div><label>Ordenar por</label><select data-change="pages-sort">'+[['atualizadas','Editadas recentemente'],['titulo','Título'],['data','Data'],['criadas','Criadas recentemente']].map(v=>'<option value="'+v[0]+'" '+(UI.pagesSort===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></div>'+
-  '</div><div class="row wrap" style="margin-top:12px"><span class="small mut">'+list.length+' página(s)</span><span class="spacer"></span><button class="btn sm" data-action="pages-filter-clear">Limpar filtros</button></div></div>':'';
+  '</div><div class="row wrap" style="margin-top:12px"><span class="small mut">'+list.length+' página(s)</span><span class="spacer"></span><button class="btn sm" data-action="pages-filter-clear" title="Limpar filtros" aria-label="Limpar filtros">'+icon('x')+'</button></div></div>':'';
  const rows=list.map(it=>{
   const st=itemStatusText(it);const sp=statusPastel(st);
   const p=sp||pastel(it.bgColor||it.color),pt=sp||pastel(it.textColor);
@@ -2076,9 +2076,9 @@ function viewPages(){
    '<select class="inline-select" data-change="page-status" data-item="'+it.id+'" title="Status" onclick="event.stopPropagation()" '+(sp?'style="background:'+sp[1]+';color:'+sp[0]+';font-weight:600"':'')+'><option value="">Sem status</option>'+[...new Set(statusOpts)].map(o=>'<option '+(o===st?'selected':'')+' value="'+esc(o)+'">'+esc(o)+'</option>').join('')+'</select>'+
    '<input class="inline-select" type="date" data-change="item-date" data-item="'+it.id+'" value="'+esc(String(itemDate(it)||'').slice(0,10))+'" title="Data" onclick="event.stopPropagation()">'+
    '<button class="iconbtn" data-action="page-menu" data-id="'+it.id+'" title="Ações">'+icon('dots')+'</button></div>'}).join('');
- return '<div class="pagehead"><h1>Páginas</h1><span class="spacer"></span><button class="btn primary" data-action="new-page-menu">'+icon('plus')+'Nova página</button></div>'+
+ return '<div class="pagehead"><h1>Páginas</h1><span class="spacer"></span><button class="iconbtn create-plus" data-action="new-page-menu" title="Nova página" aria-label="Nova página">'+icon('plus')+'</button></div>'+
   '<div class="row wrap" style="margin-bottom:14px"><div class="searchbox" style="flex:1;min-width:200px">'+icon('search')+'<input id="pages-search" placeholder="Buscar por título, texto, @tema ou #tag..." value="'+esc(UI.pagesSearch)+'"></div>'+
-  '<button class="btn" data-action="pages-filter-toggle">'+icon('filter')+'Filtrar'+(active?' · '+active:'')+'</button></div>'+panel+
+   '<button class="iconbtn" data-action="pages-filter-toggle" title="Filtrar" aria-label="Filtrar">'+icon('filter')+(active?'<span class="count-badge">'+active+'</span>':'')+'</button></div>'+panel+
   '<div class="section-label">Todas as páginas</div>'+(rows||'<div class="empty">Nenhuma página encontrada.</div>');
 }
 function pageMenu(id,x,y){
@@ -2196,7 +2196,7 @@ function blockHtml(it,b,idx){
    inner=isImg?'<div class="fileblock"><img src="'+esc(b.url)+'" alt="'+esc(b.text||'Imagem')+'"></div>'
     :'<div class="fileblock">'+icon('upload')+'<a href="'+esc(b.url||'#')+'" target="_blank" rel="noopener" style="flex:1">'+esc(b.text||b.url||'Arquivo')+'</a>'+icon('ext')+'</div>';break}
   case 'quadro':{const bd=S.boards.find(x=>String(x.id)===String(b.refId));
-   inner=bd?'<div class="livebox"><h4>'+esc(bd.name||'Quadro')+'</h4><div class="bprev" style="position:relative;height:140px;overflow:hidden">'+boardPreview(bd)+'</div><button class="btn sm" data-action="board-open" data-id="'+bd.id+'" style="margin-top:8px">Abrir quadro</button></div>':'<div class="livebox mut">Quadro removido</div>';break}
+   inner=bd?'<div class="livebox"><h4>'+esc(bd.name||'Quadro')+'</h4><div class="bprev" style="position:relative;height:140px;overflow:hidden">'+boardPreview(bd)+'</div><button class="btn sm" data-action="board-open" data-id="'+bd.id+'" style="margin-top:8px" title="Abrir quadro" aria-label="Abrir quadro">'+icon('ext')+'</button></div>':'<div class="livebox mut">Quadro removido</div>';break}
   default:inner=ce('',b.type==='h1'||b.type==='h2'||b.type==='h3'?'Título':'Escreva, ou digite / para blocos');
  }
  return '<div class="block b-'+esc(b.type)+(b.type==='toggle'&&b.open?' open':'')+'" data-block-row="'+b.id+'">'+tools+inner+'</div>';
@@ -2261,12 +2261,12 @@ function blockMenu(itemId,blockId,x,y){
 function viewCalendar(){
  const v=S.settings.calendarView||'mes';const show=S.settings.calendarShow;
  return '<div class="pagehead"><h1 class="capfirst">'+esc(calTitle(UI.calCursor,v))+'</h1><span class="spacer"></span>'+
-  '<button class="btn" data-action="new-event">'+icon('plus')+'Evento</button><button class="btn" data-action="new-task">'+icon('plus')+'Tarefa</button><button class="btn primary" data-action="new-page-menu">'+icon('plus')+'Nota</button></div>'+
+   '<button class="iconbtn" data-action="new-event" title="Novo evento" aria-label="Novo evento">'+icon('cal')+'</button><button class="iconbtn" data-action="new-task" title="Nova tarefa" aria-label="Nova tarefa">'+icon('task')+'</button><button class="iconbtn create-plus" data-action="new-page-menu" title="Nova nota" aria-label="Nova nota">'+icon('plus')+'</button></div>'+
   '<div class="row wrap" style="margin-bottom:14px"><span class="small mut">Calendário</span>'+
-  '<button class="iconbtn" data-action="cal-nav" data-dir="-1">'+icon('chevL')+'</button><button class="btn sm" data-action="cal-today">Hoje</button><button class="iconbtn" data-action="cal-nav" data-dir="1">'+icon('chevR')+'</button>'+
-  '<span class="spacer"></span><span class="seg">'+[['mes','Mês'],['semana','Semana'],['3dias','3 dias'],['dia','Dia']].map(x=>'<button class="'+(v===x[0]?'on':'')+'" data-action="cal-view" data-view="'+x[0]+'">'+x[1]+'</button>').join('')+'</span></div>'+
-  '<div class="row wrap small" style="margin-bottom:12px"><span class="mut">Mostrar:</span>'+
-  [['events','Eventos'],['tasks','Tarefas'],['notes','Anotações']].map(x=>'<label class="row" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="cal-show" data-key="'+x[0]+'" '+(show[x[0]]!==false?'checked':'')+'>'+x[1]+'</label>').join('')+'</div>'+
+   '<button class="iconbtn" data-action="cal-nav" data-dir="-1" title="Anterior" aria-label="Anterior">'+icon('chevL')+'</button><button class="iconbtn" data-action="cal-today" title="Hoje" aria-label="Hoje">'+icon('target')+'</button><button class="iconbtn" data-action="cal-nav" data-dir="1" title="Próximo" aria-label="Próximo">'+icon('chevR')+'</button>'+
+  '<span class="spacer"></span><span class="seg seg-icons">'+[['mes','Mês','cal'],['semana','Semana','week'],['3dias','3 dias','columns'],['dia','Dia','clock']].map(x=>'<button class="'+(v===x[0]?'on':'')+'" data-action="cal-view" data-view="'+x[0]+'" title="'+x[1]+'" aria-label="'+x[1]+'">'+icon(x[2])+'</button>').join('')+'</span></div>'+
+   '<div class="row wrap small" style="margin-bottom:12px">'+
+  [['events','Eventos','cal'],['tasks','Tarefas','task'],['notes','Anotações','note']].map(x=>'<label class="icon-toggle" title="Mostrar '+x[1].toLowerCase()+'" aria-label="Mostrar '+x[1].toLowerCase()+'"><input type="checkbox" data-change="cal-show" data-key="'+x[0]+'" '+(show[x[0]]!==false?'checked':'')+'>'+icon(x[2])+'</label>').join('')+'</div>'+
   '<div class="calwrap">'+calGridHtml(UI.calCursor,v,false)+'</div>'+
   '<p class="small mut" style="margin-top:12px">Clique em um dia para criar nota, tarefa ou evento. Clique em um item para editar.</p>';
 }
@@ -2330,9 +2330,8 @@ function viewTasks(){
   const orphans=liveTasks().filter(t=>!S.taskLists.some(l=>l.id===t.listId));
   if(orphans.length)body+='<h2 style="font-size:17px;margin:22px 0 8px">Outras</h2>'+orphans.map(t=>taskRow(t)).join('');
  }
- return '<div class="pagehead"><h1>Tarefas</h1><span class="spacer"></span><span class="seg"><button class="'+(mode==='lista'?'on':'')+'" data-action="tasks-mode" data-mode="lista">Lista</button><button class="'+(mode==='kanban'?'on':'')+'" data-action="tasks-mode" data-mode="kanban">Kanban</button></span>'+
-  '<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button></div>'+
-  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary icon-only" data-action="task-quick-add" title="Adicionar tarefa" aria-label="Adicionar tarefa">'+icon('plus')+'</button></div>'+body;
+ return '<div class="pagehead tasks-head"><h1>Tarefas</h1><span class="spacer"></span><span class="seg seg-icons"><button class="'+(mode==='lista'?'on':'')+'" data-action="tasks-mode" data-mode="lista" title="Lista" aria-label="Lista">'+icon('list')+'</button><button class="'+(mode==='kanban'?'on':'')+'" data-action="tasks-mode" data-mode="kanban" title="Kanban" aria-label="Kanban">'+icon('columns')+'</button></span>'+
+  '<button class="iconbtn create-plus" data-action8="create-menu" title="Criar" aria-label="Criar tarefa ou evento" aria-haspopup="menu">'+icon('plus')+'</button></div>'+body;
 }
 /* ============ Bases ============ */
 function baseCell(it,p){
@@ -2397,13 +2396,13 @@ function viewBases(){
  const statusOpts=[...new Set(liveItems().filter(i=>String(i.baseId)===String(base.id)).map(itemStatusText).filter(Boolean))];
  const savedTabs=(base.views||[]).length?'<div class="view-tabs" style="margin-bottom:12px">'+base.views.map(v=>'<button class="view-tab'+(String(UI.baseSavedView)===String(v.id)?' on':'')+'" data-action="base-saved-view" data-id="'+v.id+'">'+esc(v.name||v.type)+'</button>').join('')+'<button class="view-tab" data-action="base-view-save">+ Salvar visualização</button></div>':'';
  return '<div class="pagehead"><h1>Bases</h1><span class="spacer"></span><button class="btn" data-action="base-new">'+icon('plus')+'Nova base</button><button class="btn" data-action="base-template-menu" data-id="'+base.id+'">'+icon('copy')+'Modelos</button><button class="btn" data-action="base-config" data-id="'+base.id+'">'+icon('gear')+'Editar base</button><button class="btn primary" data-action="base-new-item" data-id="'+base.id+'">'+icon('plus')+'Novo item</button></div>'+savedTabs+
-  '<div class="row wrap" style="margin-bottom:14px"><button class="btn" data-action="base-filter-toggle">'+icon('filter')+'Filtrar · '+esc(base.name)+'</button>'+
+  '<div class="row wrap" style="margin-bottom:14px"><button class="btn" data-action="base-filter-toggle" title="Filtrar" aria-label="Filtrar">'+icon('filter')+'</button>'+
   '<div class="searchbox" style="flex:1;min-width:180px">'+icon('search')+'<input id="base-search" placeholder="Buscar nesta base..." value="'+esc(UI.baseSearch)+'"></div>'+
   '<span class="seg">'+[['tabela','Tabela'],['lista','Lista'],['quadro','Quadro'],['galeria','Galeria']].map(v=>'<button class="'+(UI.baseView===v[0]?'on':'')+'" data-action="base-view" data-view="'+v[0]+'">'+v[1]+'</button>').join('')+'</span></div>'+
   (UI.baseFilterOpen?'<div class="filter-panel"><div class="section-label" style="margin-top:0">Base</div><div class="row wrap">'+S.bases.map(b=>'<button class="chip" data-action="base-select" data-id="'+b.id+'" style="cursor:pointer;padding:5px 12px;'+(String(b.id)===String(base.id)?'background:var(--acc);color:var(--onacc)':'')+'">'+esc(b.name)+' · '+liveItems().filter(i=>String(i.baseId)===String(b.id)).length+'</button>').join('')+'</div>'+
    '<div class="filter-grid" style="margin-top:14px"><div><label>Status</label><select data-change="base-status"><option value="">Todos os status</option>'+statusOpts.map(x=>'<option '+(UI.baseStatus===x?'selected':'')+' value="'+esc(x)+'">'+esc(x)+'</option>').join('')+'</select></div>'+
    '<div><label>Visualização</label><select data-change="base-view-select">'+[['tabela','Tabela'],['lista','Lista'],['quadro','Quadro'],['galeria','Galeria']].map(v=>'<option value="'+v[0]+'" '+(UI.baseView===v[0]?'selected':'')+'>'+v[1]+'</option>').join('')+'</select></div></div>'+
-   '<div class="row wrap" style="margin-top:12px"><button class="btn sm" data-action="base-config" data-id="'+base.id+'">'+icon('gear')+'Propriedades e visualizações</button><span class="spacer"></span><button class="btn sm" data-action="base-filter-clear">Limpar filtros</button></div></div>':'')+
+   '<div class="row wrap" style="margin-top:12px"><button class="btn sm" data-action="base-config" data-id="'+base.id+'">'+icon('gear')+'Propriedades e visualizações</button><span class="spacer"></span><button class="btn sm" data-action="base-filter-clear" title="Limpar filtros" aria-label="Limpar filtros">'+icon('x')+'</button></div></div>':'')+
   '<h2 style="font-size:19px;margin-bottom:12px">'+esc(base.name)+' <span class="chip">'+items.length+' itens</span></h2>'+body;
 }
 function propText(it,p){
@@ -2478,7 +2477,7 @@ function viewGraph(){
  const g=S.settings.graph;
  const local=g.local&&UI.pageId?' · local':'';
  return '<div class="pagehead"><h1>Mapa de conexões'+local+'</h1><span class="spacer"></span><div class="searchbox" style="min-width:200px">'+icon('search')+'<input id="graph-search" placeholder="Buscar no grafo..." value="'+esc(UI.graphSearch)+'"></div></div>'+
-  '<div class="graph-layout"><div id="graphwrap"><canvas id="graph"></canvas><div class="graph-tools"><button data-action="graph-zoom" data-dir="1" title="Aproximar">+</button><button data-action="graph-zoom" data-dir="-1" title="Afastar">−</button><button data-action="graph-reset" title="Recentralizar">◎</button></div></div>'+
+  '<div class="graph-layout"><div id="graphwrap"><canvas id="graph"></canvas><div class="graph-tools"><button data-action="graph-zoom" data-dir="1" title="Aproximar">+</button><button data-action="graph-zoom" data-dir="-1" title="Afastar">−</button><button data-action="graph-reset" title="Recentralizar" aria-label="Recentralizar">'+icon('target')+'</button></div></div>'+
   '<aside class="graph-panel"><h3>Ajustes</h3>'+
   '<label>Força de repulsão · '+Number(g.force).toFixed(1)+'</label><input type="range" min="0.2" max="2.5" step="0.1" value="'+g.force+'" data-change="graph-setting" data-key="force">'+
   '<label>Distância das ligações · '+g.distance+'</label><input type="range" min="60" max="240" step="10" value="'+g.distance+'" data-change="graph-setting" data-key="distance">'+
@@ -2589,7 +2588,7 @@ function viewBoard(){
   const sp=card?statusPastel(itemStatusText(card)):null;const ep=sp||p;
   return '<div class="belem'+(UI.boardSel===e.id?' sel':'')+'" data-belem="'+e.id+'" style="left:'+(e.x||0)+'px;top:'+(e.y||0)+'px;width:'+(e.w||150)+'px;min-height:'+(e.h||80)+'px;background:'+(e.kind==='texto'?'transparent':ep?ep[1]:'var(--bg)')+';color:'+(ep?ep[0]:'var(--tx)')+';'+(e.kind==='forma'?'border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;':'')+(e.kind==='cartao'?'border:1px solid var(--bd2);':'')+'">'+
    '<div contenteditable="true" data-belem-text="'+e.id+'" style="outline:none;min-height:20px">'+esc(txt)+'</div>'+
-   (card?'<button class="btn sm" data-action="open-page" data-id="'+card.id+'" style="margin-top:6px">Abrir página</button>':'')+
+   (card?'<button class="btn sm" data-action="open-page" data-id="'+card.id+'" style="margin-top:6px" title="Abrir página" aria-label="Abrir página">'+icon('ext')+'</button>':'')+
    '<button class="bdel" data-action="board-del-elem" data-id="'+e.id+'" title="Excluir elemento">'+icon('x')+'</button></div>'}).join('');
  const mode=UI.boardMode||'select';
  return '<div class="pagehead"><button class="btn sm" data-action="nav" data-view="quadros">‹ Quadros</button><input id="board-name" value="'+esc(b.name||'')+'" style="font-size:22px;font-weight:700;border-color:transparent;padding:2px 6px;min-width:220px" data-change="board-name" data-id="'+b.id+'"><span class="spacer"></span>'+
@@ -2600,8 +2599,8 @@ function viewBoard(){
   '<button class="btn sm icon-only" data-action="board-add" data-kind="forma" title="Forma" aria-label="Forma">'+icon('plus')+'</button><button class="btn sm icon-only" data-action="board-add-card" title="Cartão vivo" aria-label="Cartão vivo">'+icon('plus')+'</button>'+
   '<button class="btn sm'+(UI.boardConnect?' primary':'')+'" data-action="board-connect">'+icon('arrow')+(UI.boardConnect?'Clique em 2 elementos...':'Seta')+'</button>'+
   '<span class="swatches" style="padding:0">'+Object.keys(PASTEL).map(c=>'<button class="sw" title="Cor '+c+'" data-action="board-color" data-color="'+c+'" style="background:'+pastel(c)[1]+';color:'+pastel(c)[0]+';width:22px;height:22px">A</button>').join('')+'</span>'+
-  '<button class="btn sm icon-only" data-action="board-duplicate-selected" title="Duplicar" aria-label="Duplicar">'+icon('copy')+'</button><button class="btn sm" data-action="board-front-selected">Trazer para frente</button>'+
-  '<span class="spacer"></span><button class="iconbtn" data-action="board-zoom" data-dir="-1" title="Afastar">−</button><span class="small mut">'+Math.round(UI.boardZoom*100)+'%</span><button class="iconbtn" data-action="board-zoom" data-dir="1" title="Aproximar">+</button><button class="btn sm" data-action="board-zoom-reset">Recentralizar</button></div>'+
+  '<button class="btn sm icon-only" data-action="board-duplicate-selected" title="Duplicar" aria-label="Duplicar">'+icon('copy')+'</button><button class="btn sm" data-action="board-front-selected" title="Trazer para frente" aria-label="Trazer para frente">'+icon('layers')+'</button>'+
+  '<span class="spacer"></span><button class="iconbtn" data-action="board-zoom" data-dir="-1" title="Afastar">−</button><span class="small mut">'+Math.round(UI.boardZoom*100)+'%</span><button class="iconbtn" data-action="board-zoom" data-dir="1" title="Aproximar">+</button><button class="btn sm" data-action="board-zoom-reset" title="Recentralizar" aria-label="Recentralizar">'+icon('target')+'</button></div>'+
   '<div id="boardwrap"><div id="boardcanvas" style="transform:translate('+(UI.boardPan.x||0)+'px,'+(UI.boardPan.y||0)+'px) scale('+UI.boardZoom+');width:2400px;height:1600px">'+
   '<svg width="2400" height="1600" style="position:absolute;inset:0;pointer-events:none"><defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0L7 3L0 6z" fill="var(--mut)"/></marker></defs>'+lines+'</svg>'+els+'</div></div>'+
   '<p class="small mut" style="margin-top:10px">Arraste os elementos para mover; clique no texto para editar. Salva automaticamente.</p>';
@@ -2744,11 +2743,11 @@ function viewSettings(){
  return '<div class="doc"><div class="pagehead"><h1>Configurações</h1></div>'+
   '<div class="notice" style="margin-bottom:24px"><strong>Versão pública.</strong> Cada conta vê só os próprios dados. Sem conta, você está no modo local deste navegador, separado das contas. Para sincronizar entre aparelhos, gerar links de leitura e conectar Google Agenda/Tasks, entre pelo ícone de nuvem no topo.</div>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Aparência</h2>'+
-  '<div class="setrow"><span>Tema</span><span class="seg"><button class="'+(st.colorMode!=='escuro'?'on':'')+'" data-action="set-theme" data-mode="claro">Claro</button><button class="'+(st.colorMode==='escuro'?'on':'')+'" data-action="set-theme" data-mode="escuro">Escuro</button><button class="'+(st.colorMode==='sistema'?'on':'')+'" data-action="set-theme" data-mode="sistema">Sistema</button></span></div>'+
+  '<div class="setrow"><span>Tema</span><span class="seg"><button class="'+(st.colorMode!=='escuro'?'on':'')+'" data-action="set-theme" data-mode="claro" title="Claro" aria-label="Claro">'+icon('sun')+'</button><button class="'+(st.colorMode==='escuro'?'on':'')+'" data-action="set-theme" data-mode="escuro" title="Escuro" aria-label="Escuro">'+icon('moon')+'</button><button class="'+(st.colorMode==='sistema'?'on':'')+'" data-action="set-theme" data-mode="sistema" title="Sistema" aria-label="Sistema">'+icon('gear')+'</button></span></div>'+
   '<div class="setrow"><span>Visualização</span><span class="row wrap"><span class="small mut">Para salvar, toque no ícone de salvar lá em cima, do lado da seta de voltar: ele fixa seções, ordem, calendários, menu e tema exatamente como estão.</span>'+(st.viewSavedAt?'<span class="small mut">Último salvamento: '+esc(fmtDate(st.viewSavedAt))+' '+esc(fmtTime(st.viewSavedAt))+'</span>':'')+'</span></div>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Calendários</h2>'+
-  '<div class="setrow"><span>Calendário do Início</span><span class="seg">'+[['3dias','3 dias'],['semana','Semana'],['mes','Mês']].map(v=>'<button class="'+(st.homeCalView===v[0]?'on':'')+'" data-action="home-cal-view" data-view="'+v[0]+'">'+v[1]+'</button>').join('')+'</span></div>'+
-  '<div class="setrow"><span>Aba Calendário</span><span class="seg">'+[['3dias','3 dias'],['semana','Semana'],['mes','Mês'],['dia','Dia']].map(v=>'<button class="'+(st.calendarView===v[0]?'on':'')+'" data-action="cal-view" data-view="'+v[0]+'">'+v[1]+'</button>').join('')+'</span></div>'+
+  '<div class="setrow"><span>Calendário do Início</span><span class="seg">'+[['3dias','3 dias','columns'],['semana','Semana','week'],['mes','Mês','cal']].map(v=>'<button class="'+(st.homeCalView===v[0]?'on':'')+'" data-action="home-cal-view" data-view="'+v[0]+'" title="'+v[1]+'" aria-label="'+v[1]+'">'+icon(v[2])+'</button>').join('')+'</span></div>'+
+  '<div class="setrow"><span>Aba Calendário</span><span class="seg">'+[['3dias','3 dias','columns'],['semana','Semana','week'],['mes','Mês','cal'],['dia','Dia','clock']].map(v=>'<button class="'+(st.calendarView===v[0]?'on':'')+'" data-action="cal-view" data-view="'+v[0]+'" title="'+v[1]+'" aria-label="'+v[1]+'">'+icon(v[2])+'</button>').join('')+'</span></div>'+
   '<div class="setrow"><span>Mostrar no calendário</span><span class="row wrap">'+[['events','Eventos'],['tasks','Tarefas'],['notes','Anotações']].map(x=>'<label class="row small" style="gap:5px;cursor:pointer"><input type="checkbox" data-change="cal-show" data-key="'+x[0]+'" '+(st.calendarShow[x[0]]!==false?'checked':'')+'>'+x[1]+'</label>').join('')+'</span></div>'+
   '<div class="setrow"><span>Modelo padrão de nova página</span><select data-change="default-template"><option value="sem-modelo" '+(st.defaultTemplate==='sem-modelo'?'selected':'')+'>Sem modelo</option>'+TEMPLATES.map(t=>'<option value="'+t.id+'" '+(st.defaultTemplate===t.id?'selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select></div>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Abas do menu</h2>'+navRows+
@@ -3610,7 +3609,7 @@ viewTasks=function(){
      (t.due||t.time?'<div class="small mut" style="margin-top:6px">'+esc(t.due?fmtDate(t.due)+(t.time?' · '+t.time:''):t.time)+'</div>':'')+
      '<div class="kmeta"><span class="kstatus">'+esc(taskStatusText(t))+'</span><span class="spacer"></span>'+
      '<button class="iconbtn kmenu" data-action3="ktask-menu" data-id="'+t.id+'" onclick="event.stopPropagation()" title="Ações da tarefa" aria-label="Ações da tarefa">'+icon('dots')+'</button></div></div>'}).join('')+(c.tasks.length?'':'<p class="small mut">Nada aqui. Arraste um cartão para cá.</p>')+'</div>').join('')+'</div>'+
-  '<button class="btn" style="margin-top:14px" data-action3="klist-new">'+icon('plus')+'Nova lista</button>';
+   '<button class="iconbtn" style="margin-top:14px" data-action3="klist-new" title="Nova lista" aria-label="Nova lista">'+icon('plus')+'</button>';
  }else{
   body=S.taskLists.map(l=>{
    const ts=liveTasks().filter(t=>String(t.listId)===String(l.id)&&!t.parentId).sort((a,b)=>(a.status==='completed')-(b.status==='completed')||String(a.due||'9999').localeCompare(String(b.due||'9999')));
@@ -3620,9 +3619,8 @@ viewTasks=function(){
   const orphans=liveTasks().filter(t=>!S.taskLists.some(l=>String(l.id)===String(t.listId)));
   if(orphans.length)body+='<h2 style="font-size:17px;margin:22px 0 8px">Outras</h2>'+orphans.map(t=>taskRow(t)).join('');
  }
- return '<div class="pagehead"><h1>Tarefas</h1><span class="spacer"></span><span class="seg"><button class="'+(mode==='lista'?'on':'')+'" data-action="tasks-mode" data-mode="lista">Lista</button><button class="'+(mode==='kanban'?'on':'')+'" data-action="tasks-mode" data-mode="kanban">Kanban</button></span>'+
-  '<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button></div>'+
-  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary icon-only" data-action="task-quick-add" title="Adicionar tarefa" aria-label="Adicionar tarefa">'+icon('plus')+'</button></div>'+body};
+ return '<div class="pagehead tasks-head"><h1>Tarefas</h1><span class="spacer"></span><span class="seg seg-icons"><button class="'+(mode==='lista'?'on':'')+'" data-action="tasks-mode" data-mode="lista" title="Lista" aria-label="Lista">'+icon('list')+'</button><button class="'+(mode==='kanban'?'on':'')+'" data-action="tasks-mode" data-mode="kanban" title="Kanban" aria-label="Kanban">'+icon('columns')+'</button></span>'+
+  '<button class="iconbtn create-plus" data-action8="create-menu" title="Criar" aria-label="Criar tarefa ou evento" aria-haspopup="menu">'+icon('plus')+'</button></div>'+body};
 function enhanceKanban(){
  document.querySelectorAll('[data-ktask]').forEach(card=>{
   card.addEventListener('dragstart',e=>{card.classList.add('dragging');e.dataTransfer.setData('text/plain',card.dataset.ktask);e.dataTransfer.effectAllowed='move'});
@@ -4103,7 +4101,7 @@ viewTasks=function(){
    (c.id!=='__outras'?'<button class="iconbtn" data-action3="klist-rename" data-id="'+esc(c.id)+'" title="Renomear lista">'+icon('edit')+'</button>':'')+
    '<button class="iconbtn" data-action3="klist-new-task" data-id="'+esc(c.id)+'" title="Nova tarefa nesta lista">'+icon('plus')+'</button></h3>'+
    sortTasks(c.tasks).map(kcardHtml).join('')+(c.tasks.length?'':'<p class="small mut">Nada aqui. Arraste um cartão para cá.</p>')+'</div>').join('')+'</div>'+
-   '<button class="btn" style="margin-top:14px" data-action3="klist-new">'+icon('plus')+'Nova lista</button>';
+    '<button class="iconbtn" style="margin-top:14px" data-action3="klist-new" title="Nova lista" aria-label="Nova lista">'+icon('plus')+'</button>';
  }else{
   body=S.taskLists.map(l=>{
    const ts=sortTasks(all.filter(t=>String(t.listId)===String(l.id)&&!t.parentId));
@@ -4114,11 +4112,10 @@ viewTasks=function(){
   if(orphans.length)body+='<h2 style="font-size:16px;margin:22px 0 8px">Outras</h2>'+sortTasks(orphans).map(t=>taskRow(t)).join('');
   if(!body)body='<p class="mut" style="padding:18px 4px">'+(taskFilterActive()?'Nenhuma tarefa com esses filtros.':'Nenhuma tarefa ainda.')+'</p>';
  }
- return '<div class="pagehead"><h1>Tarefas</h1><span class="spacer"></span><span class="seg">'+
-  [['lista','Lista'],['kanban','Kanban'],['semana','Semana']].map(m=>'<button class="'+(mode===m[0]?'on':'')+'" data-action6="tasks-mode" data-mode="'+m[0]+'">'+m[1]+'</button>').join('')+'</span>'+
-  '<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button></div>'+
-  taskFilterBar(all.length)+
-  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary icon-only" data-action="task-quick-add" title="Adicionar tarefa" aria-label="Adicionar tarefa">'+icon('plus')+'</button></div>'+body;
+ return '<div class="pagehead tasks-head"><h1>Tarefas</h1><span class="spacer"></span><span class="seg seg-icons">'+
+  [['lista','Lista','list'],['kanban','Kanban','columns'],['semana','Semana','week']].map(m=>'<button class="'+(mode===m[0]?'on':'')+'" data-action6="tasks-mode" data-mode="'+m[0]+'" title="'+m[1]+'" aria-label="'+m[1]+'">'+icon(m[2])+'</button>').join('')+'</span>'+
+  '<button class="iconbtn create-plus" data-action8="create-menu" title="Criar" aria-label="Criar tarefa ou evento" aria-haspopup="menu">'+icon('plus')+'</button></div>'+
+  taskFilterBar(all.length)+body;
 };
 /* ---------- calendário: pílulas arrastáveis + visão do dia por hora ---------- */
 const _pillHtml=pillHtml;
@@ -4382,7 +4379,7 @@ viewGraph=function(){
  const local=g.local&&UI.pageId?' · local':'';
  const chk=(key,label,cor)=>'<label class="legend-row" style="cursor:pointer"><input type="checkbox" data-change="graph-setting" data-key="'+key+'" '+(g[key]?'checked':'')+'><span class="legend-dot" style="background:'+cor+'"></span>'+label+'</label>';
  return '<div class="pagehead"><h1>Mapa de conexões'+local+'</h1><span class="spacer"></span><div class="searchbox" style="min-width:200px">'+icon('search')+'<input id="graph-search" placeholder="Buscar no grafo..." value="'+esc(UI.graphSearch)+'"></div></div>'+
-  '<div class="graph-layout"><div id="graphwrap"><canvas id="graph"></canvas><div class="graph-tools"><button data-action="graph-zoom" data-dir="1" title="Aproximar">+</button><button data-action="graph-zoom" data-dir="-1" title="Afastar">−</button><button data-action="graph-reset" title="Recentralizar">◎</button></div></div>'+
+  '<div class="graph-layout"><div id="graphwrap"><canvas id="graph"></canvas><div class="graph-tools"><button data-action="graph-zoom" data-dir="1" title="Aproximar">+</button><button data-action="graph-zoom" data-dir="-1" title="Afastar">−</button><button data-action="graph-reset" title="Recentralizar" aria-label="Recentralizar">'+icon('target')+'</button></div></div>'+
   '<aside class="graph-panel"><h3>Mostrar</h3>'+
   chk('showPages','Páginas','#55534e')+chk('showThemes','Temas @','#9065B0')+chk('showBases','Bases','#787774')+
   chk('showTasks','Tarefas','#448361')+chk('showEvents','Eventos','#337EA9')+
@@ -4690,11 +4687,11 @@ function enhanceTasks7(){
   const showEv=!!S.settings.tasksShowEvents;
   const tb=document.createElement('div');
   tb.className='tf-toolbar';
-  tb.innerHTML='<button type="button" class="btn sm'+(UI.tfOpen?' on':'')+'" data-action7="tf-toggle" aria-expanded="'+!!UI.tfOpen+'">'+icon('filter')+'Filtrar'+(chips.length?' · '+chips.length:'')+'</button>'+
+  tb.innerHTML='<button type="button" class="iconbtn'+(UI.tfOpen?' on':'')+'" data-action7="tf-toggle" title="Filtrar" aria-label="Filtrar" aria-expanded="'+!!UI.tfOpen+'">'+icon('filter')+(chips.length?'<span class="count-badge">'+chips.length+'</span>':'')+'</button>'+
    chips.map(c=>'<span class="chip tf-chip">'+esc(c)+'</span>').join('')+
-   (chips.length?'<button type="button" class="btn sm tf-clear" data-action6="tf-clear">'+icon('x')+'Limpar</button>':'')+
+   (chips.length?'<button type="button" class="iconbtn tf-clear" data-action6="tf-clear" title="Limpar filtros" aria-label="Limpar filtros">'+icon('x')+'</button>':'')+
    '<span class="spacer"></span>'+
-   '<label class="row small ev-toggle" style="gap:6px;cursor:pointer"><input type="checkbox" data-change7="tasks-show-events" '+(showEv?'checked':'')+'>Mostrar eventos</label>';
+    '<button type="button" class="iconbtn ev-toggle'+(showEv?' on':'')+'" data-action9="tasks-show-events" title="Mostrar eventos" aria-label="Mostrar eventos" aria-pressed="'+showEv+'">'+icon('cal')+'</button>';
   bar.parentNode.insertBefore(tb,bar);
   bar.style.display=UI.tfOpen?'':'none';
   bar.classList.add('tf-panel');
@@ -4965,9 +4962,9 @@ viewBases=function(){
   '<button class="btn sm" data-action7="base-add-prop" data-id="'+esc(base.id)+'">'+icon('plus')+'Adicionar propriedade</button></div></div>':'';
  const savedNames=(base.views||[]).map(v=>String(v.name||'').toLowerCase());
  const savedTabs=(base.views||[]).map(v=>'<button class="view-tab'+(String(UI.baseSavedView)===String(v.id)?' on':'')+'" data-action7="base-saved-view7" data-id="'+esc(v.id)+'">'+esc(v.name||v.type)+'</button>').join('');
- const typeTabs=[['tabela','Tabela'],['lista','Lista'],['quadro','Quadro'],['galeria','Galeria'],['calendario','Calendário']]
+ const typeTabs=[['tabela','Tabela','base'],['lista','Lista','list'],['quadro','Quadro','columns'],['galeria','Galeria','gallery'],['calendario','Calendário','cal']]
   .filter(v=>!savedNames.includes(v[1].toLowerCase()))
-  .map(v=>'<button class="view-tab'+(view===v[0]&&!UI.baseSavedView?' on':'')+'" data-action7="base-view7" data-view="'+v[0]+'">'+v[1]+'</button>').join('');
+  .map(v=>'<button class="view-tab view-tab-icon'+(view===v[0]&&!UI.baseSavedView?' on':'')+'" data-action7="base-view7" data-view="'+v[0]+'" title="'+v[1]+'" aria-label="'+v[1]+'">'+icon(v[2])+'</button>').join('');
  const panelBtn=(key,label,ic,active)=>'<button type="button" class="iconbtn base-tool'+(UI.basePanel===key?' on':'')+(active?' has-active':'')+'" data-action7="base-panel" data-panel="'+key+'" title="'+label+(active?' (ativo)':'')+'" aria-label="'+label+'" aria-expanded="'+(UI.basePanel===key)+'">'+icon(ic)+'</button>';
  return '<div class="base-head"><span class="picon base-head-icon">'+icon('base')+'</span>'+
   '<input id="base-title-input" class="base-title-input" data-change7="base-rename" data-id="'+esc(base.id)+'" value="'+esc(base.name)+'" aria-label="Nome da base">'+
@@ -4981,7 +4978,7 @@ viewBases=function(){
   panelBtn('buscar','Buscar','search',UI.baseSearch)+
   panelBtn('propriedades','Propriedades','sliders',false)+
   '<button type="button" class="iconbtn base-tool" data-action8="base-more" data-id="'+esc(base.id)+'" title="Mais ações da base" aria-label="Mais ações da base">'+icon('dots')+'</button>'+
-  '<button type="button" class="btn-new-blue" data-action="base-new-item" data-id="'+esc(base.id)+'">Novo</button>'+
+   '<button type="button" class="iconbtn create-plus" data-action="base-new-item" data-id="'+esc(base.id)+'" title="Novo item" aria-label="Novo item">'+icon('plus')+'</button>'+
   '</div></div>'+
   basePanel7(base,props)+
   emptyState+body;
@@ -5621,6 +5618,74 @@ body.side-closed .breadcrumb{padding-left:44px}
  window.__toggleSidebar=toggle;
 })();
 </script>
-<script src="cloud.js?v=20261218-1245"></script>
+
+<style id="lidesigner-icons-only-1300">
+.seg-icons button{width:32px;height:28px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.seg-icons svg,.view-tab-icon svg{width:16px;height:16px}
+.view-tab-icon{width:32px;padding-left:0;padding-right:0;display:inline-flex;align-items:center;justify-content:center}
+.count-badge{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--tx);color:var(--bg);font-size:10px;line-height:16px;text-align:center}
+.iconbtn{position:relative}
+.icon-toggle{position:relative;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:6px;color:var(--mut);cursor:pointer}
+.icon-toggle:hover{background:var(--hov);color:var(--tx)}
+.icon-toggle input{position:absolute;opacity:0;pointer-events:none}
+.icon-toggle:has(input:checked){background:var(--bg3);color:var(--tx)}
+.icon-toggle svg{width:17px;height:17px}
+.tf-toolbar .iconbtn.on,.ev-toggle.on{background:var(--bg3);color:var(--tx)}
+.quick-task{display:none!important}
+</style>
+<script id="lidesigner-icons-only-js-1300">
+(function(){
+ const labels={lista:['Lista','list'],kanban:['Kanban','columns'],semana:['Semana','week']};
+ function iconOnly(btn,label,ic){
+  if(!btn||btn.dataset.iconsOnly==='1')return false;
+  btn.innerHTML=icon(ic);btn.title=label;btn.setAttribute('aria-label',label);
+  btn.classList.remove('btn','primary','sm');btn.classList.add('iconbtn');btn.dataset.iconsOnly='1';
+  return true;
+ }
+ function cleanTasks(root){
+  root=root||document;
+  root.querySelectorAll('.quick-task,#task-quick,#task-quick-date,#task-quick-time,[data-action="task-quick-add"]').forEach(el=>el.remove());
+  root.querySelectorAll('[data-action="tasks-mode"],[data-action6="tasks-mode"]').forEach(btn=>{
+   const x=labels[btn.dataset.mode];if(x)iconOnly(btn,x[0],x[1]);
+   const seg=btn.closest('.seg');if(seg&&!seg.classList.contains('seg-icons'))seg.classList.add('seg-icons');
+  });
+  root.querySelectorAll('.pagehead [data-action="new-task"]').forEach(btn=>{
+   if(iconOnly(btn,'Criar','plus')){
+    btn.removeAttribute('data-action');btn.dataset.action8='create-menu';
+    btn.classList.add('create-plus');btn.setAttribute('aria-label','Criar tarefa ou evento');btn.setAttribute('aria-haspopup','menu');
+   }
+  });
+  root.querySelectorAll('[data-action7="tf-toggle"]').forEach(btn=>{
+   if(btn.dataset.iconsOnly==='1')return;
+   const n=(btn.textContent.match(/\d+/)||[])[0];
+   if(iconOnly(btn,'Filtrar','filter')&&n)btn.innerHTML+='<span class="count-badge">'+n+'</span>';
+  });
+  root.querySelectorAll('label.ev-toggle').forEach(el=>{
+   const input=el.querySelector('input[data-change7="tasks-show-events"]');
+   const btn=document.createElement('button');
+   btn.type='button';btn.className='iconbtn ev-toggle'+(input&&input.checked?' on':'');
+   btn.dataset.action9='tasks-show-events';btn.dataset.iconsOnly='1';btn.title='Mostrar eventos';
+   btn.setAttribute('aria-label','Mostrar eventos');btn.setAttribute('aria-pressed',String(!!(input&&input.checked)));
+   btn.innerHTML=icon('cal');el.replaceWith(btn);
+  });
+ }
+ const _renderIcons=render;
+ render=function(){_renderIcons();cleanTasks(document)};
+ cleanTasks(document);
+ let queued=false;
+ new MutationObserver(()=>{
+  if(queued)return;queued=true;
+  requestAnimationFrame(()=>{queued=false;cleanTasks(document)});
+ }).observe(document.body,{childList:true,subtree:true});
+ document.addEventListener('click',e=>{
+  const el=e.target.closest&&e.target.closest('[data-action9="tasks-show-events"]');
+  if(!el)return;
+  e.preventDefault();e.stopPropagation();
+  S.settings.tasksShowEvents=!S.settings.tasksShowEvents;save();render();
+ },true);
+ window.__cleanTaskIcons=cleanTasks;
+})();
+</script>
+<script src="cloud.js?v=20261218-1300-icons"></script>
 </body>
 </html>
