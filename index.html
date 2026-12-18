@@ -1210,6 +1210,116 @@ html[data-theme="dark"] #graphwrap{background:#191919}
 .hourrow .calpill{margin-top:0}
 .hourrow.dragover{background:var(--hov);outline:1.5px dashed var(--bd2);outline-offset:-3px}
 .hourrow.now .hh{color:var(--tx);font-weight:700}
+
+/* ===== Animações suaves estilo Notion (2026-12-18) =====
+   Só transform/opacity/cor/sombra: nada de animar largura/altura do
+   conteúdo, para não empurrar layout nem travar a digitação. */
+:root{--motion-fast:140ms;--motion:180ms;--motion-slow:220ms;--motion-ease:cubic-bezier(.22,.61,.36,1)}
+html{scroll-behavior:smooth}
+body{transition:background-color var(--motion) var(--motion-ease),color var(--motion) var(--motion-ease)}
+button,a,input,select,textarea,summary,label,[role="button"],
+.side-item,.side-row,.side-sec-head,.side-brand,.side-new,.navtab,.view-tab,.chip,.seg button,
+.listrow,.pagerow,.qlink,.pageblock,.kcard,.gcard,.bcard,.opt,.calpill,.daycol,.hourrow,.wcol,.kcol,
+.minical td,.mi,.sw,.themechip,.linkcard,.fileblock,.rel-chip,.tf-chip,.check,.calcheck{
+ transition:background-color var(--motion-fast) var(--motion-ease),color var(--motion-fast) var(--motion-ease),
+ border-color var(--motion-fast) var(--motion-ease),box-shadow var(--motion) var(--motion-ease),
+ opacity var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease),
+ filter var(--motion-fast) var(--motion-ease),outline-color var(--motion-fast) var(--motion-ease)}
+/* Hover discreto, como no Notion: fundo suave e, nos cartões, 1px de elevação. */
+@media(hover:hover){
+ .btn:hover,.iconbtn:hover,#cloud-btn:hover,.opt:hover,.sw:hover{transform:translateY(-1px)}
+ .kcard:hover,.gcard:hover,.bcard:hover,.pagerow:hover{transform:translateY(-1px);box-shadow:0 2px 8px rgba(15,15,15,.07)}
+ .listrow:hover,.qlink:hover,.pageblock:hover,.linkcard:hover{transform:translateX(1px)}
+ .calpill:hover{filter:brightness(.985)}
+ html[data-theme="dark"] .calpill:hover{filter:brightness(1.08)}
+}
+/* Clique: feedback curtinho de escala, sem "pular" o layout. */
+button:active,.btn:active,.iconbtn:active,#cloud-btn:active,.navtab:active,.view-tab:active,
+.seg button:active,.side-item:active,.side-brand:active,.side-new:active,.mi:active,.chip:active{
+ transform:scale(.975);filter:brightness(.98)}
+html[data-theme="dark"] button:active{filter:brightness(1.1)}
+.kcard:active,.gcard:active,.bcard:active,.pagerow:active,.listrow:active,.opt:active,.calpill:active{transform:scale(.99)}
+#bottomnav button svg{transition:transform var(--motion) var(--motion-ease),color var(--motion-fast) var(--motion-ease)}
+#bottomnav button.on svg{transform:translateY(-1px) scale(1.06)}
+#bottomnav button:active svg{transform:scale(.92)}
+/* Sidebar/gaveta desliza; o conteúdo acompanha no desktop. */
+#sidebar{transition:transform var(--motion-slow) var(--motion-ease),box-shadow var(--motion-slow) var(--motion-ease);will-change:transform}
+#shell{transition:margin-left var(--motion-slow) var(--motion-ease)}
+body[data-view="pagina"] #main{transition:left var(--motion-slow) var(--motion-ease)}
+#side-scrim:not([hidden]){animation:scrimIn var(--motion) var(--motion-ease) both}
+@keyframes scrimIn{from{opacity:0}to{opacity:1}}
+/* Cascatas: setinha gira e os filhos entram com fade + deslize curto. */
+.side-chev svg,.side-sec-head .chev,.side-sec-head .chev svg,.props summary:before,.b-toggle .tgl{
+ transition:transform var(--motion) var(--motion-ease),opacity var(--motion-fast) var(--motion-ease),color var(--motion-fast) var(--motion-ease)}
+.side-row,.side-empty-kid,.side-more{animation:cascadeIn 170ms var(--motion-ease) both}
+.side-scroll .side-row:nth-child(2){animation-delay:12ms}.side-scroll .side-row:nth-child(3){animation-delay:24ms}
+.side-scroll .side-row:nth-child(4){animation-delay:36ms}.side-scroll .side-row:nth-child(5){animation-delay:48ms}
+@keyframes cascadeIn{from{opacity:0;transform:translateY(-2px)}to{opacity:1;transform:none}}
+.side-add{transition:opacity var(--motion-fast) var(--motion-ease),background-color var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease)}
+.side-row:hover .side-add{transform:scale(1)}
+.side-add:active{transform:scale(.9)}
+.toggle-child,.props[open]>*:not(summary){animation:cascadeIn 170ms var(--motion-ease) both}
+/* Menus, popovers e painéis: fade + deslize curto, origem no topo. */
+#menu,#acmenu,#selbar,#csel-menu,#cdate-pop{transform-origin:top left;animation:popSmooth 160ms var(--motion-ease) both}
+.filter-panel,.tf-panel,.graph-panel,.livebox,.notice{animation:panelIn 180ms var(--motion-ease) both}
+@keyframes popSmooth{from{opacity:0;transform:translateY(-4px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes panelIn{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+#menu.closing{animation:popSmoothOut 120ms var(--motion-ease) both}
+@keyframes popSmoothOut{to{opacity:0;transform:translateY(-2px) scale(.99)}}
+#menu .mi.on,#acmenu button.on{transition:background-color var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease)}
+/* Modais e folhas. */
+#overlay,.sheet-overlay{animation:scrimIn 170ms var(--motion-ease) both}
+.modal,.sheet{animation:modalSmooth 210ms var(--motion-ease) both}
+@keyframes modalSmooth{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}
+#overlay.closing,.sheet-overlay.closing{animation:scrimOut 150ms var(--motion-ease) both}
+#overlay.closing .modal,.sheet-overlay.closing .sheet{animation:modalSmoothOut 150ms var(--motion-ease) both}
+@keyframes scrimOut{to{opacity:0}}
+@keyframes modalSmoothOut{to{opacity:0;transform:translateY(6px) scale(.995)}}
+@media(max-width:640px){
+ .sheet,.modal,#menu{animation:sheetSmooth 220ms var(--motion-ease) both}
+ .sheet-overlay.closing .sheet,#overlay.closing .modal,#menu.closing{animation:sheetSmoothOut 160ms var(--motion-ease) both}
+ @keyframes sheetSmooth{from{opacity:.7;transform:translateY(26px)}to{opacity:1;transform:none}}
+ @keyframes sheetSmoothOut{to{opacity:.6;transform:translateY(20px)}}
+}
+/* Troca de tela: fade com subida mínima. */
+#main.view-enter{animation:viewSmooth 190ms var(--motion-ease) both}
+body[data-view="pagina"] #main{animation:viewSmooth 200ms var(--motion-ease) both}
+@keyframes viewSmooth{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+/* Checkbox: a caixinha "estala" de leve e o check entra desenhando escala. */
+.check,.calcheck{transition:background-color var(--motion-fast) var(--motion-ease),border-color var(--motion-fast) var(--motion-ease),color var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease),box-shadow var(--motion-fast) var(--motion-ease)}
+.check svg,.calcheck svg{opacity:0;transform:scale(.4) rotate(-12deg);transition:opacity 120ms var(--motion-ease),transform 170ms var(--motion-ease)}
+.check.done svg,.calcheck.done svg{opacity:1;transform:scale(1) rotate(0)}
+.check.done,.calcheck.done{animation:checkPop 190ms var(--motion-ease)}
+@keyframes checkPop{0%{transform:scale(.82)}55%{transform:scale(1.12)}100%{transform:scale(1)}}
+.check:active,.calcheck:active{transform:scale(.88)}
+input[type="checkbox"]{transition:background-color var(--motion-fast) var(--motion-ease),border-color var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease)}
+input[type="checkbox"]::after{content:"";position:absolute;left:5px;top:2px;width:4px;height:8px;border:solid var(--onacc);border-width:0 2px 2px 0;opacity:0;transform:rotate(45deg) scale(.4);transition:opacity 120ms var(--motion-ease),transform 170ms var(--motion-ease)}
+input[type="checkbox"]:checked::after{opacity:1;transform:rotate(45deg) scale(1)}
+input[type="checkbox"]:active{transform:scale(.9)}
+.done-title{transition:opacity var(--motion) var(--motion-ease),color var(--motion) var(--motion-ease)}
+/* Arrastar: item levanta, destino acende suave, fantasma entra macio. */
+.kcard[draggable="true"],.calpill[draggable="true"],.block .btools button{cursor:grab}
+.kcard.dragging,.calpill.dragging,.block.dragging{opacity:.45;transform:scale(.98) rotate(.4deg);box-shadow:0 8px 24px rgba(15,15,15,.14)}
+.wcol,.kcol,.daycol,.hourrow,.minical td{transition:background-color var(--motion-fast) var(--motion-ease),outline-color var(--motion-fast) var(--motion-ease),box-shadow var(--motion-fast) var(--motion-ease)}
+.wcol.dragover,.kcol.dragover,.daycol.dragover,.hourrow.dragover,.minical td.dragover{box-shadow:inset 0 0 0 1px var(--bd2)}
+.block{transition:box-shadow var(--motion-fast) var(--motion-ease),opacity var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease)}
+.drag-ghost{animation:ghostIn 150ms var(--motion-ease) both;transition:box-shadow var(--motion-fast) var(--motion-ease)}
+@keyframes ghostIn{from{opacity:0;scale:.96}to{opacity:1;scale:1}}
+.belem{transition:box-shadow var(--motion-fast) var(--motion-ease),outline-color var(--motion-fast) var(--motion-ease)}
+.belem:active{cursor:grabbing}
+/* Detalhes: toast, progresso, foco e ferramentas do bloco. */
+#toast{transition:opacity var(--motion) var(--motion-ease),transform var(--motion) var(--motion-ease)}
+.progress>div{transition:width 220ms var(--motion-ease)}
+.block .btools,.cover-tools,.row-open,.bcal-add{transition:opacity var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease)}
+.block .btools{transform:translateX(2px)}.block:hover .btools{transform:none}
+input:focus,select:focus,textarea:focus,.searchbox:focus-within{transition:border-color var(--motion-fast) var(--motion-ease),box-shadow var(--motion-fast) var(--motion-ease),background-color var(--motion-fast) var(--motion-ease)}
+/* Quem prefere menos movimento: tudo praticamente instantâneo. */
+@media(prefers-reduced-motion:reduce){
+ html{scroll-behavior:auto}
+ *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0ms!important}
+ .btn:hover,.iconbtn:hover,.kcard:hover,.gcard:hover,.bcard:hover,.pagerow:hover,.listrow:hover,.qlink:hover,.pageblock:hover{transform:none}
+ button:active,.kcard:active,.calpill:active{transform:none}
+}
 </style>
 </head>
 <body>
@@ -5204,6 +5314,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-0945"></script>
+<script src="cloud.js?v=20261218-1000"></script>
 </body>
 </html>
