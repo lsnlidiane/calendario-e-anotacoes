@@ -21,7 +21,7 @@
   var CFG = window.APP_CONFIG || {};
   var hasSupabase = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
   var hasGoogle = !!CFG.GOOGLE_CLIENT_ID;
-  var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, googleTokenExpiresAt = 0, googleRenewTimer = null, userIsGoogle = false, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pushRetryTimer = null, pushRetryAttempt = 0, pendingSeq = 0, pulling = null, pullingOwnerId = null, googleSyncing = null;
+  var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, googleTokenExpiresAt = 0, googleRenewTimer = null, userIsGoogle = false, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pushRetryTimer = null, pushRetryAttempt = 0, pendingSeq = 0, pulling = null, pullingOwnerId = null, googleSyncing = null, lastLocalChangeAt = 0, confirmedHashByOwner = {};
   var lastCloudError = null, lastKnownRevision = null, lastPushBytes = 0, lastPushAt = 0, mirrorInFlight = false, mirrorQueued = null;
   var googleRequestChain = Promise.resolve(), lastGoogleRequestAt = 0, googleRetryTimer = null;
   var serverSync = { checked: false, available: false, connected: false, pending: 0,
@@ -132,6 +132,79 @@
       });
   }
 
+  /* ---- Hash de conteúdo estável (anti-loop de reenvio) ----
+     Só mudança REAL marca sujo/pendente. Timestamps de sincronização
+     (_cloudUpdatedAt, _googleSyncedAt, cursores _googleSync, pausa de
+     importação) e campos derivados da normalização NÃO contam: pull,
+     merge e resposta do servidor com o mesmo conteúdo geram o mesmo
+     hash do estado já confirmado e não disparam push novo. */
+  var VOLATILE_KEYS = { _cloudUpdatedAt: 1, _googleSyncedAt: 1, _googleSync: 1,
+    _googleSyncPausedUntil: 1, exportedAt: 1 };
+  function canonicalValue(v) {
+    if (Array.isArray(v)) {
+      var arr = v.map(canonicalValue);
+      /* ordem de linhas com id não é conteúdo: merge pode reordenar */
+      if (arr.length > 1 && arr.every(function (x) {
+        return x && typeof x === 'object' && !Array.isArray(x) &&
+          (x.id != null || x.googleId || x._clientMutationId);
+      })) arr.sort(function (a, b) {
+        var ka = String(a.id != null ? a.id : (a.googleId || a._clientMutationId));
+        var kb = String(b.id != null ? b.id : (b.googleId || b._clientMutationId));
+        return ka < kb ? -1 : ka > kb ? 1 : 0;
+      });
+      return arr;
+    }
+    if (v && typeof v === 'object') {
+      var out = {};
+      Object.keys(v).sort().forEach(function (k) {
+        if (VOLATILE_KEYS[k] || v[k] === undefined) return;
+        out[k] = canonicalValue(v[k]);
+      });
+      return out;
+    }
+    return v;
+  }
+  function canonicalState(snapshot) {
+    var st = clone(snapshot || {});
+    /* normalizar os dois lados: campo derivado (title=name, kanban/done,
+       source/_googleUpload de linha Google, defaults de settings) não
+       pode virar "mudança" a cada merge */
+    try {
+      if (window.AppState && window.AppState.normalizeState)
+        st = window.AppState.normalizeState(st);
+    } catch (e) {}
+    return canonicalValue(st);
+  }
+  function stateHash(snapshot) {
+    var str = JSON.stringify(canonicalState(snapshot));
+    var h1 = 0x811c9dc5, h2 = 5381;
+    for (var i = 0; i < str.length; i++) {
+      h1 = Math.imul(h1 ^ str.charCodeAt(i), 0x01000193) >>> 0;
+      h2 = ((h2 << 5) + h2 + str.charCodeAt(i)) >>> 0;
+    }
+    return str.length + ':' + h1.toString(36) + ':' + h2.toString(36);
+  }
+  function confirmedKey(ownerId) { return 'ca-confirmed-hash:user-' + ownerId; }
+  function getConfirmedHash(ownerId) {
+    if (!ownerId) return null;
+    if (confirmedHashByOwner[ownerId]) return confirmedHashByOwner[ownerId];
+    try {
+      var h = localStorage.getItem(confirmedKey(ownerId));
+      if (h) confirmedHashByOwner[ownerId] = h;
+      return h || null;
+    } catch (e) { return null; }
+  }
+  function setConfirmedHash(ownerId, hash) {
+    if (!ownerId || !hash) return;
+    confirmedHashByOwner[ownerId] = hash;
+    try { localStorage.setItem(confirmedKey(ownerId), hash); } catch (e) {}
+  }
+  function clearConfirmedHash(ownerId) {
+    if (!ownerId) return;
+    delete confirmedHashByOwner[ownerId];
+    try { localStorage.removeItem(confirmedKey(ownerId)); } catch (e) {}
+  }
+
   /* ---- Fila local durável (anti-perda de dados) ----
      Toda alteração local é gravada SINCRONAMENTE em localStorage, por conta,
      antes de qualquer sincronização. O registro só é limpo depois que o
@@ -150,8 +223,20 @@
   }
   function writePending(ownerId, snapshot) {
     if (!ownerId || !snapshot) return null;
+    var hash = stateHash(snapshot);
+    /* Conteúdo igual ao já confirmado pelo servidor: nada pendente.
+       Era aqui que pull/merge/resposta do servidor viravam "pendência"
+       nova a cada rodada, mesmo sem a usuária mexer em nada. */
+    if (hash === getConfirmedHash(ownerId)) {
+      try { localStorage.removeItem(pendingKey(ownerId)); } catch (e) {}
+      return null;
+    }
+    var existing = readPending(ownerId);
+    /* Mesmo conteúdo já na fila: mantém a sequência (não gera seq nova
+       infinitamente a cada render/merge/save repetido). */
+    if (existing && (existing.hash || stateHash(existing.state)) === hash) return existing;
     pendingSeq = Math.max(pendingSeq + 1, Date.now());
-    var rec = { ownerId: String(ownerId), seq: pendingSeq, savedAt: Date.now(), state: clone(snapshot) };
+    var rec = { ownerId: String(ownerId), seq: pendingSeq, savedAt: Date.now(), hash: hash, state: clone(snapshot) };
     try { localStorage.setItem(pendingKey(ownerId), JSON.stringify(rec)); } catch (e) { syncLog('fila local não gravou', classifySyncError(e)); }
     return rec;
   }
@@ -665,19 +750,25 @@
         /* NUNCA substituir apagando pendente: remoto é a base, fila local
            durável (ou linhas pending do estado atual) é reaplicada por cima. */
         var merged = clone(remote);
-        var changed = mergeGoogleRows(merged, local);
-        if (pending) changed = mergePendingInto(merged, pending.state, true) || changed;
-        else if (local) changed = mergePendingInto(merged, local, false) || changed;
+        mergeGoogleRows(merged, local);
+        if (pending) mergePendingInto(merged, pending.state, true);
+        else if (local) mergePendingInto(merged, local, false);
         merged._cloudUpdatedAt = savedAt || merged._cloudUpdatedAt || 0;
+        /* Pull sem alteração real NÃO chama push: o remoto vira o hash
+           confirmado e só diferença de conteúdo do merge reenvia (1x). */
+        setConfirmedHash(ownerId, stateHash(remote));
         window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
-        if (pending || changed) writePending(ownerId, merged);
-        if (pending || changed) {
+        var mergedNow = state() || merged;
+        if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
+          writePending(ownerId, mergedNow);
           setSyncIndicator('syncing', 'Salvando…');
           return pushState(true);
         }
+        if (pending) { try { localStorage.removeItem(pendingKey(ownerId)); } catch (e) {} }
         syncLog('dados da nuvem atualizados');
         if (!pendingGoogleRows()) setSyncIndicator('ok', 'Sincronizado');
       } else if (local) {
+        clearConfirmedHash(ownerId); /* servidor vazio: primeiro envio */
         if (!pending) writePending(ownerId, local);
         return pushState(true);
       }
@@ -712,7 +803,21 @@
        (pendente gravado ou estado atual, o que for mais recente). */
     var pending = readPending(ownerId);
     var cur0 = state();
-    if (!pending && cur0) pending = writePending(ownerId, cur0);
+    if (pending && (pending.hash || stateHash(pending.state)) === getConfirmedHash(ownerId)) {
+      try { localStorage.removeItem(pendingKey(ownerId)); } catch (e) {}
+      pending = null;
+    }
+    if (!pending && cur0) {
+      /* Sem pendência e conteúdo igual ao confirmado: NÃO inventar
+         pendência nem reenviar (era o ciclo: safePush criava pending,
+         revisão subia, resposta marcava sujo de novo...). */
+      if (getConfirmedHash(ownerId) && stateHash(cur0) === getConfirmedHash(ownerId)) {
+        if (!pendingGoogleRows()) setSyncIndicator('ok', 'Sincronizado');
+        return Promise.resolve(true);
+      }
+      pending = writePending(ownerId, cur0);
+      if (!pending) return Promise.resolve(true);
+    }
     var S = pending ? clone(pending.state) : cur0;
     if (!S) return Promise.resolve(false);
     var seq = pending ? pending.seq : null;
@@ -731,6 +836,7 @@
         if (r && r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
         /* Confirmação do servidor: só agora a fila daquela sequência limpa.
            Mudança feita durante o envio tem seq maior e continua pendente. */
+        setConfirmedHash(ownerId, stateHash(snapshot));
         clearPendingIf(ownerId, snapSeq);
         pushRetryAttempt = 0;
         lastCloudError = null;
@@ -755,7 +861,8 @@
             var newer = readPending(ownerId);
             if (newer && newer.seq !== snapSeq) mergePendingInto(merged, newer.state, true);
             var rec = writePending(ownerId, merged);
-            return attemptPush(merged, rec ? rec.seq : snapSeq, true);
+            if (!rec) return Date.now(); /* merge = já confirmado */
+            return attemptPush(merged, rec.seq, true);
           });
         }
         throw e;
@@ -904,9 +1011,19 @@
     if (e.detail && e.detail.ownerId !== undefined &&
         (e.detail.ownerId ? String(e.detail.ownerId) : null) !== activeOwnerId) return;
     /* Fila durável primeiro, rede depois: se fechar/recarregar agora,
-       a alteração continua gravada neste aparelho para esta conta. */
-    if (activeOwnerId && e.detail && e.detail.state) writePending(activeOwnerId, e.detail.state);
-    if (sb && user) { setSyncIndicator('syncing', 'Salvando…'); safePush(false); }
+       a alteração continua gravada neste aparelho para esta conta.
+       Conteúdo igual ao confirmado (render/merge/save repetido) não
+       marca sujo, não mostra Salvando e não dispara push. */
+    var changedState0 = e.detail && e.detail.state;
+    var realChange = !activeOwnerId || !changedState0 ||
+      stateHash(changedState0) !== getConfirmedHash(activeOwnerId);
+    if (realChange) lastLocalChangeAt = Date.now();
+    if (activeOwnerId && changedState0) writePending(activeOwnerId, changedState0);
+    if (sb && user) {
+      if (realChange || hasPendingLocal(activeOwnerId)) {
+        setSyncIndicator('syncing', 'Salvando…'); safePush(false);
+      }
+    }
     else if (src === 'local') setSyncIndicator('pending', 'Salvo neste aparelho');
     if (src === 'google' || src === 'owner-switch' || !hasGoogle) return;
     if (hasSupabase && !user) return; /* modo local separado: Google só dentro da conta */
@@ -922,7 +1039,9 @@
       return;
     }
     var pending = pendingGoogleRows(changedState);
-    if (!pending && !serverSync.connected) return;
+    /* Sem pendência Google, edição de nota/página não chama o servidor
+       Google (ele reescrevia o estado e a revisão subia à toa). */
+    if (!pending) return;
     if (serverSync.connected) {
       if (googleSyncing) { googleSyncQueued = true; return; }
       clearTimeout(googleAutoTimer);
@@ -1010,8 +1129,8 @@
     var merged = clone(remote);
     ['bases', 'items', 'relations', 'whiteboards', 'reviewSets', 'inbox', 'trash',
      'settings', 'quickLinks', 'themes'].forEach(function (key) {
-      if (JSON.stringify(localAtStart && localAtStart[key]) !==
-          JSON.stringify(localNow && localNow[key])) merged[key] = clone(localNow[key]);
+      if (JSON.stringify(canonicalValue(localAtStart && localAtStart[key])) !==
+          JSON.stringify(canonicalValue(localNow && localNow[key]))) merged[key] = clone(localNow[key]);
     });
     ['events', 'tasks'].forEach(function (kind) {
       var remoteRows = merged[kind] || [];
@@ -1028,7 +1147,8 @@
         var startMatch = (localAtStart && localAtStart[kind] || []).filter(function (r) {
           return String(r.id) === String(row.id);
         })[0];
-        var changedDuring = JSON.stringify(startMatch || null) !== JSON.stringify(row);
+        var changedDuring = JSON.stringify(canonicalValue(startMatch || null)) !==
+          JSON.stringify(canonicalValue(row));
         if (!match) {
           if (changedDuring || isEligibleGoogleUpload(row) || isHeldGoogleRow(row) ||
               row._origin === 'import' || row._origin === 'local-create') remoteRows.push(clone(row));
@@ -1058,13 +1178,19 @@
         var merged = mergeServerState(localAtStart, localNow, result.appState);
         if (merged) {
           var pendingRec = readPending(ownerId);
-          var reaplicou = pendingRec ? mergePendingInto(merged, pendingRec.state, true)
-                                     : mergePendingInto(merged, localNow, false);
+          if (pendingRec) mergePendingInto(merged, pendingRec.state, true);
+          else mergePendingInto(merged, localNow, false);
+          /* Resposta do servidor é o confirmado. Só reenvia se sobrou
+             diferença real (edição feita durante a sincronização). */
+          setConfirmedHash(ownerId, stateHash(result.appState));
           window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
-          if (pendingRec || reaplicou) {
-            writePending(ownerId, merged);
+          var mergedNow = state() || merged;
+          if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
+            writePending(ownerId, mergedNow);
             setSyncIndicator('syncing', 'Salvando…');
             setTimeout(function () { safePush(true); }, 300);
+          } else if (pendingRec) {
+            try { localStorage.removeItem(pendingKey(ownerId)); } catch (e) {}
           }
         }
       }
@@ -1999,7 +2125,10 @@
       googleSyncing = null;
       if (googleSyncQueued) {
         googleSyncQueued = false;
-        if ((serverSync.connected || googleToken) && !googleScopeBlocked && pendingGoogleRows())
+        /* Só repete se a usuária mexeu DURANTE este sync; pendência
+           antiga/retida não pode gerar ciclo de reenvio sozinha. */
+        if ((serverSync.connected || googleToken) && !googleScopeBlocked &&
+            pendingGoogleRows() && lastLocalChangeAt > lastGoogleSyncAt)
           setTimeout(function () { googleSync({ auto: true }).catch(function () {}); }, 300);
       }
       return r;
@@ -2389,7 +2518,12 @@
     window.CloudAPI = { mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
       diagnostics: function () { return { lastError: lastCloudError, revision: lastKnownRevision,
         pushBytes: lastPushBytes, lastPushAt: lastPushAt, pendingLocal: hasPendingLocal(activeOwnerId),
-        indicator: syncIndicator }; } };
+        confirmedHash: getConfirmedHash(activeOwnerId),
+        stateHash: state() ? stateHash(state()) : null,
+        indicator: syncIndicator }; },
+      _test: { stateHash: stateHash, writePending: writePending, readPending: readPending,
+        getConfirmedHash: getConfirmedHash, setConfirmedHash: setConfirmedHash,
+        pushState: pushState, pullState: pullState, applyServerResult: applyServerResult } };
     registerServiceWorker();
     refreshPushState();
     mountBtn();

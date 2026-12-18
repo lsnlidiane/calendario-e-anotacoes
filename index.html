@@ -1163,7 +1163,15 @@ function loadStateFor(ownerId){
  catch(err){return normalize(SEED?JSON.parse(JSON.stringify(SEED)):emptyState())}
 }
 S=loadStateFor(null);
-function emitStateChanged(source){try{window.dispatchEvent(new CustomEvent('app-state-changed',{detail:{state:JSON.parse(JSON.stringify(S)),source:source||'local',ownerId:currentOwnerId}}))}catch(e){}}
+let lastEmittedJson=null;
+function emitStateChanged(source){try{const json=JSON.stringify(S);
+ /* save/render repetido sem mudança real não avisa a nuvem de novo
+    (era parte do ciclo Salvando/reenvio). Fonte cloud sempre emite:
+    a camada de nuvem ignora, mas quem escuta pode precisar. */
+ const emitKey=(currentOwnerId||'guest')+'|'+json;
+ if(source!=='cloud'&&emitKey===lastEmittedJson)return;
+ lastEmittedJson=emitKey;
+ window.dispatchEvent(new CustomEvent('app-state-changed',{detail:{state:JSON.parse(json),source:source||'local',ownerId:currentOwnerId}}))}catch(e){}}
 let saveTimer=null;
 function save(){const owner=currentOwnerId;
  /* Grava no aparelho NA HORA (antes era debounce de 250ms: recarregar/
@@ -1177,6 +1185,8 @@ function saveNow(source){try{localStorage.setItem(storageKey(currentOwnerId),JSO
 /* Hooks para a camada de dados (Supabase/Google, outro agente). Sem config, o app segue 100% local. */
 window.AppState={
  getState(){return JSON.parse(JSON.stringify(S))},
+ /* Para a nuvem comparar conteúdo sem campo derivado virar "mudança" */
+ normalizeState(st){return normalize(JSON.parse(JSON.stringify(st||{})))},
  getOwner(){return currentOwnerId},
  /* Troca a conta ativa: grava o estado atual na chave do dono anterior e
     carrega só a cópia local do novo dono (ou o padrão genérico). Logout
@@ -3538,6 +3548,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261217-2115"></script>
+<script src="cloud.js?v=20261217-2120"></script>
 </body>
 </html>
