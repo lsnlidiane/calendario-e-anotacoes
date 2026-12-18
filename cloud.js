@@ -2492,10 +2492,47 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
+  var SW_VERSION = '20261218-1700-sw'; /* subir junto com sw.js a cada publicação */
+  var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
+  var swReloadGuard = false;
+  function reloadOnceForNewSw() {
+    if (swReloadGuard || !swHadController) return; /* 1ª instalação não recarrega */
+    var last = 0;
+    try { last = +(sessionStorage.getItem('lidesigner-sw-reloaded-at') || 0); } catch (e) {}
+    if (Date.now() - last < 30000) return; /* sem loop; nova publicação depois recarrega de novo */
+    swReloadGuard = true;
+    try { sessionStorage.setItem('lidesigner-sw-reloaded-at', String(Date.now())); } catch (e) {}
+    window.location.reload();
+  }
+  if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
+    navigator.serviceWorker.addEventListener('controllerchange', reloadOnceForNewSw);
+  }
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);
-    return navigator.serviceWorker.register('sw.js').catch(function () { return null; });
+    return navigator.serviceWorker.register('sw.js?v=' + SW_VERSION, { updateViaCache: 'none' })
+      .then(function (reg) {
+        if (reg) {
+          if (reg.waiting) reg.waiting.postMessage({ type: 'lidesigner-skip-waiting' });
+          reg.addEventListener('updatefound', function () {
+            var nw = reg.installing;
+            if (nw) nw.addEventListener('statechange', function () {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller)
+                nw.postMessage({ type: 'lidesigner-skip-waiting' });
+            });
+          });
+          if (reg.update) reg.update().catch(function () {});
+        }
+        return reg;
+      }).catch(function () { return null; });
   }
+  /* Ao voltar para a aba, confere se saiu versão nova. */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistration().then(function (reg) {
+        if (reg && reg.update) return reg.update();
+      }).catch(function () {});
+    }
+  });
   function pushStatusText() {
     if (!pushSupported()) return 'Este navegador não suporta notificações do app.';
     if (!CFG.VAPID_PUBLIC_KEY) return 'Notificações ainda não configuradas neste app.';

@@ -388,3 +388,14 @@ Notas honestas sobre os limites de cada nível:
   novo — editar a página não altera um link já enviado.
 - Mantenha o RLS ativado em qualquer tabela nova que criar, seguindo o mesmo
   padrão de políticas por dono do `schema.sql`.
+
+## Publicação: subir a versão do cache (obrigatório)
+
+A cada publicação, suba a mesma versão (ex.: `20261218-1700-sw`) em:
+`sw.js` (`VERSION`), `cloud.js` (`SW_VERSION`) e os `?v=` do
+`index.html` (registro do SW, `config.js`, `cloud.js`, manifest).
+Sem isso, o navegador não percebe a versão nova e abre a antiga na
+primeira carga. O service worker é network-first sem cache HTTP
+(`no-store`) para HTML/JS, limpa caches antigos, assume na hora
+(`skipWaiting` + `clients.claim`) e a página recarrega uma vez
+quando um SW novo assume.

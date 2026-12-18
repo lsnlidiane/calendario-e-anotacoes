@@ -13,11 +13,30 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-1700-sw">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=20261217-2145"></script>
+<script>
+/* Atualização do app: registra o service worker já no head (antes do
+   cloud.js) e recarrega UMA vez quando um SW novo assume, para nunca
+   abrir a versão antiga na primeira carga. Subir a versão a cada
+   publicação, junto com sw.js e cloud.js. */
+(function(){try{
+ if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
+ var had=!!navigator.serviceWorker.controller,guard=false;
+ navigator.serviceWorker.addEventListener('controllerchange',function(){
+  if(guard||!had)return;
+  var last=0;try{last=+(sessionStorage.getItem('lidesigner-sw-reloaded-at')||0)}catch(e){}
+  if(Date.now()-last<30000)return;guard=true;
+  try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
+  location.reload();
+ });
+ navigator.serviceWorker.register('sw.js?v=20261218-1700-sw',{updateViaCache:'none'})
+  .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
+}catch(e){}})();
+</script>
+<script src="config.js?v=20261218-1700-sw"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -7666,6 +7685,6 @@ table.notion-table th{padding:6px 10px}
  try{enhanceTabs();enhanceSidebar()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1645-real"></script>
+<script src="cloud.js?v=20261218-1700-sw"></script>
 </body>
 </html>

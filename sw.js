@@ -1,15 +1,32 @@
-/* LiDesigner — service worker mínimo (PWA + Web Push).
-   Sem cache agressivo: a rede manda, para o app nunca ficar preso numa
-   versão antiga. O cache só é reserva offline da tela inicial. */
+/* LiDesigner — service worker (PWA + Web Push).
+   REGRA DE PUBLICAÇÃO: a cada publicação, suba VERSION aqui, o ?v= do
+   cloud.js/config.js no index.html e o ?v= do registro do SW (index.html
+   e cloud.js). Sem isso o navegador não percebe que há versão nova e a
+   usuária abre a versão antiga na primeira carga.
+   Estratégia: network-first de verdade (cache: 'no-store') para HTML/JS —
+   o GitHub Pages manda max-age no cache HTTP, então fetch comum devolvia
+   a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var CACHE = 'lidesigner-shell-v1';
-var SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+var VERSION = '20261218-1700-sw';
+var CACHE = 'lidesigner-shell-' + VERSION;
+var SHELL = ['./', './index.html', './cloud.js', './config.js', './manifest.webmanifest', './icon.svg'];
+
+function freshFetch(req) {
+  /* no-store: ignora o cache HTTP (max-age do GitHub Pages) e busca novo. */
+  try { return fetch(req, { cache: 'no-store' }); }
+  catch (e) { return fetch(req); }
+}
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(CACHE).then(function (cache) { return cache.addAll(SHELL); })
-      .catch(function () {})
+    caches.open(CACHE).then(function (cache) {
+      return Promise.all(SHELL.map(function (path) {
+        return freshFetch(new Request(path, { cache: 'no-store' }))
+          .then(function (res) { if (res && res.ok) return cache.put(path, res); })
+          .catch(function () {});
+      }));
+    }).catch(function () {})
       .then(function () { return self.skipWaiting(); })
   );
 });
@@ -18,10 +35,21 @@ self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (k) {
-        return k === CACHE ? null : caches.delete(k);
+        return k === CACHE ? null : caches.delete(k); /* limpa caches antigos */
       }));
     }).then(function () { return self.clients.claim(); })
+      .then(function () {
+        return self.clients.matchAll({ type: 'window' }).then(function (clients) {
+          clients.forEach(function (client) {
+            client.postMessage({ type: 'lidesigner-sw-activated', version: VERSION });
+          });
+        });
+      })
   );
+});
+
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.type === 'lidesigner-skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('fetch', function (event) {
@@ -30,16 +58,21 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return; /* Supabase/Google: direto */
+  var isAppCode = req.mode === 'navigate' ||
+    /\.(?:html|js|webmanifest)$/.test(url.pathname) ||
+    url.pathname.endsWith('/');
   event.respondWith(
-    fetch(req).then(function (res) {
-      if (res && res.ok && req.mode === 'navigate') {
+    freshFetch(req).then(function (res) {
+      if (res && res.ok && isAppCode) {
         var copy = res.clone();
-        caches.open(CACHE).then(function (cache) { cache.put('./index.html', copy); });
+        var key = req.mode === 'navigate' ? './index.html' : url.pathname.split('/').pop();
+        caches.open(CACHE).then(function (cache) { cache.put(key, copy); }).catch(function () {});
       }
       return res;
     }).catch(function () {
-      if (req.mode === 'navigate') return caches.match('./index.html');
-      return caches.match(req);
+      /* Offline: reserva do cache, ignorando ?v= para achar o shell. */
+      if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
+      return caches.match(req, { ignoreSearch: true });
     })
   );
 });
