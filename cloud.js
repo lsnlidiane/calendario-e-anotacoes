@@ -333,6 +333,40 @@
   /* Reaplica o estado local pendente sobre o remoto sem apagar nada:
      linhas que faltam no remoto entram; linhas divergentes locais vencem
      (exceto vínculo Google remoto mais novo que cópia pending antiga). */
+  /* Acessos rápidos NUNCA somem em merge: união por id dos dois lados,
+     respeitando tombstones (deletedIds/removed). Era a causa de "salvei
+     e sumiu": pull/resposta do servidor com settings antigo sobrescrevia
+     settings inteiro quando a fila ainda não tinha o acesso novo
+     (save agrupa o aviso em 250ms) e o setState gravava por cima da
+     cópia local. */
+  function mergeQuickLinksInto(targetState, sourceState) {
+    var s = sourceState && sourceState.settings && sourceState.settings.quickLinks;
+    if (!targetState || !s || !Array.isArray(s.added)) return false;
+    targetState.settings = targetState.settings || {};
+    var t = targetState.settings.quickLinks || { added: [], order: null, removed: [] };
+    var deleted = {};
+    (t.deletedIds || []).concat(s.deletedIds || []).forEach(function (id) { deleted[String(id)] = 1; });
+    var removed = {};
+    (t.removed || []).concat(s.removed || []).forEach(function (id) { removed[String(id)] = 1; });
+    var byId = {}, orderIds = [];
+    (t.added || []).concat(s.added || []).forEach(function (q) {
+      if (!q || q.id == null || deleted[String(q.id)]) return;
+      if (!byId[String(q.id)]) orderIds.push(String(q.id));
+      byId[String(q.id)] = clone(q);
+    });
+    var added = orderIds.map(function (id) { return byId[id]; });
+    var pref = (Array.isArray(s.order) && s.order.length) ? s.order : t.order;
+    var order = null;
+    if (Array.isArray(pref) && pref.length) {
+      order = pref.map(String).filter(function (id) { return byId[id]; });
+      orderIds.forEach(function (id) { if (order.indexOf(id) < 0) order.push(id); });
+    }
+    var next = { added: added, order: order,
+      removed: Object.keys(removed), deletedIds: Object.keys(deleted) };
+    if (JSON.stringify(t) === JSON.stringify(next)) return false;
+    targetState.settings.quickLinks = next;
+    return true;
+  }
   function mergePendingInto(remote, pendingState, fullSnapshot) {
     if (!remote || !pendingState) return false;
     var changed = false;
@@ -372,13 +406,19 @@
       remote[k] = rows;
     });
     if (fullSnapshot) {
-      if (pendingState.settings && JSON.stringify(remote.settings) !== JSON.stringify(pendingState.settings)) {
+      var remoteSettingsBefore = clone(remote.settings || {});
+      var pendingSettingsAt = String((pendingState.settings && pendingState.settings.updatedAt) || '');
+      var remoteSettingsAt = String((remote.settings && remote.settings.updatedAt) || '');
+      if (pendingState.settings && pendingSettingsAt >= remoteSettingsAt &&
+          JSON.stringify(remote.settings) !== JSON.stringify(pendingState.settings)) {
         remote.settings = clone(pendingState.settings); changed = true;
       }
+      if (mergeQuickLinksInto(remote, pendingState)) changed = true;
+      if (mergeQuickLinksInto(remote, { settings: remoteSettingsBefore })) changed = true;
       if (pendingState.reviews && JSON.stringify(remote.reviews) !== JSON.stringify(pendingState.reviews)) {
         remote.reviews = clone(pendingState.reviews); changed = true;
       }
-    }
+    } else if (mergeQuickLinksInto(remote, pendingState)) changed = true;
     return changed;
   }
   function schedulePushRetry(ownerId) {
@@ -847,6 +887,7 @@
         mergeGoogleRows(merged, local);
         if (pending) mergePendingInto(merged, pending.state, true);
         else if (local) mergePendingInto(merged, local, false);
+        if (local) mergeQuickLinksInto(merged, local);
         merged._cloudUpdatedAt = savedAt || merged._cloudUpdatedAt || 0;
         /* Pull sem alteração real NÃO chama push: o remoto vira o hash
            confirmado e só diferença de conteúdo do merge reenvia (1x). */
@@ -899,10 +940,16 @@
        (pendente gravado ou estado atual, o que for mais recente). */
     var pending = readPending(ownerId);
     var cur0 = state();
-    if (pending && cur0 && cur0.settings && cur0.settings.basesDedupeV2 &&
-        stateHash(pending.state) !== stateHash(cur0) &&
-        !(pending.state.settings && pending.state.settings.basesDedupeV2 >= cur0.settings.basesDedupeV2)) {
-      pending = writePending(ownerId, cur0);
+    if (pending && cur0 && stateHash(pending.state) !== stateHash(cur0)) {
+      /* Estado atual pode ter mudança ainda fora da fila (ex.: acesso
+         rápido salvo no debounce). Enviar só o snapshot pendente velho
+         confirmava o velho e a mudança nova sumia no pull seguinte.
+         Mescla os dois e enfileira o resultado. */
+      var mergedCur = clone(cur0);
+      mergePendingInto(mergedCur, pending.state, true);
+      mergeQuickLinksInto(mergedCur, cur0);
+      if (stateHash(mergedCur) !== getConfirmedHash(ownerId))
+        pending = writePending(ownerId, mergedCur);
     }
     if (pending && (pending.hash || stateHash(pending.state)) === getConfirmedHash(ownerId)) {
       try { localStorage.removeItem(pendingKey(ownerId)); } catch (e) {}
@@ -1342,6 +1389,8 @@
       if (JSON.stringify(canonicalValue(localAtStart && localAtStart[key])) !==
           JSON.stringify(canonicalValue(localNow && localNow[key]))) merged[key] = clone(localNow[key]);
     });
+    mergeQuickLinksInto(merged, localNow);
+    mergeQuickLinksInto(merged, remote);
     ['events', 'tasks'].forEach(function (kind) {
       var remoteRows = merged[kind] || [];
       var byId = {}, byGoogle = {}, byMutation = {};
@@ -1398,6 +1447,7 @@
           var pendingRec = readPending(ownerId);
           if (pendingRec) mergePendingInto(merged, pendingRec.state, true);
           else mergePendingInto(merged, localNow, false);
+          mergeQuickLinksInto(merged, localNow);
           /* Confirmações done limpam a pendência local no merge também. */
           applyCompletedToState(merged, serverSync.completedItems);
           reconcileServerDeletes(merged, result);
@@ -2504,7 +2554,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261218-2115-colunas-limpo'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261218-2130-acessos'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

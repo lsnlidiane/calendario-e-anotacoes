@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2115-colunas-limpo">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2130-acessos">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2115-colunas-limpo',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2130-acessos',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2115-colunas-limpo"></script>
+<script src="config.js?v=20261218-2130-acessos"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -1508,7 +1508,11 @@ function normalize(st){
  st.settings=Object.assign({},e.settings,st.settings||{});
  st.settings.calendarShow=Object.assign({},e.settings.calendarShow,st.settings.calendarShow||{});
  st.settings.homeSections=Object.assign({hidden:[],order:[]},st.settings.homeSections||{});
- st.settings.quickLinks=Object.assign({added:[],order:null,removed:[]},st.settings.quickLinks||{});
+ st.settings.quickLinks=Object.assign({added:[],order:null,removed:[],deletedIds:[]},st.settings.quickLinks||{});
+ if(!Array.isArray(st.settings.quickLinks.added))st.settings.quickLinks.added=[];
+ if(!Array.isArray(st.settings.quickLinks.removed))st.settings.quickLinks.removed=[];
+ if(!Array.isArray(st.settings.quickLinks.deletedIds))st.settings.quickLinks.deletedIds=[];
+ st.settings.quickLinks.added=st.settings.quickLinks.added.filter(q=>q&&q.id!=null&&q.url&&!st.settings.quickLinks.deletedIds.map(String).includes(String(q.id)));
  st.settings.graph=Object.assign({force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,local:false},st.settings.graph||{});
  if(!st.settings.defaultTemplate)st.settings.defaultTemplate='sem-modelo';
  if(!st.settings.tasksMode)st.settings.tasksMode='lista';
@@ -2917,13 +2921,15 @@ document.addEventListener('click',e=>{
    UI.homeCalCursor=v==='mes'?new Date(UI.homeCalCursor.getFullYear(),UI.homeCalCursor.getMonth()+d,1):addDays(UI.homeCalCursor,d*(v==='3dias'?3:7));render();break}
   case 'ql-remove':{const q=S.settings.quickLinks;
    if(QL_DEFAULTS.some(d=>d.id===id))q.removed=[...new Set([...q.removed,id])];
-   q.added=(q.added||[]).filter(x=>x.id!==id);save();render();break}
+   q.deletedIds=[...new Set([...(q.deletedIds||[]).map(String),String(id)])];
+   q.added=(q.added||[]).filter(x=>String(x.id)!==String(id));
+   S.settings.updatedAt=new Date().toISOString();saveNow();render();break}
   case 'ql-add':showModal('<h2>Novo acesso rápido</h2>'+field('ql-name','Nome','<input id="ql-name" placeholder="Ex.: Biblioteca">')+field('ql-url','Endereço (URL)','<input id="ql-url" placeholder="https://...">')+
    '<div class="factions"><button class="btn" data-action="close-modal">Cancelar</button><button class="btn primary" data-action="ql-save">Adicionar</button></div>');break;
   case 'ql-save':{const name=$('#ql-name').value.trim();let url=$('#ql-url').value.trim();
    if(!name||!url){toast('Preencha nome e endereço.');break}
    if(!/^https?:\/\//.test(url))url='https://'+url;
-   S.settings.quickLinks.added.push({id:uid(),name,url});save();closeModal();render();break}
+   S.settings.quickLinks.added.push({id:uid(),name,url});S.settings.updatedAt=new Date().toISOString();saveNow();closeModal();render();break}
   /* Páginas */
   case 'pages-filter':UI.pagesFilter=el.dataset.f;render();break;
   case 'new-page-menu':UI.pendingDate=el.dataset.date||null;showModal('<h2>Nova página</h2><div class="listrow" style="cursor:pointer" data-action="new-page-blank" data-date="'+(UI.pendingDate||'')+'"><span class="picon">'+icon('page')+'</span><span style="flex:1"><strong>Sem modelo</strong><br><span class="small mut">Página em branco</span></span></div>'+
@@ -3058,7 +3064,7 @@ document.addEventListener('click',e=>{
    S.tasks.push(markLocalCreate({id:uid(),title,notes:'',due:($('#task-quick-date')||{}).value||'',time:($('#task-quick-time')||{}).value||null,status:'needsAction',kanban:'a_fazer',listId:(S.taskLists[0]||{}).id,reminders:[],tags:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()}));
    save();render();toast('Tarefa adicionada.');break}
   case 'ql-move':{const list=quickLinks();const i=list.findIndex(x=>x.id===id),j=i+Number(el.dataset.dir);
-   if(i>=0&&j>=0&&j<list.length){[list[i],list[j]]=[list[j],list[i]];S.settings.quickLinks.order=list.map(x=>x.id);save();render()}break}
+   if(i>=0&&j>=0&&j<list.length){[list[i],list[j]]=[list[j],list[i]];S.settings.quickLinks.order=list.map(x=>x.id);S.settings.updatedAt=new Date().toISOString();saveNow();render()}break}
   case 'sync-cloud':{closeMenu();const btn=$('#cloud-btn');if(btn)btn.click();else toast('Entre na nuvem pelo ícone no topo para sincronizar.');break}
   case 'import-json-open':{closeMenu();const inp=document.createElement('input');inp.type='file';inp.accept='.json,application/json';inp.onchange=()=>importJsonFile({target:inp});inp.click();break}
   case 'export-md':{const md=liveItems().map(it=>pageToMarkdown(it)).join('\n\n---\n\n');downloadBlob(md,'calendario-e-anotacoes.md','text/markdown');toast('Markdown exportado.');break}
@@ -9856,6 +9862,38 @@ window.LiDesignerEstudosLimpo5={migrate:migrate};
 try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-2115-colunas-limpo"></script>
+<script>
+/* Acessos rápidos: restaura "Faculdade" (Univirtus) uma vez na conta que
+   tem as bases de estudos e ficou sem nenhum acesso — era o acesso que
+   ela tinha salvo e sumiu no merge. Flag + deletedIds impedem voltar se
+   ela apagar de propósito. Nenhum outro acesso é inventado. */
+(function(){
+ function migrate(){
+  try{
+   var names=(S.bases||[]).map(function(b){return normTxt(b.name)});
+   if(names.indexOf('cursos')<0||names.indexOf('materias')<0)return false;
+   S.settings=S.settings||{};
+   if(S.settings.quickLinksFaculdadeRestoreV1)return false;
+   var q=S.settings.quickLinks=S.settings.quickLinks||{added:[],order:null,removed:[],deletedIds:[]};
+   q.added=Array.isArray(q.added)?q.added:[];q.deletedIds=Array.isArray(q.deletedIds)?q.deletedIds:[];
+   S.settings.quickLinksFaculdadeRestoreV1=new Date().toISOString();
+   var has=q.added.some(function(x){return /univirtus\.uninter\.com/.test(String(x.url||''))||normTxt(x.name)==='faculdade'});
+   if(!has&&q.added.length===0&&q.deletedIds.map(String).indexOf('ql-faculdade-univirtus')<0){
+     q.added.push({id:'ql-faculdade-univirtus',name:'Faculdade',url:'https://univirtus.uninter.com/'});
+   }
+   S.settings.updatedAt=new Date().toISOString();
+   saveNow('local');
+   return true;
+  }catch(e){return false}
+ }
+ if(window.AppState){
+  var _setStateQL=window.AppState.setState;
+  window.AppState.setState=function(st,opts){var r=_setStateQL(st,opts);try{if(migrate())render()}catch(e){}return r};
+ }
+ window.LiDesignerQuickLinksRestore={migrate:migrate};
+ try{migrate()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-2130-acessos"></script>
 </body>
 </html>
