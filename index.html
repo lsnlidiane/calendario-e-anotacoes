@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-1900-dedupe2">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-1915-bases-limpeza">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1900-dedupe2',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-1915-bases-limpeza',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-1900-dedupe2"></script>
+<script src="config.js?v=20261218-1915-bases-limpeza"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -8790,6 +8790,177 @@ window.LiDesignerBasesDedupe={migrate:migrate,counts:counts};
 try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1900-dedupe2"></script>
+
+<script id="lidesigner-bases-limpeza-1915">
+(function(){
+'use strict';
+/* Limpeza canônica das bases de estudos: remove da vista itens
+   "Sem título" realmente vazios (vão para a lixeira) e restaura os
+   nomes do Notion quando o item correspondente foi renomeado por uma
+   migração anterior (Faculdade de Design -> Faculdade, Asimov
+   Academy -> Asimov). Status/datas só preenchem campo vazio com o
+   valor já conhecido do Notion/Univirtus; nada é inventado nem
+   sobrescrito. Idempotente e só roda em conta com bases de estudos. */
+var CANON={
+ 'cursos':[
+  {title:'Asimov',aliases:['asimov academy'],props:{status:'Não iniciada',area:'Estudos',curso:'https://hub.asimov.academy/formacao/ai-designer/'}},
+  {title:'Ebac',aliases:['ebac online'],props:{status:'Não iniciada',area:'Estudos',curso:'https://lms.ebaconline.com.br/login'}},
+  {title:'Inglês',aliases:[],props:{status:'Em andamento',area:'Estudos',professora:'Natana'}},
+  {title:'Faculdade',aliases:['faculdade de design','uninter'],props:{status:'Em andamento',area:'Estudos',curso:'https://univirtus.uninter.com/ava/web/'}}
+ ],
+ 'materias':[
+  ['Fundamentos do Design','Concluído','Uninter'],['Produção Textual','Concluído','Uninter'],
+  ['Expressão Visual','Concluído','Uninter'],['Estética e História da Arte','Concluído','Uninter'],
+  ['Metodologia do Design','Concluído','Uninter'],['Formação Cidadã Contemporânea','Concluído','Uninter'],
+  ['Formação Inicial em Educação a Distância','Concluído','Uninter'],['Design Cultura e Sociedade','Concluído','Uninter'],
+  ['Composição','Concluído','Uninter'],['Inglês Intensivão','Em andamento','Inglês'],
+  ['Semiótica Aplicada ao Design','Concluído','Uninter'],
+  ['Ergonomia Visual','Em andamento','Uninter','2026-10-05'],['Experiência do Usuário UX','Em andamento','Uninter','2026-10-05'],
+  ['Web Design','Em andamento','Uninter','2026-10-05'],['Atividade Extensionista','Em andamento','Uninter','2026-07-27'],
+  ['Projeto Interdisciplinar: Design Digital','Em andamento','Uninter','2026-10-05'],
+  ['Design e Sustentabilidade','Em exame','Uninter'],['Ilustração','Concluído','Uninter'],
+  ['Teoria e Prática da Cor','Concluído','Uninter']
+ ].map(function(x){return{title:x[0],aliases:[],props:{status:x[1],tipo:x[2],area:'Estudos',data:x[3]||null}}}),
+ 'all in one':[
+  {title:'Atividade Extensionista — Prova Discursiva (Regular)',props:{status:'Em andamento',area:'Estudos',tipo:'Prova Presencial',inicio:'2026-09-28',entrega:'2027-01-18'}},
+  {title:'Projeto Interdisciplinar — Prova Discursiva (Regular)',props:{status:'Em andamento',area:'Estudos',tipo:'Prova Presencial',inicio:'2026-12-07',entrega:'2027-02-01'}},
+  {title:'Web Design — Prova Objetiva (Regular)',props:{status:'Em andamento',area:'Estudos',tipo:'Prova Presencial',inicio:'2026-12-07',entrega:'2027-02-01'}},
+  {title:'Experiência do Usuário UX — Prova Mista (Regular)',props:{status:'Em andamento',area:'Estudos',tipo:'Prova Presencial',inicio:'2026-12-07',entrega:'2027-02-01'}},
+  {title:'Ergonomia Visual — Prova Mista (Regular)',props:{status:'Em andamento',area:'Estudos',tipo:'Prova Presencial',inicio:'2026-12-07',entrega:'2027-02-01'}},
+  {title:'Web Design — Atividade Prática Design REGULAR (trabalho)',props:{status:'Em andamento',area:'Estudos',tipo:'Trabalho',inicio:'2026-12-07',entrega:'2027-02-01'}},
+  {title:'Design e Sustentabilidade — Prova Mista (Recuperação)',aliases:['prova de recuperacao design e sustentabilidade','design e sustentabilidade prova mista recuperacao'],props:{status:'Em andamento',area:'Estudos',tipo:'Prova Presencial',inicio:'2026-12-14'}}
+ ]
+};
+function key(t){
+ var x=String(t==null?'':t).replace(/<[^>]+>/g,' ');
+ x=x.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,' ');
+ x=normTxt(x).replace(/[–—]/g,'-').replace(/\s+/g,' ').trim().replace(/^[\s\-•·*#]+/,'');
+ var m=x.match(/^(prova|trabalho|aula ao vivo|aula|atividade pratica|atividade|curso|materia|disciplina|item|pagina)\s*:\s*(.+)$/);
+ if(m)x=m[2].trim();
+ return x.replace(/\s*-\s*/g,' - ').replace(/\s+/g,' ').trim();
+}
+function live(){return (S.items||[]).filter(function(i){return !isDeleted(i)})}
+function textOf(v){return String(v||'').replace(/<[^>]+>/g,'').trim()}
+function blockHasContent(b){
+ if(!b||typeof b!=='object')return false;
+ if(textOf(b.text)||textOf(b.text2)||b.url||b.refId)return true;
+ if(Array.isArray(b.pageIds)&&b.pageIds.length)return true;
+ if(Array.isArray(b.cols))return b.cols.some(function(col){
+  var kids=Array.isArray(col)?col:(col&&col.children)||[col];
+  return kids.some(function(c){return c&&(typeof c!=='object'?textOf(c):(c.label||c.refId||c.url))});
+ });
+ return false;
+}
+function isEmptyUntitled(it){
+ var t=key(it.title);
+ if(t&&t!=='sem titulo'&&t!=='untitled'&&t!=='sem nome')return false;
+ if(textOf(it.body))return false;
+ if((it.blocks||[]).some(blockHasContent))return false;
+ if((it.tags||[]).length||it.cover||it.date||it.parentId)return false;
+ if(live().some(function(i){return String(i.parentId)===String(it.id)}))return false;
+ if((S.relations||[]).some(function(r){return String(r.fromItemId)===String(it.id)||String(r.toItemId)===String(it.id)}))return false;
+ var props=it.props||{};
+ return !Object.keys(props).some(function(k){
+  if(k==='nome'||k==='name')return !!textOf(props[k])&&key(props[k])!=='sem titulo';
+  var v=props[k];
+  if(Array.isArray(v))return v.length>0;
+  if(v===null||v===undefined||String(v).trim()==='')return false;
+  /* status padrão de item recém-criado não é conteúdo */
+  if(k==='status'&&['sem status','nao iniciada','a fazer'].indexOf(key(v))>=0)return false;
+  if(k==='area'&&key(v)==='estudos')return false;
+  return true;
+ });
+}
+function mergeInto(canon,dup,now){
+ canon.props=canon.props||{};dup.props=dup.props||{};
+ Object.keys(dup.props).forEach(function(k){
+  var dv=dup.props[k],cv=canon.props[k];
+  if(Array.isArray(dv)||Array.isArray(cv)){
+   var arr=(Array.isArray(cv)?cv:(cv?[cv]:[])).slice();
+   (Array.isArray(dv)?dv:(dv?[dv]:[])).forEach(function(v){
+    if(!arr.some(function(x){return String(x)===String(v)}))arr.push(v);
+   });
+   if(arr.length)canon.props[k]=arr;
+  }else if((cv==null||String(cv).trim()==='')&&dv!=null&&String(dv).trim()!=='')canon.props[k]=dv;
+ });
+ var sig=function(b){return [b.type||'',textOf(b.text),textOf(b.text2),b.url||'',b.refId||''].join('|')};
+ var seen={};(canon.blocks||[]).forEach(function(b){seen[sig(b)]=1});
+ (dup.blocks||[]).forEach(function(b){
+  if(blockHasContent(b)&&!seen[sig(b)]){canon.blocks=canon.blocks||[];canon.blocks.push(JSON.parse(JSON.stringify(b)));seen[sig(b)]=1}
+ });
+ if(textOf(dup.body)&&textOf(canon.body).indexOf(textOf(dup.body))<0)
+  canon.body=(canon.body?canon.body+'\n\n':'')+dup.body;
+ ['icon','cover','date','parentId'].forEach(function(f){if(!canon[f]&&dup[f])canon[f]=dup[f]});
+ canon.updatedAt=now;
+ dup.deletedAt=now;dup.mergedInto=canon.id;dup.updatedAt=now;
+}
+function migrate(){
+ if(!S||!Array.isArray(S.bases)||!Array.isArray(S.items))return false;
+ var bases={};
+ Object.keys(CANON).forEach(function(name){
+  var group=S.bases.filter(function(b){return key(b.name)===name});
+  if(group.length)bases[name]=group;
+ });
+ if(!bases.cursos||!bases.materias||!bases['all in one'])return false;
+ var now=new Date().toISOString(),changed=false;
+ Object.keys(CANON).forEach(function(name){
+  var baseIds=bases[name].map(function(b){return String(b.id)});
+  var items=function(){return live().filter(function(i){return baseIds.indexOf(String(i.baseId))>=0})};
+  /* 1) Sem título vazios -> lixeira */
+  items().forEach(function(it){
+   if(isEmptyUntitled(it)){it.deletedAt=now;it.mergedInto=null;it.updatedAt=now;changed=true}
+  });
+  /* 2) nomes canônicos + status/datas só em campo vazio */
+  CANON[name].forEach(function(spec){
+   var wanted=[key(spec.title)].concat((spec.aliases||[]).map(key));
+   var matches=items().filter(function(i){return wanted.indexOf(key(i.title))>=0});
+   if(!matches.length)return;
+   matches.sort(function(a,b){
+    var exact=(key(b.title)===key(spec.title))-(key(a.title)===key(spec.title));if(exact)return exact;
+    return String(a.createdAt||'9999').localeCompare(String(b.createdAt||'9999'));
+   });
+   var canon=matches[0];
+   matches.slice(1).forEach(function(dup){mergeInto(canon,dup,now);changed=true});
+   if(canon.title!==spec.title){canon.title=spec.title;changed=true}
+   canon.props=canon.props||{};
+   if(canon.props.nome!==spec.title){canon.props.nome=spec.title;changed=true}
+   Object.keys(spec.props||{}).forEach(function(k){
+    var v=spec.props[k];
+    if(v&&(canon.props[k]==null||String(canon.props[k]).trim()==='')){canon.props[k]=v;changed=true}
+   });
+   if(changed)canon.updatedAt=now;
+  });
+ });
+ if(changed){
+  S.settings=S.settings||{};
+  S.settings.basesLimpezaV1=now;S.settings.updatedAt=now;
+  try{saveNow('local')}catch(e){try{save()}catch(e2){}}
+ }
+ return changed;
+}
+function counts(){
+ var out={};
+ Object.keys(CANON).forEach(function(name){
+  var ids=S.bases.filter(function(b){return key(b.name)===name}).map(function(b){return String(b.id)});
+  out[name]=live().filter(function(i){return ids.indexOf(String(i.baseId))>=0}).length;
+ });
+ return out;
+}
+var _renderClean=render;
+render=function(){try{migrate()}catch(e){}_renderClean()};
+if(window.AppState){
+ var _setStateClean=window.AppState.setState;
+ window.AppState.setState=function(st,opts){
+  var r=_setStateClean(st,opts);
+  try{if(migrate())render()}catch(e){}
+  return r;
+ };
+}
+window.LiDesignerBasesLimpeza={migrate:migrate,counts:counts};
+try{migrate()}catch(e){}
+})();
+</script>
+
+<script src="cloud.js?v=20261218-1915-bases-limpeza"></script>
 </body>
 </html>

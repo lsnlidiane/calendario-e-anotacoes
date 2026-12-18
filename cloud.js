@@ -2504,7 +2504,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261218-1900-dedupe2'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261218-1915-bases-limpeza'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

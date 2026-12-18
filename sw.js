@@ -8,7 +8,7 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261218-1900-dedupe2';
+var VERSION = '20261218-1915-bases-limpeza';
 var CACHE = 'lidesigner-shell-' + VERSION;
 var SHELL = ['./', './index.html', './cloud.js', './config.js', './manifest.webmanifest', './icon.svg'];
 
