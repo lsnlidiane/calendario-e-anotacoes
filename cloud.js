@@ -368,6 +368,37 @@
     return true;
   }
   function liveCount(rows){return (rows||[]).filter(function(r){return r&&!r.deletedAt}).length}
+  /* Tombstones de exclusão da usuária: união dos dois lados, nunca
+     ressuscita página/base apagada em pull/merge antigo. */
+  function mergeTombstonesInto(target, source) {
+    if (!target || !source || !source.settings || !source.settings.tombstones) return false;
+    target.settings = target.settings || {};
+    var t = target.settings.tombstones = target.settings.tombstones || {items:{},bases:{}};
+    t.items = t.items || {}; t.bases = t.bases || {};
+    var changed = false, s = source.settings.tombstones;
+    ['items','bases'].forEach(function (k) {
+      Object.keys(s[k] || {}).forEach(function (id) {
+        if (!t[k][id] || String(s[k][id]) > String(t[k][id])) { t[k][id] = s[k][id]; changed = true; }
+      });
+    });
+    return changed;
+  }
+  function applyTombstones(st) {
+    var t = st && st.settings && st.settings.tombstones; if (!t) return false;
+    var changed = false;
+    (st.items || []).forEach(function (it) {
+      var ts = (t.items || {})[String(it.id)];
+      if (ts && !it.deletedAt && String(it.updatedAt || '') <= String(ts)) { it.deletedAt = ts; it.updatedAt = ts; changed = true; }
+      /* restaurado depois: limpa tombstone */
+      if (ts && !it.deletedAt && String(it.updatedAt || '') > String(ts)) { delete t.items[String(it.id)]; changed = true; }
+    });
+    if (Array.isArray(st.bases) && t.bases && Object.keys(t.bases).length) {
+      var before = st.bases.length;
+      st.bases = st.bases.filter(function (b) { return !t.bases[String(b.id)]; });
+      if (st.bases.length !== before) changed = true;
+    }
+    return changed;
+  }
   function isRichState(st){return !!(st&&(liveCount(st.items)>0||liveCount(st.boards)>0||liveCount(st.inbox)>0||((st.reviews&&st.reviews.sets)||[]).length>0))}
   function isNearEmptyState(st){return !isRichState(st)}
   function protectRichState(merged,rich,weak){
@@ -378,8 +409,12 @@
     if (!remote || !pendingState) return false;
     /* Estado vazio/seed nunca sobrescreve conta com dados (login novo,
        pull antigo ou fila velha). Só acessos/Google são unidos. */
-    if (fullSnapshot && isNearEmptyState(pendingState) && isRichState(remote))
-      return mergeQuickLinksInto(remote, pendingState);
+    if (fullSnapshot && isNearEmptyState(pendingState) && isRichState(remote)) {
+      var ch0 = mergeQuickLinksInto(remote, pendingState);
+      if (mergeTombstonesInto(remote, pendingState)) ch0 = true;
+      if (applyTombstones(remote)) ch0 = true;
+      return ch0;
+    }
     var changed = false;
     ['bases','items','relations','boards','inbox','calendars','taskLists','events','tasks'].forEach(function (k) {
       var rows = Array.isArray(remote[k]) ? remote[k].slice() : [];
@@ -430,6 +465,8 @@
         remote.reviews = clone(pendingState.reviews); changed = true;
       }
     } else if (mergeQuickLinksInto(remote, pendingState)) changed = true;
+    if (mergeTombstonesInto(remote, pendingState)) changed = true;
+    if (applyTombstones(remote)) changed = true;
     return changed;
   }
   function schedulePushRetry(ownerId) {
@@ -874,6 +911,7 @@
       });
       target[k] = rows;
     });
+    mergeTombstonesInto(target, source); applyTombstones(target);
     return target;
   }
 
@@ -2592,7 +2630,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261218-2230-selecao-conexoes'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261218-2245-apagar'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -2988,7 +3026,7 @@
         applyCompletedToState: applyCompletedToState,
         confirmCompletedLocally: confirmCompletedLocally,
         pendingGoogleRows: pendingGoogleRows, pendingGoogleList: pendingGoogleList,
-        mergePendingInto: mergePendingInto, isRichState:isRichState, isNearEmptyState:isNearEmptyState, protectRichState:protectRichState, reconcileServerDeletes: reconcileServerDeletes,
+        mergePendingInto: mergePendingInto, mergeTombstonesInto: mergeTombstonesInto, applyTombstones: applyTombstones, isRichState:isRichState, isNearEmptyState:isNearEmptyState, protectRichState:protectRichState, reconcileServerDeletes: reconcileServerDeletes,
         stripStaleSyncMeta: stripStaleSyncMeta,
         isDeleteConfirmed: isDeleteConfirmed, googleHash: googleHash } };
     registerServiceWorker();

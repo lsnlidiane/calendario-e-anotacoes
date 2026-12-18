@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2230-selecao-conexoes">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2245-apagar">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2230-selecao-conexoes',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2245-apagar',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2230-selecao-conexoes"></script>
+<script src="config.js?v=20261218-2245-apagar"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -6978,7 +6978,7 @@ function selectedRows(){
  return allRows().filter(function(r){return sel.has(String(r.id))});
 }
 function afterChange(msg){
- UI.selIds=[];save();render();if(msg)toast(msg);
+ UI.selIds=[];try{saveNow('local')}catch(e){save()}render();if(msg)toast(msg);
 }
 function doDelete(){
  var selRows=selectedRows();if(!selRows.length)return;
@@ -6986,11 +6986,14 @@ function doDelete(){
  if(isBases()){
   var ids=new Set(selRows.map(function(b){return String(b.id)}));
   liveItems().forEach(function(it){if(ids.has(String(it.baseId))){it.baseId=null;it.updatedAt=now}});
+  S.settings.tombstones=S.settings.tombstones||{items:{},bases:{}};
+  ids.forEach(function(id){S.settings.tombstones.bases[id]=now});
   S.bases=S.bases.filter(function(b){return !ids.has(String(b.id))});
   if(ids.has(String(UI.baseId)))UI.baseId=S.bases[0]&&S.bases[0].id;
   afterChange(selRows.length+' base(s) excluída(s). Os itens ficaram.');
  }else{
-  selRows.forEach(function(it){it.deletedAt=now;it.updatedAt=now});
+  S.settings.tombstones=S.settings.tombstones||{items:{},bases:{}};
+  selRows.forEach(function(it){it.deletedAt=now;it.updatedAt=now;S.settings.tombstones.items[String(it.id)]=now});
   if(selRows.some(function(it){return String(it.id)===String(UI.pageId)}))UI.pageId=null;
   afterChange(selRows.length+' página(s) movida(s) para a lixeira.');
  }
@@ -8198,7 +8201,7 @@ body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px}
        pinned:false,smallText:false,width:'normal',
        createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
    S.items.push(it);changed=true;
-  }else if(isDeleted(it)){delete it.deletedAt;changed=true}
+  } /* item na lixeira fica na lixeira: migração não ressuscita exclusão da usuária */
   it.props=it.props||{};
   if(!it.props.nome){it.props.nome=spec.title;changed=true}
   Object.keys(spec.props||{}).forEach(k=>{
@@ -10036,7 +10039,7 @@ function restoreEstudos(){
  var flags=!!(S.settings&&(S.settings.basesCompleteV1||S.settings.estudosReplicaV2||S.settings.estudosRecuperacaoV1));
  var allEmpty=counts.every(function(n){return n===0});
  var missing=counts[0]<4||counts[1]<19||counts[2]<7||!estudos;
- if(!missing||(!allEmpty&&!flags))return false;
+ if(!allEmpty)return false; /* apagar item/Estudos de propósito não restaura: só sync que zerou as três bases */
  if(S.settings){delete S.settings.basesCompleteV1;delete S.settings.estudosRecuperacaoV1;
   if(!estudos)delete S.settings.estudosReplicaV2;}
  var changed=false;
@@ -10708,6 +10711,38 @@ window.LiDesignerBlockSelection={
 };
 })();
 </script>
-<script src="cloud.js?v=20261218-2230-selecao-conexoes"></script>
+<script id="lidesigner-tombstones-apagar">
+(function(){
+'use strict';
+function tomb(){S.settings=S.settings||{};S.settings.tombstones=S.settings.tombstones||{items:{},bases:{}};
+ S.settings.tombstones.items=S.settings.tombstones.items||{};S.settings.tombstones.bases=S.settings.tombstones.bases||{};
+ return S.settings.tombstones}
+function register(){
+ if(!S||!Array.isArray(S.items))return false;var t=tomb(),changed=false;
+ S.items.forEach(function(it){
+  if(it.deletedAt&&!it.mergedInto&&t.items[String(it.id)]!==it.deletedAt){t.items[String(it.id)]=it.deletedAt;changed=true}
+  /* restaurado da lixeira depois da exclusão: limpa o tombstone */
+  if(!it.deletedAt&&t.items[String(it.id)]&&String(it.updatedAt||'')>String(t.items[String(it.id)])){delete t.items[String(it.id)];changed=true}
+ });
+ return changed}
+function apply(){
+ if(!S||!Array.isArray(S.items))return false;var t=tomb(),changed=false;
+ S.items.forEach(function(it){var ts=t.items[String(it.id)];
+  if(ts&&!it.deletedAt&&String(it.updatedAt||'')<=String(ts)){it.deletedAt=ts;it.updatedAt=ts;changed=true}});
+ if(Array.isArray(S.bases)&&Object.keys(t.bases).length){
+  var before=S.bases.length;
+  S.bases=S.bases.filter(function(b){return !t.bases[String(b.id)]});
+  if(S.bases.length!==before)changed=true;}
+ return changed}
+var _save=save;save=function(){register();return _save.apply(this,arguments)};
+var _saveNow=saveNow;saveNow=function(){register();return _saveNow.apply(this,arguments)};
+var _render=render;render=function(){try{apply()}catch(e){}return _render.apply(this,arguments)};
+if(window.AppState){var _set=window.AppState.setState;
+ window.AppState.setState=function(st,opts){var r=_set(st,opts);try{if(apply())render()}catch(e){}return r}}
+window.LiDesignerTombstones={register:register,apply:apply};
+try{register();apply()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-2245-apagar"></script>
 </body>
 </html>
