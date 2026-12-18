@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-1700-sw">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-1745-estudos-v2">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1730-estudos',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-1745-estudos-v2',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-1700-sw"></script>
+<script src="config.js?v=20261218-1745-estudos-v2"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -6120,7 +6120,9 @@ normalize=function(st){
   (it.blocks||[]).forEach(b=>{
    if(b.text!=null&&typeof b.text!=='string')b.text=safeText(b.text);
    if(b.text2!=null&&typeof b.text2!=='string')b.text2=safeText(b.text2);
-   if(Array.isArray(b.cols))b.cols=b.cols.map(c=>typeof c==='string'?c:safeText(c));
+   /* notion-cols guarda filhos estruturados (menção/link/botão): achatar
+      para texto aqui apagava as colunas da réplica Estudos ao carregar */
+   if(Array.isArray(b.cols)&&b.type==='columns')b.cols=b.cols.map(c=>typeof c==='string'?c:safeText(c));
    if(Array.isArray(b.rows))b.rows=b.rows.map(r=>Array.isArray(r)?r.map(c=>typeof c==='string'?c:safeText(c)):[safeText(r)]);
   });
  });
@@ -7907,64 +7909,149 @@ body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px}
   const cur=(it.blocks||[]).filter(b=>!(b.type==='text'&&!String(b.text||'').replace(/<[^>]+>/g,'').trim()));
   it.blocks=blocks.concat(cur);
  }
+ /* Normaliza filho de coluna em qualquer formato já gravado (kind/type,
+    string solta, refId/baseId/pageId, label/title/text) para nunca
+    renderizar coluna vazia por formato divergente. */
+ function normChild(c){
+  if(c==null)return null;
+  if(typeof c==='string')return c.trim()?{kind:'text',label:c}:null;
+  if(typeof c!=='object')return{kind:'text',label:String(c)};
+  let kind=c.kind||c.type||'';
+  const refId=c.refId!=null?c.refId:(c.baseId!=null?c.baseId:c.pageId);
+  const label=c.label||c.title||c.text||c.name||'';
+  if(kind==='base'||kind==='mention'||kind==='baseMention')kind='base-mention';
+  if(kind==='page')kind='subpage';
+  if(kind==='url')kind='link';
+  if(!kind)kind=c.url?'link':(refId!=null?(baseById(refId)?'base-mention':'subpage'):(label?'button':'text'));
+  return{kind:kind,refId:refId,label:label,url:c.url||''};
+ }
+ function colChildren(col){
+  if(Array.isArray(col))return col.map(normChild).filter(Boolean);
+  if(col&&typeof col==='object'){
+   const inner=col.children||col.blocks||col.items;
+   if(Array.isArray(inner))return inner.map(normChild).filter(Boolean);
+   const one=normChild(col);return one?[one]:[];
+  }
+  const one=normChild(col);return one?[one]:[];
+ }
+ function childMatches(exp,act){
+  if(!exp||!act||exp.kind!==act.kind)return false;
+  if(exp.kind==='button')return true; /* renomear botão não dispara reparo */
+  if(exp.kind==='link')return normTxt(act.label)===normTxt(exp.label)||String(act.url||'').includes('elevenreader')===String(exp.url||'').includes('elevenreader')&&!!act.url;
+  if(exp.refId!=null&&act.refId!=null)return String(exp.refId)===String(act.refId);
+  return normTxt(act.label)===normTxt(exp.label);
+ }
+ function colsComplete(block,spec){
+  const cols=Array.isArray(block.cols)?block.cols:[];
+  if(cols.length<spec.cols.length)return false;
+  return spec.cols.every((expCol,ci)=>{
+   const actual=colChildren(cols[ci]).slice();
+   return expCol.every(exp=>{
+    const i=actual.findIndex(act=>childMatches(normChild(exp),act));
+    if(i<0)return false;actual.splice(i,1);return true;
+   });
+  });
+ }
+ function specComplete(block,spec){
+  if(!block||block.type!==spec.type)return false;
+  if(spec.type==='notion-cols')return colsComplete(block,spec);
+  if(spec.type==='notion-toggle')return (block.pageIds||[]).filter(id=>{const pg=itemById(id);return pg&&!isDeleted(pg)}).length>=(spec.pageIds||[]).length;
+  if(spec.type==='base')return String(block.refId)===String(spec.refId);
+  return true;
+ }
+ /* Repara os blocos da réplica no lugar (mesmo id/posição), insere os que
+    faltam e remove duplicados da réplica — sem tocar nos outros blocos. */
+ function repairBlocks(it,specs,key){
+  let changed=false;
+  const blocks=(it.blocks||[]).filter(b=>!(b.type==='text'&&!String(b.text||'').replace(/<[^>]+>/g,'').trim()&&!b.replicaKey));
+  if(blocks.length!==(it.blocks||[]).length)changed=true;
+  const used=new Set();
+  specs.forEach((spec,i)=>{
+   let cand=blocks.find(b=>b.replicaKey===key&&b.type===spec.type&&!used.has(b));
+   if(!cand){
+    cand=Object.assign({id:uid()},JSON.parse(JSON.stringify(spec)));
+    blocks.splice(Math.min(i,blocks.length),0,cand);changed=true;
+   }else if(!specComplete(cand,spec)){
+    const keepId=cand.id;
+    Object.keys(cand).forEach(k=>{if(k!=='id')delete cand[k]});
+    Object.assign(cand,JSON.parse(JSON.stringify(spec)));cand.id=keepId;changed=true;
+   }
+   used.add(cand);
+  });
+  const deduped=blocks.filter(b=>b.replicaKey!==key||used.has(b));
+  if(deduped.length!==blocks.length)changed=true;
+  it.blocks=deduped;
+  return changed;
+ }
  function migrate(){
-  if(S.settings.estudosReplicaV1)return false;
+  if(S.settings.estudosReplicaV2)return false;
   const materias=findBase(['materias']),cursos=findBase(['cursos']),
         allinone=findBase(['all in one','provas e trabalhos']),
         novafonte=findBase(['nova fonte de dados']);
   if(!materias||!cursos||!allinone)return false; /* espera os dados da conta */
+  const now=new Date().toISOString();
   const estudos=ensurePage('Estudos',null,{icon:'💭',width:'wide',smallText:true});
+  let changed=false;
+  if(estudos.width!=='wide'||!estudos.smallText||!estudos.notionReplica)changed=true;
   estudos.width='wide';estudos.smallText=true;estudos.notionReplica=true;
   if(!estudos.icon)estudos.icon='💭';
   const config=ensurePage('Configurações',estudos.id,{icon:'🔧'});
   if(!config.icon)config.icon='🔧';
-  if(!config.cover)config.cover='url:https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=1600&q=80';
-  if(!(estudos.blocks||[]).some(b=>b.replicaKey==='estudos-v1')){
-   const blocks=[
-    {id:uid(),type:'notion-cols',replicaKey:'estudos-v1',cols:[
-      [mention(materias)],
-      [{kind:'link',label:'ElevenReader',url:'https://elevenreader.io/pt-BR/reader/library'}],
-      [{kind:'link',label:'Google Drive',url:driveUrl()}]
-    ]},
-    {id:uid(),type:'notion-cols',replicaKey:'estudos-v1',cols:[
-      [btn('Botão 1')],[btn('Botão 2')],[btn('Botão 3')],
-      [{kind:'subpage',refId:config.id,label:'Configurações'}]
-    ]}
-   ];
-   if(novafonte&&!(estudos.blocks||[]).some(b=>b.type==='base'&&String(b.refId)===String(novafonte.id)))
-    blocks.push({id:uid(),type:'base',replicaKey:'estudos-v1',refId:novafonte.id,text:'',view:'tabela'});
-   prependReplica(estudos,blocks);
-  }
-  if(!(config.blocks||[]).some(b=>b.replicaKey==='config-v1')){
-   const learn=['⭐Comunista','Matérias Faculdade','Inglês'].map(t=>{
-     const p=ensurePage(t,config.id,{});return p.id;
-   });
-   prependReplica(config,[
-    {id:uid(),type:'notion-cols',replicaKey:'config-v1',cols:[
-      [mention(cursos),btn('Botão 1')],
-      [mention(materias),btn('Botão 1')],
-      [mention(allinone),btn('Botão 1'),btn('Botão 2'),btn('Botão 3'),btn('Botão 4'),btn('Botão 5')]
-    ]},
-    {id:uid(),type:'divider',replicaKey:'config-v1'},
-    {id:uid(),type:'notion-toggle',replicaKey:'config-v1',text:'Quero aprender',open:true,pageIds:learn}
-   ]);
-  }
-  S.settings.estudosReplicaV1=new Date().toISOString();
-  save();
+  if(!config.cover){config.cover='url:https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=1600&q=80';changed=true}
+  const estudosSpecs=[
+   {type:'notion-cols',replicaKey:'estudos-v1',cols:[
+     [mention(materias)],
+     [{kind:'link',label:'ElevenReader',url:'https://elevenreader.io/pt-BR/reader/library'}],
+     [{kind:'link',label:'Google Drive',url:driveUrl()}]
+   ]},
+   {type:'notion-cols',replicaKey:'estudos-v1',cols:[
+     [btn('Botão 1')],[btn('Botão 2')],[btn('Botão 3')],
+     [{kind:'subpage',refId:config.id,label:'Configurações'}]
+   ]}
+  ];
+  if(novafonte)estudosSpecs.push({type:'base',replicaKey:'estudos-v1',refId:novafonte.id,text:'',view:'tabela'});
+  if(repairBlocks(estudos,estudosSpecs,'estudos-v1'))changed=true;
+  const learn=['⭐Comunista','Matérias Faculdade','Inglês'].map(t=>{
+    const pg=ensurePage(t,config.id,{});
+    if(String(pg.parentId)!==String(config.id)){pg.parentId=config.id;pg.updatedAt=now;changed=true}
+    return pg.id;
+  });
+  const configSpecs=[
+   {type:'notion-cols',replicaKey:'config-v1',cols:[
+     [mention(cursos),btn('Botão 1')],
+     [mention(materias),btn('Botão 1')],
+     [mention(allinone),btn('Botão 1'),btn('Botão 2'),btn('Botão 3'),btn('Botão 4'),btn('Botão 5')]
+   ]},
+   {type:'divider',replicaKey:'config-v1'},
+   {type:'notion-toggle',replicaKey:'config-v1',text:'Quero aprender',open:true,pageIds:learn}
+  ];
+  if(repairBlocks(config,configSpecs,'config-v1'))changed=true;
+  /* updatedAt novo: sem isso a mesclagem com a nuvem podia preferir a
+     cópia antiga do servidor e a réplica sumia/voltava vazia. */
+  if(changed){estudos.updatedAt=now;config.updatedAt=now}
+  S.settings.estudosReplicaV1=S.settings.estudosReplicaV1||now;
+  S.settings.estudosReplicaV2=now;
+  try{saveNow('local')}catch(e){save()}
   return true;
  }
  /* renderização dos blocos da réplica */
- function childHtml(it,b,ci,ki,c){
+ function childHtml(it,b,ci,ki,raw){
+  const c=normChild(raw);
   if(!c)return '';
-  if(c.kind==='base-mention'){const base=baseById(c.refId);
-   return '<button type="button" class="nmention" data-action="open-base" data-id="'+esc(c.refId)+'" title="Abrir base '+esc(base?base.name:c.label||'')+'">'+icon('base')+'<span class="nm-name">'+esc(base?base.name:c.label||'Base')+'</span></button>'}
-  if(c.kind==='link')
-   return '<a class="nmention" href="'+esc(c.url||'#')+'" target="_blank" rel="noopener" title="'+esc(c.url||'')+'">'+faviconHtml(c.url)+'<span class="nm-name">'+esc(c.label||c.url||'Link')+'</span></a>';
-  if(c.kind==='subpage'){const sub=itemById(c.refId);
-   return '<button type="button" class="nmention" data-action="open-page" data-id="'+esc(c.refId)+'" title="Abrir página">'+(sub?'<span class="picon">'+pageIcon(sub.icon)+'</span>':icon('page'))+'<span class="nm-name">'+esc(sub?sub.title:c.label||'Página')+'</span></button>'}
+  if(c.kind==='base-mention'){
+   const base=baseById(c.refId)||findBase([normTxt(c.label)]);
+   const id=base?base.id:c.refId;
+   return '<button type="button" class="nmention" data-action="open-base" data-id="'+esc(id)+'" title="Abrir base '+esc(base?base.name:c.label||'')+'">'+icon('base')+'<span class="nm-name">'+esc(base?base.name:c.label||'Base')+'</span></button>'}
+  if(c.kind==='link'){
+   const url=c.url||'#';
+   return '<a class="nmention" href="'+esc(url)+'" target="_blank" rel="noopener" title="'+esc(url)+'">'+faviconHtml(url)+'<span class="nm-name">'+esc(c.label||url)+'</span></a>'}
+  if(c.kind==='subpage'){
+   const sub=itemById(c.refId)||liveItems().find(i=>normTxt(i.title)===normTxt(c.label)&&!i.baseId);
+   const id=sub?sub.id:c.refId;
+   return '<button type="button" class="nmention" data-action="open-page" data-id="'+esc(id)+'" title="Abrir página">'+(sub?'<span class="picon">'+pageIcon(sub.icon)+'</span>':icon('page'))+'<span class="nm-name">'+esc(sub?sub.title:c.label||'Página')+'</span></button>'}
   if(c.kind==='button')
    return '<button type="button" class="notion-btn" data-action13="btn-edit" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" data-col="'+ci+'" data-idx="'+ki+'" title="Clique para renomear este botão">'+esc(c.label||'Botão')+'</button>';
-  return '';
+  return '<span class="nmention" style="cursor:default"><span class="nm-name" style="text-decoration:none">'+esc(c.label||'')+'</span></span>';
  }
  const _blockHtmlReplica=blockHtml;
  blockHtml=function(it,b,idx){
@@ -7974,7 +8061,7 @@ body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px}
   if(b.type==='notion-cols'){
    const cols=Array.isArray(b.cols)?b.cols:[];
    inner='<div class="ncols" style="grid-template-columns:repeat('+Math.max(cols.length,1)+',minmax(0,1fr))">'+
-    cols.map((col,ci)=>'<div class="ncol">'+(Array.isArray(col)?col:[]).map((c,ki)=>childHtml(it,b,ci,ki,c)).join('')+'</div>').join('')+'</div>';
+    cols.map((col,ci)=>'<div class="ncol">'+colChildren(col).map((c,ki)=>childHtml(it,b,ci,ki,c)).join('')+'</div>').join('')+'</div>';
   }else{
    const pages=(b.pageIds||[]).map(id=>itemById(id)).filter(p=>p&&!isDeleted(p));
    inner='<details class="ntoggle"'+(b.open?' open':'')+'><summary>'+esc(b.text||'Tópico')+'</summary><div class="ntoggle-body">'+
@@ -7988,16 +8075,16 @@ body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px}
   const el=e.target.closest&&e.target.closest('[data-action13="btn-edit"]');
   if(el){e.preventDefault();e.stopPropagation();
    const it=itemById(el.dataset.item);const b=it&&(it.blocks||[]).find(x=>String(x.id)===String(el.dataset.block));
-   const c=b&&b.cols&&b.cols[Number(el.dataset.col)]&&b.cols[Number(el.dataset.col)][Number(el.dataset.idx)];
+   const c=b&&colChildren((b.cols||[])[Number(el.dataset.col)])[Number(el.dataset.idx)];
    promptModal('Botão','Nome do botão',c?c.label:'','replica-btn-save',
      'data-item="'+esc(el.dataset.item)+'" data-block="'+esc(el.dataset.block)+'" data-col="'+el.dataset.col+'" data-idx="'+el.dataset.idx+'"');
    return}
   const sv=e.target.closest&&e.target.closest('[data-action="replica-btn-save"]');
   if(sv){e.preventDefault();e.stopPropagation();
    const it=itemById(sv.dataset.item);const b=it&&(it.blocks||[]).find(x=>String(x.id)===String(sv.dataset.block));
-   const c=b&&b.cols&&b.cols[Number(sv.dataset.col)]&&b.cols[Number(sv.dataset.col)][Number(sv.dataset.idx)];
    const inp=document.querySelector('#prompt-input');
-   if(c&&inp){c.label=inp.value.trim()||c.label;save()}
+   if(b&&inp){b.cols=(b.cols||[]).map(colChildren);const c=b.cols[Number(sv.dataset.col)]&&b.cols[Number(sv.dataset.col)][Number(sv.dataset.idx)];
+    if(c){c.label=inp.value.trim()||c.label;it.updatedAt=new Date().toISOString();save()}}
    closeModal();render()}
  },true);
  /* breadcrumb My Brain / QG / Estudos + hub recolhido abaixo da réplica */
@@ -8028,6 +8115,6 @@ body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px}
  try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1730-estudos"></script>
+<script src="cloud.js?v=20261218-1745-estudos-v2"></script>
 </body>
 </html>
