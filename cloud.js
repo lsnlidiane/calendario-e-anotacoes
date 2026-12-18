@@ -21,7 +21,7 @@
   var CFG = window.APP_CONFIG || {};
   var hasSupabase = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
   var hasGoogle = !!CFG.GOOGLE_CLIENT_ID;
-  var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, googleTokenExpiresAt = 0, googleRenewTimer = null, userIsGoogle = false, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pulling = null, pullingOwnerId = null, googleSyncing = null;
+  var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, googleTokenExpiresAt = 0, googleRenewTimer = null, userIsGoogle = false, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pushRetryTimer = null, pushRetryAttempt = 0, pendingSeq = 0, pulling = null, pullingOwnerId = null, googleSyncing = null;
   var googleRequestChain = Promise.resolve(), lastGoogleRequestAt = 0, googleRetryTimer = null;
   var serverSync = { checked: false, available: false, connected: false, pending: 0,
     lastSyncAt: null, nextAttemptAt: null, needsReconnect: false, checking: null };
@@ -66,6 +66,98 @@
   function sleepMs(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
   function state() { return window.AppState && window.AppState.getState(); }
 
+  /* ---- Fila local durável (anti-perda de dados) ----
+     Toda alteração local é gravada SINCRONAMENTE em localStorage, por conta,
+     antes de qualquer sincronização. O registro só é limpo depois que o
+     Supabase confirma a gravação em settings daquela mesma sequência.
+     Pull/resposta do servidor NUNCA substitui o estado apagando pendentes:
+     o pendente é reaplicado (merge) sobre o remoto e reenviado. */
+  function pendingKey(ownerId) { return 'ca-pending-state:' + (ownerId ? 'user-' + ownerId : 'guest'); }
+  function readPending(ownerId) {
+    try {
+      var raw = localStorage.getItem(pendingKey(ownerId));
+      if (!raw) return null;
+      var rec = JSON.parse(raw);
+      if (!rec || !rec.state || String(rec.ownerId || '') !== String(ownerId || '')) return null;
+      return rec;
+    } catch (e) { return null; }
+  }
+  function writePending(ownerId, snapshot) {
+    if (!ownerId || !snapshot) return null;
+    pendingSeq = Math.max(pendingSeq + 1, Date.now());
+    var rec = { ownerId: String(ownerId), seq: pendingSeq, savedAt: Date.now(), state: clone(snapshot) };
+    try { localStorage.setItem(pendingKey(ownerId), JSON.stringify(rec)); } catch (e) { syncLog('fila local não gravou', classifySyncError(e)); }
+    return rec;
+  }
+  function clearPendingIf(ownerId, seq) {
+    var rec = readPending(ownerId);
+    if (rec && seq != null && rec.seq !== seq) return false; /* mudança mais nova ainda pendente */
+    try { localStorage.removeItem(pendingKey(ownerId)); } catch (e) {}
+    return true;
+  }
+  function hasPendingLocal(ownerId) { return !!readPending(ownerId == null ? activeOwnerId : ownerId); }
+  function rowKey(r) { return r && r.id != null ? String(r.id) : null; }
+  function isPendingLikeRow(r) {
+    return !!(r && (isEligibleGoogleUpload(r) || isHeldGoogleRow(r) ||
+      r._origin === 'local-create' || (r.deletedAt && r.googleId) ||
+      (r.googleId && r._googleHash)));
+  }
+  /* Reaplica o estado local pendente sobre o remoto sem apagar nada:
+     linhas que faltam no remoto entram; linhas divergentes locais vencem
+     (exceto vínculo Google remoto mais novo que cópia pending antiga). */
+  function mergePendingInto(remote, pendingState, fullSnapshot) {
+    if (!remote || !pendingState) return false;
+    var changed = false;
+    ['bases','items','relations','boards','inbox','calendars','taskLists','events','tasks'].forEach(function (k) {
+      var rows = Array.isArray(remote[k]) ? remote[k].slice() : [];
+      var byId = {}, byGoogle = {}, byMutation = {};
+      rows.forEach(function (r, i) {
+        if (rowKey(r)) byId[rowKey(r)] = i;
+        if (r.googleId) byGoogle[r.googleId] = i;
+        if (r._clientMutationId) byMutation[r._clientMutationId] = i;
+      });
+      (pendingState[k] || []).forEach(function (r) {
+        var idx = rowKey(r) != null ? byId[rowKey(r)] : undefined;
+        if (idx === undefined && r.googleId) idx = byGoogle[r.googleId];
+        if (idx === undefined && r._clientMutationId) idx = byMutation[r._clientMutationId];
+        if (idx === undefined) {
+          if (fullSnapshot ? !isMirrorRow(r) : isPendingLikeRow(r)) { rows.push(clone(r)); changed = true; }
+          return;
+        }
+        var cur = rows[idx];
+        if (JSON.stringify(cur) === JSON.stringify(r)) return;
+        if (cur.googleId && !r.googleId && isEligibleGoogleUpload(r)) return; /* já subiu: bound vence */
+        if (!fullSnapshot && !isPendingLikeRow(r) && !(r.updatedAt && (!cur.updatedAt || r.updatedAt > cur.updatedAt))) return;
+        rows[idx] = clone(r); changed = true;
+      });
+      remote[k] = rows;
+    });
+    if (fullSnapshot) {
+      if (pendingState.settings && JSON.stringify(remote.settings) !== JSON.stringify(pendingState.settings)) {
+        remote.settings = clone(pendingState.settings); changed = true;
+      }
+      if (pendingState.reviews && JSON.stringify(remote.reviews) !== JSON.stringify(pendingState.reviews)) {
+        remote.reviews = clone(pendingState.reviews); changed = true;
+      }
+    }
+    return changed;
+  }
+  function schedulePushRetry(ownerId) {
+    if (pushRetryTimer) return;
+    var delays = [2000, 5000, 10000, 30000, 60000];
+    var delay = delays[Math.min(pushRetryAttempt, delays.length - 1)];
+    pushRetryAttempt++;
+    pushRetryTimer = setTimeout(function () {
+      pushRetryTimer = null;
+      if (!isCurrentOwner(ownerId) || !sb || !user) return;
+      if (!hasPendingLocal(ownerId)) { pushRetryAttempt = 0; return; }
+      pushState(true).then(function (ok) {
+        if (ok && !hasPendingLocal(ownerId)) pushRetryAttempt = 0;
+        else if (hasPendingLocal(ownerId)) schedulePushRetry(ownerId);
+      }).catch(function () { schedulePushRetry(ownerId); });
+    }, delay);
+  }
+
   /* UUID determinístico a partir de texto (para espelhar ids locais) */
   function detUuid(text) {
     var h1 = 0x811c9dc5, h2 = 0x01000193, out = '', i, x;
@@ -107,6 +199,8 @@
       clearGoogleSession();
       pushQueued = false; pushWaiters = [];
       if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+      if (pushRetryTimer) { clearTimeout(pushRetryTimer); pushRetryTimer = null; }
+      pushRetryAttempt = 0;
       activeOwnerId = nextId;
       if (window.AppState && window.AppState.setOwner) window.AppState.setOwner(nextId);
     }
@@ -387,8 +481,19 @@
   var googleTabId = 'tab-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
   function withGoogleSyncLock(ownerId, fn) {
     var name = 'calendario-google-sync:' + (ownerId || 'guest');
-    if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request)
+    if (typeof navigator !== 'undefined' && navigator.locks && navigator.locks.request) {
+      /* Sem timeout, uma aba travada segurava o lock e a sincronização
+         ficava "pausada" para sempre nesta aba. */
+      if (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) {
+        return navigator.locks.request(name, { signal: AbortSignal.timeout(20000) }, fn)
+          .catch(function (e) {
+            if (e && (e.name === 'AbortError' || e.name === 'TimeoutError'))
+              return { events: 0, tasks: 0, sent: 0, failures: [], skipped: true, reason: 'lock_timeout' };
+            throw e;
+          });
+      }
       return navigator.locks.request(name, fn);
+    }
     var key = name + ':lease', started = Date.now();
     function acquire() {
       try {
@@ -480,32 +585,43 @@
   function pullState() {
     if (!sb || !user) return Promise.resolve();
     var ownerId = String(user.id);
-    if (pulling && pullingOwnerId === ownerId) return pulling; /* onAuthStateChange + init disparam juntos */
+    if (pulling && pullingOwnerId === ownerId) return pulling;
     pullingOwnerId = ownerId;
-    pulling = sb.from('settings').select('data,updated_at').eq('owner_id', ownerId).maybeSingle().then(function (r) {
-      if (!isCurrentOwner(ownerId)) return; /* trocou de conta: descarta */
+    pulling = sb.from('settings').select('data,updated_at,state_revision').eq('owner_id', ownerId).maybeSingle().then(function (r) {
+      if (!isCurrentOwner(ownerId)) return;
       if (r.error) throw r.error;
       var remote = r.data && r.data.data && r.data.data.appState;
       var local = state();
+      var pending = readPending(ownerId);
       var savedAt = (r.data && r.data.data && r.data.data.savedAt) || 0;
-      var remoteNewer = !!(local && local._cloudUpdatedAt && savedAt > local._cloudUpdatedAt);
-      if (remote && (!local || remoteNewer || (!local._cloudUpdatedAt && !hasContent(local)))) {
-        var merged = local ? mergeGoogleRows(remote, local) : false;
-        remote._cloudUpdatedAt = savedAt || Date.now();
-        window.AppState.setState(remote, { source: 'cloud', ownerId: ownerId });
-        if (merged) return pushState(true); /* grava a união de volta */
+      if (remote) {
+        /* NUNCA substituir apagando pendente: remoto é a base, fila local
+           durável (ou linhas pending do estado atual) é reaplicada por cima. */
+        var merged = clone(remote);
+        var changed = mergeGoogleRows(merged, local);
+        if (pending) changed = mergePendingInto(merged, pending.state, true) || changed;
+        else if (local) changed = mergePendingInto(merged, local, false) || changed;
+        merged._cloudUpdatedAt = savedAt || merged._cloudUpdatedAt || 0;
+        window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
+        if (pending || changed) writePending(ownerId, merged);
+        if (pending || changed) {
+          setSyncIndicator('syncing', 'Salvando…');
+          return pushState(true);
+        }
         syncLog('dados da nuvem atualizados');
-      } else if (remote && local && !local._cloudUpdatedAt && hasContent(remote) && hasContent(local)) {
-        /* primeiro login com dados locais e na nuvem: unir, nunca apagar */
-        mergeUnion(local, remote);
-        mergeGoogleRows(local, remote);
-        window.AppState.setState(local, { source: 'cloud', ownerId: ownerId });
-        return pushState(true);
+        if (!pendingGoogleRows()) setSyncIndicator('ok', 'Sincronizado');
       } else if (local) {
+        if (!pending) writePending(ownerId, local);
         return pushState(true);
       }
-    }).catch(function (e) { if (isCurrentOwner(ownerId)) { syncLog('pull adiado', classifySyncError(e)); setStatus('Sincronização pausada por instantes; tentando de novo sozinho.'); setSyncIndicator('pending', 'Sincronização aguardando conexão'); } })
-      .then(function () { if (pullingOwnerId === ownerId) { pulling = null; pullingOwnerId = null; } },
+    }).catch(function (e) {
+      if (isCurrentOwner(ownerId)) {
+        syncLog('pull adiado', classifySyncError(e));
+        setStatus('Salvando… tentando de novo sozinho.');
+        setSyncIndicator('pending', 'Salvando… aguardando conexão');
+        if (hasPendingLocal(ownerId)) schedulePushRetry(ownerId);
+      }
+    }).then(function () { if (pullingOwnerId === ownerId) { pulling = null; pullingOwnerId = null; } },
             function () { if (pullingOwnerId === ownerId) { pulling = null; pullingOwnerId = null; } });
     return pulling;
   }
@@ -515,36 +631,57 @@
     var ownerId = String(user.id);
     if (!isCurrentOwner(ownerId)) return Promise.resolve(false);
     var now = Date.now();
-    if (pushing) { /* não descartar: enfileirar e gravar o estado mais novo */
+    if (pushing) {
       pushQueued = true;
       return new Promise(function (res) { pushWaiters.push(res); });
     }
     if (!force && now - lastPush < 1500) {
       if (!pushTimer) pushTimer = setTimeout(function () { pushTimer = null; pushState(true); }, 1500 - (now - lastPush));
+      setSyncIndicator('syncing', 'Salvando…');
       return Promise.resolve(false);
     }
-    var S = state(); if (!S) return Promise.resolve(false);
+    if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
+    /* Grava a fila durável ANTES da rede, a partir do estado mais novo
+       (pendente gravado ou estado atual, o que for mais recente). */
+    var pending = readPending(ownerId);
+    var cur0 = state();
+    if (!pending && cur0) pending = writePending(ownerId, cur0);
+    var S = pending ? clone(pending.state) : cur0;
+    if (!S) return Promise.resolve(false);
+    var seq = pending ? pending.seq : null;
     pushing = true; lastPush = now;
     S._cloudUpdatedAt = now;
+    setSyncIndicator('syncing', 'Salvando…');
     var payload = { owner_id: ownerId, data: { appState: S, savedAt: now } };
     return sb.from('settings').upsert(payload, { onConflict: 'owner_id' }).then(function (r) {
       if (r.error) throw r.error;
+      /* Confirmação do servidor: só agora a fila daquela sequência limpa.
+         Mudança feita durante o envio tem seq maior e continua pendente. */
+      clearPendingIf(ownerId, seq);
+      pushRetryAttempt = 0;
       if (!isCurrentOwner(ownerId)) return false;
       return mirrorTables(S, ownerId);
     }).then(function () {
       if (!isCurrentOwner(ownerId)) return false;
-      /* carimba o timestamp no estado real (getState devolve cópia) */
       var cur = state();
-      if (cur && (cur._cloudUpdatedAt || 0) < now) {
+      if (cur && (cur._cloudUpdatedAt || 0) < now && !hasPendingLocal(ownerId)) {
         cur._cloudUpdatedAt = now;
         window.AppState.setState(cur, { source: 'cloud', render: false, ownerId: ownerId });
       }
-      setStatus('Sincronizado ' + new Date().toLocaleTimeString('pt-BR'));
-      if (!pendingGoogleRows()) setSyncIndicator('ok', 'Sincronizado');
+      if (hasPendingLocal(ownerId)) {
+        setSyncIndicator('syncing', 'Salvando…');
+        schedulePushRetry(ownerId);
+      } else {
+        setStatus('Sincronizado ' + new Date().toLocaleTimeString('pt-BR'));
+        if (!pendingGoogleRows()) setSyncIndicator('ok', 'Sincronizado');
+        else setSyncIndicator('pending', 'Salvando no Google…');
+      }
       return true;
     }).catch(function (e) {
-      syncLog('push adiado', classifySyncError(e)); setStatus('Salvo neste aparelho; sincroniza sozinho quando a conexão voltar.');
-      setSyncIndicator('pending', 'Sincronização aguardando conexão');
+      syncLog('push adiado', classifySyncError(e));
+      setStatus('Salvando… tentando de novo sozinho quando a conexão voltar.');
+      setSyncIndicator('pending', 'Salvando… aguardando conexão');
+      schedulePushRetry(ownerId); /* retry automático curto, sem foco/manual */
       return false;
     }).then(function (ok) {
       pushing = false;
@@ -640,7 +777,10 @@
     if (src === 'cloud') return;
     if (e.detail && e.detail.ownerId !== undefined &&
         (e.detail.ownerId ? String(e.detail.ownerId) : null) !== activeOwnerId) return;
-    if (sb && user) { setSyncIndicator('syncing', 'Sincronizando…'); pushState(false); }
+    /* Fila durável primeiro, rede depois: se fechar/recarregar agora,
+       a alteração continua gravada neste aparelho para esta conta. */
+    if (activeOwnerId && e.detail && e.detail.state) writePending(activeOwnerId, e.detail.state);
+    if (sb && user) { setSyncIndicator('syncing', 'Salvando…'); pushState(false); }
     else if (src === 'local') setSyncIndicator('pending', 'Salvo neste aparelho');
     if (src === 'google' || src === 'owner-switch' || !hasGoogle) return;
     if (hasSupabase && !user) return; /* modo local separado: Google só dentro da conta */
@@ -791,20 +931,34 @@
           Number(localNow._googleSyncPausedUntil || 0) > Date.now())) {
         var merged = mergeServerState(localAtStart, localNow, result.appState);
         if (merged) {
+          var pendingRec = readPending(ownerId);
+          var reaplicou = pendingRec ? mergePendingInto(merged, pendingRec.state, true)
+                                     : mergePendingInto(merged, localNow, false);
           window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
-          setTimeout(function () { pushState(false); }, 300);
+          if (pendingRec || reaplicou) {
+            writePending(ownerId, merged);
+            setSyncIndicator('syncing', 'Salvando…');
+            setTimeout(function () { pushState(true); }, 300);
+          }
         }
       }
     }
     if (serverSync.connected) markGoogleSingleLoginOk();
-    setSyncIndicator(serverSync.pending ? 'pending' : 'ok',
+    if (hasPendingLocal(ownerId)) setSyncIndicator('syncing', 'Salvando…');
+    else setSyncIndicator(serverSync.pending ? 'pending' : 'ok',
       serverSync.pending ? 'Sincronizando no servidor…' : 'Sincronizado');
     renderCloudBtn();
     return result;
   }
   function serverGoogleSync(opts) {
     var localAtStart = clone(state() || {});
-    return pushState(true).catch(function () {}).then(function () {
+    return pushState(true).catch(function () { return false; }).then(function (pushed) {
+      if (!pushed && hasPendingLocal(activeOwnerId)) {
+        /* Não chamar o servidor com estado velho: ele devolveria o remoto
+           sem o item novo. A fila local tenta de novo sozinha. */
+        schedulePushRetry(activeOwnerId);
+        var e = new Error('local_pending'); e.code = 'transient'; e.quiet = true; throw e;
+      }
       return invokeGoogleSyncFunction('sync', { force: !!(opts && opts.force) });
     }).then(function (result) {
       lastGoogleSyncAt = Date.now();
@@ -2122,9 +2276,19 @@
       };
       if (wasConnected || CFG.GOOGLE_AUTO_SYNC) setTimeout(function () { autoSync(true); }, 800);
       document.addEventListener('visibilitychange', function () {
-        if (document.visibilityState === 'visible') autoSync(false);
+        if (document.visibilityState === 'visible') {
+          if (user && hasPendingLocal(activeOwnerId)) pushState(true).catch(function () {});
+          autoSync(false);
+        }
       });
-      window.addEventListener('focus', function () { autoSync(false); });
+      window.addEventListener('focus', function () {
+        if (user && hasPendingLocal(activeOwnerId)) pushState(true).catch(function () {});
+        autoSync(false);
+      });
+      window.addEventListener('online', function () {
+        if (user && hasPendingLocal(activeOwnerId)) pushState(true).catch(function () {});
+        autoSync(true);
+      });
       setInterval(function () {
         if (document.visibilityState !== 'hidden') autoSync(false);
       }, 5 * 60000);

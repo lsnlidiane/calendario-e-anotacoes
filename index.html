@@ -17,7 +17,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
-<script src="config.js?v=20261217-2045"></script>
+<script src="config.js?v=20261217-2145"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -1165,9 +1165,14 @@ function loadStateFor(ownerId){
 S=loadStateFor(null);
 function emitStateChanged(source){try{window.dispatchEvent(new CustomEvent('app-state-changed',{detail:{state:JSON.parse(JSON.stringify(S)),source:source||'local',ownerId:currentOwnerId}}))}catch(e){}}
 let saveTimer=null;
-function save(){const owner=currentOwnerId,snap=JSON.stringify(S);clearTimeout(saveTimer);
- saveTimer=setTimeout(()=>{try{localStorage.setItem(storageKey(owner),snap);
-  if(owner===currentOwnerId)emitStateChanged('local')}catch(e){toast('Não foi possível salvar neste navegador (armazenamento cheio?)')}},250)}
+function save(){const owner=currentOwnerId;
+ /* Grava no aparelho NA HORA (antes era debounce de 250ms: recarregar/
+    sincronizar nesse intervalo perdia a alteração). Só o aviso para a
+    nuvem é agrupado; a fila durável da nuvem recebe o estado ao emitir. */
+ try{localStorage.setItem(storageKey(owner),JSON.stringify(S))}catch(e){toast('Não foi possível salvar neste navegador (armazenamento cheio?)')}
+ clearTimeout(saveTimer);
+ saveTimer=setTimeout(()=>{if(owner===currentOwnerId)emitStateChanged('local')},250)}
+window.addEventListener('beforeunload',()=>{try{localStorage.setItem(storageKey(currentOwnerId),JSON.stringify(S))}catch(e){} if(saveTimer){clearTimeout(saveTimer);emitStateChanged('local')}});
 function saveNow(source){try{localStorage.setItem(storageKey(currentOwnerId),JSON.stringify(S));emitStateChanged(source||'local')}catch(e){}}
 /* Hooks para a camada de dados (Supabase/Google, outro agente). Sem config, o app segue 100% local. */
 window.AppState={
@@ -2546,7 +2551,7 @@ document.addEventListener('click',e=>{
     allDay,calendarId:$('#ev-cal').value,recurrence:$('#ev-rec').value||null,
     location:$('#ev-loc').value.trim(),description:$('#ev-desc').value,reminders:readReminders()};
    if(id){const _ev=S.events.find(x=>x.id===id);Object.assign(_ev,data);if(_ev&&!_ev.googleId&&!isMirrorLocal(_ev,'event')&&_ev._origin!=='import'&&_ev._googleUpload==='held-unknown-origin')markLocalCreate(_ev)}else S.events.push(markLocalCreate(Object.assign({id:uid()},data)));
-   save();closeModal();render();toast('Evento salvo.');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
+   save();closeModal();render();toast('Salvando evento…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
   case 'delete-event':{const ev=S.events.find(x=>x.id===id);if(ev)ev.deletedAt=new Date().toISOString();save();closeModal();render();toast('Evento movido para a lixeira.');break}
   case 'new-task':closeMenu();taskModal(el.dataset.kanban?{kanban:el.dataset.kanban}:null,el.dataset.date);break;
   case 'edit-task':taskModal(S.tasks.find(x=>x.id===id));break;
@@ -2555,7 +2560,7 @@ document.addEventListener('click',e=>{
     notes:$('#tk-notes').value,kanban,status:kanban==='concluido'?'completed':'needsAction',reminders:readReminders()};
    if(id){const _tk=S.tasks.find(x=>x.id===id);Object.assign(_tk,data);if(_tk&&!_tk.googleId&&!isMirrorLocal(_tk,'task')&&_tk._origin!=='import'&&_tk._googleUpload==='held-unknown-origin')markLocalCreate(_tk)}
    else S.tasks.push(markLocalCreate(Object.assign({id:uid(),parentId:null},data)));
-   save();closeModal();render();toast('Tarefa salva.');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
+   save();closeModal();render();toast('Salvando tarefa…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
   case 'delete-task':{const t=S.tasks.find(x=>x.id===id);if(t)t.deletedAt=new Date().toISOString();save();closeModal();render();toast('Tarefa movida para a lixeira.');break}
   case 'toggle-task':e.stopPropagation();{const t=S.tasks.find(x=>x.id===id);
    t.status=t.status==='completed'?'needsAction':'completed';
@@ -3533,6 +3538,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261217-2045"></script>
+<script src="cloud.js?v=20261217-2145"></script>
 </body>
 </html>
