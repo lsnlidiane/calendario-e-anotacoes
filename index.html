@@ -4841,7 +4841,8 @@ function baseTable7(base,items,props){
  const row=it=>{
   return '<tr>'+
    '<td class="td-name"><span class="row td-name-row"><span class="picon">'+pageIcon(it.icon)+'</span>'+
-   '<input class="title-input" data-change7="item-title" data-item="'+esc(it.id)+'" value="'+esc(it.title||'')+'" placeholder="Sem título" aria-label="Nome do item">'+
+   '<button type="button" class="name-link" data-action="open-page" data-id="'+esc(it.id)+'" data-name-link="'+esc(it.id)+'" title="Abrir página"><span class="name-text'+(it.title?'':' mut')+'">'+esc(it.title||'Sem título')+'</span></button>'+
+   '<button type="button" class="iconbtn row-rename" data-action11="rename-item" data-id="'+esc(it.id)+'" title="Renomear" aria-label="Renomear">'+icon('edit')+'</button>'+
    '<button type="button" class="iconbtn row-open" data-action="open-page" data-id="'+esc(it.id)+'" title="Abrir página" aria-label="Abrir página">'+icon('ext')+'</button></span></td>'+
    props.map(pr=>'<td>'+cell7(it,pr)+'</td>').join('')+
    '<td class="td-actions"><button class="iconbtn" data-action="page-menu" data-id="'+esc(it.id)+'" title="Ações" aria-label="Ações">'+icon('dots')+'</button></td></tr>';
@@ -5038,7 +5039,7 @@ function addRow7(base,opts){
  }
  if(opts.groupKey&&opts.groupValue)it.props[opts.groupKey]=opts.groupValue;
  save();render();
- setTimeout(()=>{const inp=document.querySelector('[data-change7="item-title"][data-item="'+it.id+'"]');if(inp)inp.focus()},60);
+ setTimeout(()=>{const btn=document.querySelector('[data-action11="rename-item"][data-id="'+it.id+'"]');if(btn)btn.click()},60);
  return it;
 }
 /* criar base pelo / dentro da página também abre o editor */
@@ -5170,7 +5171,7 @@ document.addEventListener('change',e=>{
 });
 const _render7=render;
 render=function(){_render7();enhanceTasks7()};
-window.LiDesigner7={createBase7,addRow7,eventsForTasks,taskFilterChips,baseItems7,sideRow7};
+window.LiDesigner7={createBase7,addRow7,eventsForTasks,taskFilterChips,baseItems7,sideRow7,baseTable7,baseCalendar7,defaultBaseProps,visibleProps7};
 })();
 
 
@@ -6416,6 +6417,312 @@ table.notion-table .new-row-btn svg{width:15px;height:15px}
  });
 })();
 </script>
-<script src="cloud.js?v=20261218-1430-notiontable"></script>
+<style id="lidesigner-base-cal-path-1500-css">
+/* Base: caminho/voltar, inline editável e criação pelo calendário */
+.base-path{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:0 0 14px;font-size:13.5px;color:var(--mut)}
+.base-path button{color:var(--mut);padding:4px 6px;border-radius:5px;background:transparent;border:0;cursor:pointer;font:inherit}
+.base-path button:hover{background:var(--hov);color:var(--tx)}
+.base-path .back-page{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--bd);margin-right:8px;color:var(--tx)}
+.base-path .back-page svg{width:14px;height:14px}
+.base-path .crumb-current{color:var(--tx);font-weight:600;padding:4px 2px}
+.inline-base{flex:1;min-width:0;border:1px solid var(--bd);border-radius:8px;padding:12px 14px;margin:4px 0;background:var(--bg);overflow-x:auto}
+.inline-base-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.inline-base-head>svg{width:17px;height:17px;color:var(--mut);flex:none}
+.inline-base-title{font:inherit;font-size:17px;font-weight:650;border:0;background:transparent;color:var(--tx);min-width:110px;flex:1;padding:3px 4px;border-radius:5px}
+.inline-base-title:focus{outline:none;background:var(--hov)}
+.inline-base .base-table-wrap{margin-top:10px}
+.inline-base .bcal-grid{margin-top:4px}
+.inline-props{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 2px;padding:12px 14px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}
+.inline-props label{display:inline-flex;align-items:center;gap:7px;font-size:14px;cursor:pointer;padding:3px 0}
+.inline-props input{width:16px;height:16px;accent-color:var(--tx)}
+.bcal-day{cursor:pointer}
+.bcal-day:hover{background:rgba(55,53,47,.025)}
+html[data-theme="dark"] .bcal-day:hover{background:rgba(255,255,255,.03)}
+.seg-type{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.seg-type label{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--bd);border-radius:7px;padding:7px 11px;cursor:pointer;font-size:14px}
+.seg-type label:has(input:checked){background:var(--hov);border-color:var(--tx);font-weight:600}
+.seg-type input{accent-color:var(--tx)}
+@media(max-width:700px){.inline-base{padding:10px}.base-path{margin-bottom:10px}}
+</style>
+<script id="lidesigner-base-cal-path-1500">
+(function(){
+'use strict';
+/* ---------- caminho da base (de qual página ela é) ---------- */
+function parentPageOf(base){
+ if(!base)return null;
+ let p=base.parentPageId?itemById(base.parentPageId):null;
+ if(p&&!isDeleted(p))return p;
+ const found=liveItems().find(it=>(it.blocks||[]).some(b=>b.type==='base'&&String(b.refId)===String(base.id)));
+ if(found){base.parentPageId=found.id;return found}
+ return null;
+}
+function returnPageOf(base){
+ if(UI.baseReturnBaseId!=null&&String(UI.baseReturnBaseId)===String(base.id)&&UI.baseReturnPageId){
+  const p=itemById(UI.baseReturnPageId);
+  if(p&&!isDeleted(p))return p;
+ }
+ return parentPageOf(base);
+}
+function ancestorsOf(it){
+ const out=[];let cur=it,guard=0;
+ while(cur&&cur.parentId&&guard++<30){cur=itemById(cur.parentId);if(cur&&!isDeleted(cur))out.unshift(cur)}
+ return out;
+}
+function breadcrumbHtml(base){
+ const page=returnPageOf(base);
+ let h='<nav class="base-path" aria-label="Caminho da base">';
+ if(page)h+='<button type="button" class="back-page" data-action10="base-back-page" data-id="'+esc(page.id)+'" title="Voltar para '+esc(page.title||'a página')+'">'+icon('back')+'Voltar para '+esc(page.title||'a página')+'</button>';
+ h+='<button type="button" data-action="nav" data-view="notas">Páginas</button>';
+ if(page){
+  ancestorsOf(page).forEach(a=>{h+='<span>›</span><button type="button" data-action="open-page" data-id="'+esc(a.id)+'">'+esc(a.title||'Sem título')+'</button>'});
+  h+='<span>›</span><button type="button" data-action="open-page" data-id="'+esc(page.id)+'">'+esc(page.title||'Sem título')+'</button>';
+ }else{
+  h+='<span>›</span><button type="button" data-action="nav" data-view="bases">Bases</button>';
+ }
+ h+='<span>›</span><span class="crumb-current" aria-current="page">'+esc(base.name||'Base')+'</span></nav>';
+ return h;
+}
+const _viewBases10=viewBases;
+viewBases=function(){
+ const html=_viewBases10();
+ if(!S.bases.length)return html;
+ const base=UI.baseId?baseById(UI.baseId):null;
+ if(!base)return html;
+ return breadcrumbHtml(base)+html;
+};
+/* criar base estando numa página: ela nasce daquela página.
+   createBase7 vive num IIFE; intercepta o clique e carimba depois. */
+document.addEventListener('click',function(e){
+ const btn=e.target.closest&&e.target.closest('[data-action7="base-create"],[data-action="base-new"]');
+ if(!btn||UI.view!=='pagina'||!UI.pageId)return;
+ const ctx=UI.pageId;
+ setTimeout(function(){
+  const base=UI.baseId?baseById(UI.baseId):null;
+  if(base&&UI.view==='bases'){
+   base.parentPageId=ctx;UI.baseReturnPageId=ctx;UI.baseReturnBaseId=base.id;
+   save();render();
+  }
+ },30);
+},true);
+function defaultBaseProps10(){return[
+ {id:'nome',key:'nome',name:'Nome',type:'title',visible:true},
+ {id:'status',key:'status',name:'Status',type:'status',options:[{value:'Não iniciada'},{value:'Em andamento'},{value:'Concluído'}],visible:true},
+ {id:'data',key:'data',name:'Data',type:'date',visible:true}]}
+/* ---------- base inline editável dentro da página ---------- */
+const _transform10=transformBlock;
+transformBlock=function(itemId,blockId,type){
+ if(type==='base-nova'){
+  const it=itemById(itemId);const b=it&&(it.blocks||[]).find(x=>String(x.id)===String(blockId));
+  if(!it||!b)return;
+  const base={id:uid(),name:'Nova base',icon:'line:database',color:'#787774',parentPageId:itemId,
+   properties:defaultBaseProps10(),
+   views:[{id:uid(),name:'Tabela',type:'table',showProps:['status','data']}],templates:[]};
+  S.bases.push(base);
+  b.type='base';b.refId=base.id;b.text='';b.view='tabela';
+  save();render();
+  setTimeout(()=>{const n=document.querySelector('[data-inline-base-title="'+base.id+'"]');if(n){n.focus();n.select()}},60);
+  toast('Base criada nesta página. Edite aqui mesmo ou abra em tela cheia.');
+  return;
+ }
+ return _transform10(itemId,blockId,type);
+};
+const _blockHtml10=blockHtml;
+blockHtml=function(it,b,idx){
+ if(!b||b.type!=='base')return _blockHtml10(it,b,idx);
+ const tools='<span class="btools"><button data-action="block-add" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" title="Adicionar bloco abaixo">'+icon('plus')+'</button><button data-action="block-menu" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" title="Ações do bloco">'+icon('grip')+'</button></span>';
+ const base=baseById(b.refId);
+ if(!base)return '<div class="block b-base" data-block-row="'+esc(b.id)+'">'+tools+'<div class="livebox mut">Base removida</div></div>';
+ if(!base.parentPageId)base.parentPageId=it.id;
+ const items=liveItems().filter(i=>String(i.baseId)===String(base.id));
+ const props=(base.properties||[]).filter(p=>!['title','titulo','nome'].includes(String(p.key).toLowerCase())&&p.visible!==false);
+ const view=b.view==='calendario'?'calendario':'tabela';
+ const body=view==='calendario'?window.LiDesigner7.baseCalendar7(base,items):window.LiDesigner7.baseTable7(base,items,props);
+ const propsOpen=String(UI.inlinePropsBaseId||'')===String(base.id);
+ const propsPanel=propsOpen?
+  '<div class="inline-props" role="group" aria-label="Propriedades da base">'+
+  (base.properties||[]).map(p=>'<label><input type="checkbox" data-inline-prop data-base="'+esc(base.id)+'" data-key="'+esc(p.key)+'" '+(p.visible===false?'':'checked')+'> '+esc(p.name||p.key)+' <span class="small mut">'+esc(p.type)+'</span></label>').join('')+
+  '</div>':'';
+ return '<div class="block b-base" data-block-row="'+esc(b.id)+'">'+tools+
+  '<div class="inline-base" data-inline-base="'+esc(base.id)+'">'+
+  '<div class="inline-base-head">'+icon('base')+
+  '<input class="inline-base-title" data-change7="base-rename" data-inline-base-title="'+esc(base.id)+'" data-id="'+esc(base.id)+'" value="'+esc(base.name)+'" aria-label="Nome da base">'+
+  '<span class="small mut">'+items.length+' itens</span>'+
+  '<span class="seg seg-icons">'+
+   '<button type="button" class="'+(view==='tabela'?'on':'')+'" data-action10="inline-view" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" data-view="tabela" title="Tabela" aria-label="Tabela">'+icon('base')+'</button>'+
+   '<button type="button" class="'+(view==='calendario'?'on':'')+'" data-action10="inline-view" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" data-view="calendario" title="Calendário" aria-label="Calendário">'+icon('cal')+'</button>'+
+  '</span>'+
+  '<button type="button" class="iconbtn'+(propsOpen?' on':'')+'" data-action10="inline-props" data-id="'+esc(base.id)+'" title="Propriedades" aria-label="Propriedades" aria-expanded="'+propsOpen+'">'+icon('sliders')+'</button>'+
+  '<button type="button" class="iconbtn" data-action7="base-add-prop" data-id="'+esc(base.id)+'" title="Nova propriedade" aria-label="Nova propriedade">'+icon('plus')+'</button>'+
+  (view==='calendario'?'<button type="button" class="iconbtn create-plus" data-action10="base-cal-create" data-id="'+esc(base.id)+'" data-date="'+todayStr()+'" title="Criar neste calendário" aria-label="Criar neste calendário">'+icon('plus')+'</button>':'')+
+  '<button type="button" class="iconbtn" data-action10="base-fullscreen" data-id="'+esc(base.id)+'" data-item="'+esc(it.id)+'" data-view="'+view+'" title="Abrir em tela cheia" aria-label="Abrir em tela cheia">'+icon('ext')+'</button>'+
+  '</div>'+propsPanel+body+'</div></div>';
+};
+/* ---------- criar pelo calendário da base -> geral + Google ---------- */
+function syncTypeFields(){
+ const type=(document.querySelector('input[name="bc10-type"]:checked')||{}).value||'item';
+ const lw=$('#bc10-list-wrap'),cw=$('#bc10-cal-wrap'),ew=$('#bc10-end-wrap');
+ if(lw)lw.hidden=type!=='tarefa';
+ if(cw)cw.hidden=type!=='evento';
+ if(ew)ew.hidden=type!=='evento';
+ const btn=document.querySelector('[data-action10="base-cal-save"]');
+ if(btn)btn.textContent=type==='tarefa'?'✓ Criar no Google Tasks':type==='evento'?'✓ Criar no Google Agenda':'Criar item';
+}
+function openBaseCalCreate(baseId,date){
+ const base=baseById(baseId);if(!base)return;
+ const d=date||todayStr();
+ showModal('<h2>Criar em '+esc(base.name||'base')+'</h2>'+
+  '<p class="small mut" style="margin:0 0 12px">Tarefa vai para o Google Tasks e evento para o Google Agenda, ligados a este item da base e visíveis no calendário geral.</p>'+
+  '<div class="seg-type" role="radiogroup" aria-label="Tipo">'+
+   [['item','Item da base'],['tarefa','Tarefa'],['evento','Evento']].map(x=>'<label><input type="radio" name="bc10-type" value="'+x[0]+'" '+(x[0]==='tarefa'?'checked':'')+'> '+x[1]+'</label>').join('')+
+  '</div>'+
+  field('bc10-title','Título','<input id="bc10-title" placeholder="Sem título">')+
+  '<div class="row wrap" style="align-items:flex-end">'+
+   '<div style="flex:1.2;min-width:150px">'+field('bc10-date','Data','<input id="bc10-date" type="date" value="'+esc(d)+'">')+'</div>'+
+   '<div style="flex:.8;min-width:110px">'+field('bc10-time','Hora (opcional)','<input id="bc10-time" type="time">')+'</div>'+
+   '<div style="flex:.8;min-width:110px" id="bc10-end-wrap" hidden>'+field('bc10-end','Fim (evento)','<input id="bc10-end" type="time">')+'</div>'+
+  '</div>'+
+  '<div id="bc10-list-wrap">'+field('bc10-list','Lista do Google Tasks','<select id="bc10-list">'+(S.taskLists||[]).map(l=>'<option value="'+esc(l.id)+'">'+esc(l.title||'Tarefas')+'</option>').join('')+'</select>')+'</div>'+
+  '<div id="bc10-cal-wrap" hidden>'+field('bc10-cal','Calendário do Google Agenda','<select id="bc10-cal">'+(S.calendars||[]).map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name||'Calendário')+'</option>').join('')+'</select>')+'</div>'+
+  '<div class="factions"><button class="btn" data-action="close-modal">Cancelar</button>'+
+  '<button class="btn primary" data-action10="base-cal-save" data-id="'+esc(base.id)+'">✓ Criar no Google Tasks</button></div>');
+ syncTypeFields();
+ setTimeout(()=>{const t=$('#bc10-title');if(t)t.focus()},50);
+}
+function saveBaseCalCreate(baseId){
+ const base=baseById(baseId);if(!base)return null;
+ const type=(document.querySelector('input[name="bc10-type"]:checked')||{}).value||'item';
+ const title=(($('#bc10-title')||{}).value||'').trim();
+ const date=(($('#bc10-date')||{}).value||todayStr());
+ const time=(($('#bc10-time')||{}).value||'');
+ const endTime=(($('#bc10-end')||{}).value||'');
+ const now=new Date().toISOString();
+ const it=newItem({baseId:base.id,icon:base.icon||null,title,date});
+ (base.properties||[]).forEach(p=>{if(p.defaultValue!=null)it.props[p.key]=p.defaultValue});
+ const dateProp=(base.properties||[]).find(p=>p.type==='date');
+ if(dateProp)it.props[dateProp.key]=date;
+ const statusProp=(base.properties||[]).find(p=>p.type==='status'||String(p.key).toLowerCase()==='status');
+ if(statusProp&&it.props[statusProp.key]==null){
+  const opts=(statusProp.options||[]).map(o=>typeof o==='string'?o:o.value).filter(Boolean);
+  it.props[statusProp.key]=opts.includes('Não iniciada')?'Não iniciada':(opts[0]||'Não iniciada');
+ }
+ let linked=null;
+ const back='Criado a partir da base “'+(base.name||'Base')+'” · Item: '+(title||'Sem título')+
+  '\nAbrir no LiDesigner: '+location.origin+location.pathname+'?page='+encodeURIComponent(it.id);
+ if(type==='tarefa'){
+  linked=markLocalCreate({id:uid(),parentId:null,title:title||'Sem título',due:date,time:time||null,
+   listId:(($('#bc10-list')||{}).value)||((S.taskLists||[])[0]||{}).id,
+   notes:back,kanban:'a_fazer',status:'needsAction',reminders:[],tags:[],
+   sourceItemId:it.id,sourceBaseId:base.id,baseId:base.id,itemId:it.id,
+   createdAt:now,updatedAt:now});
+  S.tasks.push(linked);it.linkedTaskId=linked.id;
+ }else if(type==='evento'){
+  const start=time||'09:00';
+  let end=endTime;
+  if(!end||end<=start){
+   const parts=start.split(':').map(Number);
+   const total=(parts[0]*60+(parts[1]||0)+60)%(24*60);
+   end=String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0');
+  }
+  linked=markLocalCreate({id:uid(),title:title||'Sem título',
+   startAt:date+'T'+start,endAt:date+'T'+end,allDay:false,
+   calendarId:(($('#bc10-cal')||{}).value)||((S.calendars||[])[0]||{}).id,
+   description:back,location:'',recurrence:null,reminders:[],tags:[],
+   sourceItemId:it.id,sourceBaseId:base.id,baseId:base.id,itemId:it.id,
+   createdAt:now,updatedAt:now});
+  S.events.push(linked);it.linkedEventId=linked.id;
+ }
+ it.updatedAt=now;
+ saveNow('local');closeModal();render();
+ if(linked){
+  toast(type==='tarefa'?'Tarefa criada e salvando no Google Tasks…':'Evento criado e salvando no Google Agenda…');
+  try{if(window.GoogleAPI&&GoogleAPI.syncNow)GoogleAPI.syncNow({fromSave:true}).catch(()=>{})}catch(e){}
+ }else toast('Item criado na base.');
+ return {item:it,linked:linked,type:type};
+}
+/* calendário geral: item ligado não duplica como anotação ao lado da tarefa/evento */
+const _calItems10=calItems;
+calItems=function(from,to,show){
+ const out=_calItems10(from,to,show);
+ return out.filter(ci=>{
+  if(ci.kind!=='note'||!ci.item)return true;
+  if(ci.item.linkedTaskId&&liveTasks().some(t=>String(t.id)===String(ci.item.linkedTaskId)))return false;
+  if(ci.item.linkedEventId&&liveEvents().some(ev=>String(ev.id)===String(ci.item.linkedEventId)))return false;
+  return true;
+ });
+};
+/* link de volta no modal da tarefa/evento */
+function injectSource(obj){
+ if(!obj||!obj.sourceItemId)return;
+ const modal=document.querySelector('#modal-root .modal');
+ if(!modal||modal.querySelector('[data-action10="open-source-item"]'))return;
+ const item=itemById(obj.sourceItemId);
+ const base=obj.sourceBaseId?baseById(obj.sourceBaseId):(item?baseById(item.baseId):null);
+ const div=document.createElement('div');div.className='frow';
+ div.innerHTML='<button type="button" class="btn sm" data-action10="open-source-item" data-id="'+esc(obj.sourceItemId)+'">'+icon('base')+' Abrir item'+(base?' da base '+esc(base.name||''):'')+'</button>';
+ const actions=modal.querySelector('.factions');
+ if(actions)modal.insertBefore(div,actions);else modal.appendChild(div);
+}
+const _taskModal10=taskModal;
+taskModal=function(t,dateStr){_taskModal10(t,dateStr);injectSource(t)};
+const _eventModal10=eventModal;
+eventModal=function(ev,dateStr){_eventModal10(ev,dateStr);injectSource(ev)};
+/* ---------- ações ---------- */
+document.addEventListener('click',function(e){
+ const el10=e.target.closest&&e.target.closest('[data-action10]');
+ if(el10){
+  const a=el10.dataset.action10;
+  if(a==='base-cal-create'){e.preventDefault();e.stopPropagation();openBaseCalCreate(el10.dataset.id,el10.dataset.date);return}
+  if(a==='base-cal-save'){e.preventDefault();e.stopPropagation();saveBaseCalCreate(el10.dataset.id);return}
+  if(a==='base-fullscreen'){
+   e.preventDefault();e.stopPropagation();
+   UI.baseId=el10.dataset.id;UI.baseView=el10.dataset.view||'tabela';UI.baseSavedView='';
+   UI.baseReturnPageId=el10.dataset.item||null;UI.baseReturnBaseId=el10.dataset.id;
+   go('bases');return;
+  }
+  if(a==='base-back-page'){e.preventDefault();e.stopPropagation();openPage(el10.dataset.id);return}
+  if(a==='inline-view'){
+   e.preventDefault();e.stopPropagation();
+   const it=itemById(el10.dataset.item);
+   const b=it&&(it.blocks||[]).find(x=>String(x.id)===String(el10.dataset.block));
+   if(b){b.view=el10.dataset.view;save();render()}
+   return;
+  }
+  if(a==='inline-props'){
+   e.preventDefault();e.stopPropagation();
+   UI.inlinePropsBaseId=String(UI.inlinePropsBaseId||'')===String(el10.dataset.id)?null:el10.dataset.id;
+   render();return;
+  }
+  if(a==='open-source-item'){e.preventDefault();e.stopPropagation();closeModal();openPage(el10.dataset.id);return}
+ }
+ const pick=e.target.closest&&e.target.closest('[data-action="block-base-pick"]');
+ if(pick){
+  const base=baseById(pick.dataset.id);
+  if(base&&!base.parentPageId)base.parentPageId=pick.dataset.item;
+ }
+ const add=e.target.closest&&e.target.closest('[data-action7="base-add-row"][data-date]');
+ if(add){e.preventDefault();e.stopPropagation();openBaseCalCreate(add.dataset.id,add.dataset.date);return}
+ const newBtn=e.target.closest&&e.target.closest('[data-action="base-new-item"]');
+ if(newBtn&&UI.view==='bases'&&UI.baseView==='calendario'){
+  e.preventDefault();e.stopPropagation();openBaseCalCreate(newBtn.dataset.id,todayStr());return;
+ }
+ const day=e.target.closest&&e.target.closest('.bcal-day');
+ if(day&&!(e.target.closest&&e.target.closest('button,input,select,textarea,a,label'))){
+  const addBtn=day.querySelector('[data-action7="base-add-row"][data-date]');
+  if(addBtn){e.preventDefault();e.stopPropagation();openBaseCalCreate(addBtn.dataset.id,addBtn.dataset.date)}
+ }
+},true);
+document.addEventListener('change',function(e){
+ if(e.target&&e.target.name==='bc10-type')syncTypeFields();
+ const cb=e.target.closest&&e.target.closest('input[data-inline-prop]');
+ if(cb){
+  const base=baseById(cb.dataset.base);
+  const p=base&&(base.properties||[]).find(x=>x.key===cb.dataset.key);
+  if(p){p.visible=cb.checked;save();render()}
+ }
+});
+window.__baseCal10={openBaseCalCreate:openBaseCalCreate,saveBaseCalCreate:saveBaseCalCreate,parentPageOf:parentPageOf,breadcrumbHtml:breadcrumbHtml};
+})();
+</script>
+<script src="cloud.js?v=20261218-1500-basecal"></script>
 </body>
 </html>
