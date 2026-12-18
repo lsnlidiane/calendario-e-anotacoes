@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-1745-estudos-v2">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-1815-conexoes">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1745-estudos-v2',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-1815-conexoes',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-1745-estudos-v2"></script>
+<script src="config.js?v=20261218-1815-conexoes"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -8115,6 +8115,309 @@ body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px}
  try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1745-estudos-v2"></script>
+
+<script>
+/* ===== Completar bases de estudos (Notion, sem campo Acesso) =====
+   Repara schemas, recria/restaura itens faltantes por título, preenche
+   só propriedades vazias e religa relações dos dois lados. Idempotente,
+   uma vez por conta, só em conta que já tem Estudos/bases de estudos
+   (não semeia conta nova). Links assinados/credenciais nunca entram. */
+(function(){
+ const DATA={"cursos": [{"title": "Asimov", "props": {"status": "Não iniciada", "area": "Estudos", "curso": "https://hub.asimov.academy/formacao/ai-designer/"}}, {"title": "Ebac", "props": {"status": "Não iniciada", "area": "Estudos", "curso": "https://lms.ebaconline.com.br/login"}}, {"title": "Inglês", "props": {"status": "Em andamento", "area": "Estudos", "professora": "Natana"}}, {"title": "Faculdade", "props": {"status": "Em andamento", "area": "Estudos", "curso": "https://univirtus.uninter.com/ava/web/"}}], "materias": [{"title": "Fundamentos do Design", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Produção Textual", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Expressão Visual", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Estética e História da Arte", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Metodologia do Design", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Formação Cidadã Contemporânea", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Formação Inicial em Educação a Distância", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Design Cultura e Sociedade", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Composição", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}, {"title": "Inglês Intensivão", "props": {"status": "Em andamento", "tipo": "Inglês", "area": "Estudos"}, "curso": "Inglês"}, {"title": "Semiótica Aplicada ao Design", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": null}, {"title": "Ergonomia Visual", "props": {"status": "Em andamento", "tipo": "Uninter", "area": "Estudos", "data": "2026-10-05", "livro": "https://www.liberidigital.com.br/leitor/livro?isbn=9786589818373"}, "curso": "Faculdade"}, {"title": "Experiência do Usuário UX", "props": {"status": "Em andamento", "tipo": "Uninter", "area": "Estudos", "data": "2026-10-05", "livro": "https://www.liberidigital.com.br/leitor/livro?isbn=9786555179149"}, "curso": "Faculdade"}, {"title": "Web Design", "props": {"status": "Em andamento", "tipo": "Uninter", "area": "Estudos", "data": "2026-10-05", "livro": "https://www.liberidigital.com.br/leitor/livro?isbn=9786555179279"}, "curso": "Faculdade"}, {"title": "Atividade Extensionista", "props": {"status": "Em andamento", "tipo": "Uninter", "area": "Estudos", "data": "2026-07-27"}, "curso": "Faculdade"}, {"title": "Projeto Interdisciplinar: Design Digital", "props": {"status": "Em andamento", "tipo": "Uninter", "area": "Estudos", "data": "2026-10-05", "livro": "https://www.liberidigital.com.br/leitor/livro?isbn=9786555179347"}, "curso": "Faculdade"}, {"title": "Design e Sustentabilidade", "props": {"status": "Em exame", "tipo": "Uninter", "area": "Estudos", "livro": "https://www.liberidigital.com.br/leitor/livro?isbn=9788522703579"}, "curso": "Faculdade"}, {"title": "Ilustração", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos", "livro": "https://www.liberidigital.com.br/leitor/livro?isbn=9786589818892"}, "curso": "Faculdade"}, {"title": "Teoria e Prática da Cor", "props": {"status": "Concluído", "tipo": "Uninter", "area": "Estudos"}, "curso": "Faculdade"}], "all": [{"title": "Atividade Extensionista — Prova Discursiva (Regular)", "props": {"status": "Em andamento", "area": "Estudos", "entrega": "2027-01-18", "inicio": "2026-09-28", "tipo": "Prova Presencial"}, "materia": "Atividade Extensionista"}, {"title": "Projeto Interdisciplinar — Prova Discursiva (Regular)", "props": {"status": "Em andamento", "area": "Estudos", "entrega": "2027-02-01", "inicio": "2026-12-07", "tipo": "Prova Presencial"}, "materia": "Projeto Interdisciplinar: Design Digital"}, {"title": "Web Design — Prova Objetiva (Regular)", "props": {"status": "Em andamento", "area": "Estudos", "entrega": "2027-02-01", "inicio": "2026-12-07", "tipo": "Prova Presencial"}, "materia": "Web Design"}, {"title": "Experiência do Usuário UX — Prova Mista (Regular)", "props": {"status": "Em andamento", "area": "Estudos", "entrega": "2027-02-01", "inicio": "2026-12-07", "tipo": "Prova Presencial"}, "materia": "Experiência do Usuário UX"}, {"title": "Ergonomia Visual — Prova Mista (Regular)", "props": {"status": "Em andamento", "area": "Estudos", "entrega": "2027-02-01", "inicio": "2026-12-07", "tipo": "Prova Presencial"}, "materia": "Ergonomia Visual"}, {"title": "Web Design — Atividade Prática Design REGULAR (trabalho)", "props": {"status": "Em andamento", "area": "Estudos", "entrega": "2027-02-01", "inicio": "2026-12-07", "tipo": "Trabalho"}, "materia": "Web Design"}]};
+ const SCHEMAS={"Cursos": {"icon": "💻", "properties": [{"id": "nome", "key": "nome", "name": "Nome", "type": "title"}, {"id": "materias", "key": "materias", "name": "Matérias", "relationBaseId": 5, "relationPropKey": "curso", "type": "relation"}, {"id": "acesso", "key": "acesso", "name": "Acesso", "type": "text"}, {"id": "curso", "key": "curso", "name": "Curso", "type": "url"}, {"id": "professora", "key": "professora", "name": "Professora", "type": "text"}, {"defaultValue": "Não iniciada", "id": "status", "key": "status", "name": "Status", "options": [{"group": "a_fazer", "value": "Não iniciada"}, {"group": "em_andamento", "value": "Em andamento"}, {"group": "concluido", "value": "Concluído"}], "type": "status"}, {"id": "area", "key": "area", "name": "Área", "options": [{"value": "Estudos"}, {"value": "Profissional"}, {"value": "Pessoal"}, {"value": "Referências"}], "type": "select"}], "views": [], "templates": []}, "Matérias": {"icon": "☰", "properties": [{"id": "nome", "key": "nome", "name": "Nome", "type": "title"}, {"id": "curso", "key": "curso", "name": "Curso", "pinned": true, "relationBaseId": 4, "relationPropKey": "materias", "type": "relation"}, {"formula": {"dateKey": "data", "kind": "bimestre"}, "id": "bimestre", "key": "bimestre", "name": "Bimestre", "pinned": true, "type": "formula"}, {"id": "data", "key": "data", "name": "Data", "type": "date"}, {"id": "status", "key": "status", "name": "Status", "options": [{"group": "em_andamento", "value": "Rever"}, {"group": "a_fazer", "value": "Não iniciada"}, {"group": "em_andamento", "value": "Em exame"}, {"group": "em_andamento", "value": "Em andamento"}, {"group": "concluido", "value": "Concluído"}, {"group": "concluido", "value": "Arquivado"}], "type": "status"}, {"id": "tipo", "key": "tipo", "name": "Tipo", "options": [{"value": "Uninter"}, {"value": "Inglês"}], "type": "select"}, {"id": "notebook_gemini", "key": "notebook_gemini", "name": "Notebook Gemini", "type": "url"}, {"id": "apostila_audio", "key": "apostila_audio", "name": "Apostila/Áudio", "type": "url"}, {"id": "plano_ensino", "key": "plano_ensino", "name": "Plano de Ensino", "type": "url"}, {"id": "livro", "key": "livro", "name": "Livro", "type": "url"}, {"id": "material", "key": "material", "name": "Material", "type": "url"}, {"id": "area", "key": "area", "name": "Área", "options": [{"value": "Estudos"}, {"value": "Profissional"}, {"value": "Pessoal"}, {"value": "Referências"}], "type": "select"}, {"id": "acao", "key": "acao", "name": "Ação", "relationBaseId": 6, "relationPropKey": "conteudo", "type": "relation"}], "views": [{"filterProp": "status", "filterValue": "Em andamento", "id": "galeria", "name": "Todas as matérias", "showProps": ["nome", "curso", "status"], "sortProp": "status", "type": "gallery"}, {"id": "lista", "name": "Todas as matérias", "showProps": ["nome", "status", "tipo"], "type": "list"}, {"groupOrder": ["Em andamento", "Rever", "Não iniciada", "Em exame", "Concluído", "Arquivado"], "groupProp": "status", "id": "quadro", "name": "Quadro", "showProps": ["nome", "curso", "tipo"], "type": "board"}], "templates": [{"icon": "📓", "id": "aula", "name": "Aula", "props": {"status": "Em andamento"}}]}, "All In One": {"icon": "🗃️", "properties": [{"id": "nome", "key": "nome", "name": "Nome", "type": "title"}, {"id": "conteudo", "key": "conteudo", "name": "Conteúdo", "relationBaseId": 5, "relationPropKey": "acao", "type": "relation"}, {"id": "curso", "key": "curso", "name": "Curso", "rollup": {"relationKey": "conteudo", "targetKey": "tipo"}, "type": "rollup"}, {"id": "inicio", "key": "inicio", "name": "Início", "type": "datetime"}, {"id": "entrega", "key": "entrega", "name": "Entrega", "type": "date"}, {"formula": {"endKey": "entrega", "kind": "prazo", "startKey": "inicio", "statusKey": "status"}, "id": "sinalizacao", "key": "sinalizacao", "name": "Sinalização do prazo", "type": "formula"}, {"defaultValue": "Não iniciada", "id": "status", "key": "status", "name": "Status", "options": [{"group": "a_fazer", "value": "Não iniciada"}, {"group": "em_andamento", "value": "Em andamento"}, {"group": "concluido", "value": "Concluído"}], "type": "status"}, {"id": "tipo", "key": "tipo", "name": "Tipo", "options": [{"value": "Prova Online"}, {"value": "Aula"}, {"value": "Trabalho"}, {"value": "Aula Ao Vivo"}, {"value": "Prova Presencial"}], "type": "select"}, {"id": "area", "key": "area", "name": "Área", "options": [{"value": "Estudos"}, {"value": "Profissional"}, {"value": "Pessoal"}, {"value": "Referências"}], "type": "select"}, {"id": "responsavel", "key": "responsavel", "name": "Responsável", "type": "person"}], "views": [], "templates": [{"icon": "💻", "id": "prova-online", "name": "Prova Online", "props": {"area": "Estudos", "status": "Não iniciada", "tipo": "Prova Online"}}, {"icon": "📕", "id": "aula", "name": "Aula", "props": {"area": "Estudos", "status": "Não iniciada", "tipo": "Aula"}}, {"icon": "🖊️", "id": "trabalho", "name": "Trabalho", "props": {"area": "Estudos", "status": "Não iniciada", "tipo": "Trabalho"}}, {"icon": "📹", "id": "aula-ao-vivo", "name": "Aula Ao Vivo", "props": {"area": "Estudos", "status": "Não iniciada", "tipo": "Aula Ao Vivo"}}, {"icon": "🎓", "id": "prova-presencial", "name": "Prova Presencial", "props": {"area": "Estudos", "status": "Não iniciada", "tipo": "Prova Presencial"}}]}, "Nova fonte de dados": {"icon": null, "properties": [{"id": "name", "key": "name", "name": "Name", "type": "title"}], "views": [], "templates": []}};
+ const findBase=n=>S.bases.find(b=>normTxt(b.name)===normTxt(n))||null;
+ function ensureBase(name){
+  let b=findBase(name); if(b)return b;
+  const sc=SCHEMAS[name]||{};
+  b={id:uid(),name:name,icon:sc.icon||null,color:'#787774',properties:[],views:[],templates:[]};
+  S.bases.push(b); return b;
+ }
+ function ensureSchema(bases){
+  const idByName={}; Object.keys(bases).forEach(n=>idByName[n]=bases[n].id);
+  const nameByOld={4:'Cursos',5:'Matérias',6:'All In One',7:'Nova fonte de dados'};
+  let changed=false;
+  Object.keys(bases).forEach(name=>{
+   const b=bases[name],sc=SCHEMAS[name]||{};
+   if(!b.icon&&sc.icon){b.icon=sc.icon;changed=true}
+   (sc.properties||[]).forEach(p=>{
+    let cur=(b.properties||[]).find(x=>x.key===p.key);
+    if(!cur){cur=JSON.parse(JSON.stringify(p));b.properties.push(cur);changed=true}
+    if(cur.relationBaseId&&nameByOld[cur.relationBaseId]&&String(cur.relationBaseId)!==String(idByName[nameByOld[cur.relationBaseId]])){
+     cur.relationBaseId=idByName[nameByOld[cur.relationBaseId]];changed=true}
+    if(p.options&&(!cur.options||!cur.options.length)){cur.options=JSON.parse(JSON.stringify(p.options));changed=true}
+    ['formula','rollup','relationPropKey','pinned','defaultValue'].forEach(k=>{
+     if(p[k]!==undefined&&cur[k]===undefined){cur[k]=JSON.parse(JSON.stringify(p[k]));changed=true}});
+   });
+   if(sc.views&&sc.views.length&&(!b.views||!b.views.length)){b.views=JSON.parse(JSON.stringify(sc.views));changed=true}
+   if(sc.templates&&sc.templates.length&&(!b.templates||!b.templates.length)){b.templates=JSON.parse(JSON.stringify(sc.templates));changed=true}
+  });
+  return changed;
+ }
+ function ensureItem(base,spec){
+  let it=S.items.find(i=>String(i.baseId)===String(base.id)&&normTxt(i.title)===normTxt(spec.title)&&!isDeleted(i))
+      ||S.items.find(i=>String(i.baseId)===String(base.id)&&normTxt(i.title)===normTxt(spec.title));
+  let changed=false;
+  if(!it){
+   it={id:uid(),baseId:base.id,parentId:null,title:spec.title,icon:null,cover:null,body:'',
+       blocks:[{id:uid(),type:'text',text:''}],props:{},status:'sem_status',date:null,tags:[],
+       pinned:false,smallText:false,width:'normal',
+       createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
+   S.items.push(it);changed=true;
+  }else if(isDeleted(it)){delete it.deletedAt;changed=true}
+  it.props=it.props||{};
+  if(!it.props.nome){it.props.nome=spec.title;changed=true}
+  Object.keys(spec.props||{}).forEach(k=>{
+   const v=spec.props[k];
+   if(v&&!it.props[k]){it.props[k]=v;changed=true}
+  });
+  if(changed)it.updatedAt=new Date().toISOString();
+  return {it:it,changed:changed};
+ }
+ function link(a,b,propA,propB){
+  let changed=false;
+  [[a,propA,b],[b,propB,a]].forEach(function(t){
+   const it=t[0],key=t[1],other=t[2]; if(!key)return;
+   it.props=it.props||{};
+   let arr=Array.isArray(it.props[key])?it.props[key].slice():(it.props[key]?[it.props[key]]:[]);
+   if(!arr.some(x=>String(x)===String(other.id))){arr.push(other.id);it.props[key]=arr;changed=true}
+  });
+  if(!S.relations.some(r=>(String(r.fromItemId)===String(a.id)&&String(r.toItemId)===String(b.id))||(String(r.fromItemId)===String(b.id)&&String(r.toItemId)===String(a.id)))){
+   S.relations.push({id:uid(),fromItemId:a.id,toItemId:b.id});changed=true;
+  }
+  if(changed){a.updatedAt=new Date().toISOString();b.updatedAt=new Date().toISOString()}
+  return changed;
+ }
+ function migrate(){
+  if(S.settings.basesCompleteV1)return false;
+  const hasEstudos=liveItems().some(i=>normTxt(i.title)==='estudos'&&!i.baseId);
+  const hasBase=['Cursos','Matérias','All In One'].some(n=>findBase(n));
+  if(!hasEstudos&&!hasBase)return false; /* conta nova/outra pessoa: não semear */
+  const bases={'Cursos':ensureBase('Cursos'),'Matérias':ensureBase('Matérias'),
+               'All In One':ensureBase('All In One'),'Nova fonte de dados':ensureBase('Nova fonte de dados')};
+  let changed=ensureSchema(bases);
+  const byTitle={};
+  DATA.cursos.forEach(s=>{const r=ensureItem(bases['Cursos'],s);byTitle['c:'+normTxt(s.title)]=r.it;changed=changed||r.changed});
+  DATA.materias.forEach(s=>{const r=ensureItem(bases['Matérias'],s);byTitle['m:'+normTxt(s.title)]=r.it;changed=changed||r.changed});
+  DATA.all.forEach(s=>{const r=ensureItem(bases['All In One'],s);byTitle['a:'+normTxt(s.title)]=r.it;changed=changed||r.changed});
+  DATA.materias.forEach(s=>{
+   const mat=byTitle['m:'+normTxt(s.title)],cur=byTitle['c:'+normTxt(s.curso)];
+   if(mat&&cur&&link(mat,cur,'curso','materias'))changed=true;
+  });
+  DATA.all.forEach(s=>{
+   const item=byTitle['a:'+normTxt(s.title)],mat=byTitle['m:'+normTxt(s.materia)];
+   if(item&&mat&&link(item,mat,'conteudo','acao'))changed=true;
+  });
+  S.settings.basesCompleteV1=new Date().toISOString();
+  saveNow('local');
+  return true;
+ }
+ const _renderBases=render;
+ render=function(){try{migrate()}catch(e){}_renderBases()};
+ if(window.AppState){
+  const _setStateBases=window.AppState.setState;
+  window.AppState.setState=function(st,opts){const r=_setStateBases(st,opts);try{if(migrate())render()}catch(e){}return r};
+ }
+ window.LiDesignerBasesComplete={migrate:migrate};
+ try{migrate()}catch(e){}
+})();
+</script>
+<style id="lidesigner-conexoes-1800-css">
+.doc .conn-sec{margin:30px 6px 8px}
+.doc .conn-head{display:flex;align-items:center;gap:8px;margin:0 0 6px}
+.doc .conn-head h3{font-size:15px;font-weight:600;margin:0;color:var(--tx)}
+.doc .conn-count{color:var(--mut);font-size:12px}
+.doc .conn-head .spacer{flex:1}
+.doc .conn-group{margin:10px 0 2px}
+.doc .conn-group h4{font-size:12px;font-weight:600;color:var(--mut);margin:0 0 3px;text-transform:none}
+.doc .conn-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:5px 6px;border-radius:5px;font-size:14px;color:var(--tx);background:transparent}
+.doc .conn-row:hover{background:var(--hov)}
+.doc .conn-row .picon{width:20px;flex:none;display:inline-flex;justify-content:center}
+.doc .conn-row .picon svg{width:16px;height:16px;color:var(--mut)}
+.doc .conn-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.doc .conn-type{color:var(--mut);font-size:12px;flex:none;text-align:right}
+.doc .conn-empty{color:var(--mut);font-size:14px;padding:4px 6px;line-height:1.5}
+.conn-link-list{max-height:46vh;overflow:auto;margin:8px 0}
+.conn-link-list .conn-row{border-radius:6px}
+</style>
+<script id="lidesigner-conexoes-1800">
+(function(){
+'use strict';
+function arr(v){return Array.isArray(v)?v:(v==null||v===''?[]:[v])}
+function baseName(id){const b=typeof baseById==='function'?baseById(id):null;return b?b.name:''}
+function collect(it){
+ const groups={relacoes:[],mencoes:[],tarefas:[],eventos:[],subpaginas:[]};
+ const seen=new Set();
+ function addPage(group,page,type){
+  if(!page||String(page.id)===String(it.id)||(typeof isDeleted==='function'&&isDeleted(page)))return;
+  const key='page:'+page.id;
+  if(seen.has(key))return;seen.add(key);
+  groups[group].push({kind:'page',id:page.id,title:page.title||'Sem título',icon:page.icon,type:type});
+ }
+ /* página mãe e base */
+ if(it.parentId)addPage('relacoes',itemById(it.parentId),'Página mãe');
+ /* subpáginas */
+ liveItems().filter(i=>String(i.parentId)===String(it.id)).forEach(p=>addPage('subpaginas',p,'Subpágina'));
+ /* relações por propriedade (saindo) */
+ const myBase=typeof baseById==='function'?baseById(it.baseId):null;
+ const relProps=myBase?(myBase.properties||[]).filter(p=>p.type==='relation'):[];
+ relProps.forEach(p=>arr((it.props||{})[p.key]).forEach(id=>{
+  const t=itemById(id);addPage('relacoes',t,(p.name||p.key)+(t&&t.baseId?' · '+baseName(t.baseId):''));
+ }));
+ /* qualquer outra propriedade cujo valor é uma página */
+ if(myBase)(myBase.properties||[]).filter(p=>p.type!=='relation').forEach(p=>{
+  arr((it.props||{})[p.key]).forEach(id=>{const t=itemById(id);if(t)addPage('relacoes',t,p.name||p.key)});
+ });
+ /* relações por propriedade (chegando) */
+ liveItems().forEach(o=>{
+  if(String(o.id)===String(it.id))return;
+  const ob=typeof baseById==='function'?baseById(o.baseId):null;
+  if(!ob)return;
+  (ob.properties||[]).filter(p=>p.type==='relation').forEach(p=>{
+   if(arr((o.props||{})[p.key]).map(String).includes(String(it.id)))
+    addPage('relacoes',o,'← '+(p.name||p.key)+(ob.name?' · '+ob.name:''));
+  });
+ });
+ /* relações soltas */
+ (S.relations||[]).forEach(r=>{
+  if(String(r.fromItemId)===String(it.id))addPage('relacoes',itemById(r.toItemId),'Relação');
+  if(String(r.toItemId)===String(it.id))addPage('relacoes',itemById(r.fromItemId),'← Relação');
+ });
+ /* menções saindo: [[Título]], @Título, data-page, blocos página/base */
+ const txt=((it.body||'')+' '+(it.blocks||[]).map(b=>(b.text||'')+' '+(b.text2||'')).join(' '));
+ liveItems().forEach(o=>{
+  if(String(o.id)===String(it.id)||!o.title)return;
+  const t=String(o.title).toLowerCase();
+  if(txt.toLowerCase().includes('[['+t+']]')||txt.toLowerCase().includes('@'+t)||txt.includes('data-page="'+o.id+'"'))
+   addPage('mencoes',o,'Menciona');
+ });
+ (it.blocks||[]).forEach(b=>{
+  if(b.type==='page'&&b.refId)addPage('subpaginas',itemById(b.refId),'Subpágina');
+  if(b.type==='base'&&b.refId){
+   const base=baseById(b.refId);
+   if(base&&!seen.has('base:'+base.id)){seen.add('base:'+base.id);
+    groups.relacoes.push({kind:'base',id:base.id,title:base.name||'Base',type:'Base nesta página'});}
+  }
+  if(b.type==='notion-cols')(b.cols||[]).forEach(col=>{
+   const kids=Array.isArray(col)?col:(col&&col.children)||[col];
+   kids.forEach(c=>{
+    if(!c||typeof c!=='object')return;
+    if(c.kind==='subpage'&&c.refId)addPage('subpaginas',itemById(c.refId),'Subpágina');
+    if(c.kind==='base-mention'&&c.refId){
+     const base=baseById(c.refId);
+     if(base&&!seen.has('base:'+base.id)){seen.add('base:'+base.id);
+      groups.relacoes.push({kind:'base',id:base.id,title:base.name||'Base',type:'Base mencionada'});}
+    }
+   });
+  });
+  if(b.type==='notion-toggle')(b.pageIds||[]).forEach(id=>addPage('subpaginas',itemById(id),'Subpágina'));
+ });
+ /* mencionada em (backlinks) */
+ if(typeof backlinks==='function')backlinks(it).forEach(o=>addPage('mencoes',o,'Mencionada em'));
+ /* tarefas ligadas */
+ const isMateria=typeof materiaBase==='function'&&materiaBase()&&String(it.baseId)===String(materiaBase().id);
+ (typeof liveTasks==='function'?liveTasks():(S.tasks||[])).forEach(t=>{
+  const linked=[t.sourceItemId,t.itemId,t.pageId,t.materiaId].some(x=>String(x||'')===String(it.id))||
+   (isMateria&&typeof materiaForTask==='function'&&(materiaForTask(t)||{}).id===it.id);
+  if(linked)groups.tarefas.push({kind:'task',id:t.id,title:t.title||'Tarefa',
+   type:'Tarefa'+(t.due?' · '+fmtDate(t.due):'')+(t.status==='completed'?' · concluída':'')});
+ });
+ /* eventos ligados */
+ (S.events||[]).filter(e=>!(typeof isDeleted==='function'&&isDeleted(e))).forEach(ev=>{
+  const linked=[ev.sourceItemId,ev.itemId,ev.pageId,ev.materiaId].some(x=>String(x||'')===String(it.id))||
+   (isMateria&&typeof materiaForEvent==='function'&&(materiaForEvent(ev)||{}).id===it.id);
+  if(linked)groups.eventos.push({kind:'event',id:ev.id,title:ev.title||'Evento',
+   type:'Evento'+(ev.startAt?' · '+fmtDate(ev.startAt):'')});
+ });
+ return groups;
+}
+function rowHtml(c){
+ const act=c.kind==='page'?'data-action="open-page" data-id="'+esc(c.id)+'"':
+  c.kind==='base'?'data-action="open-base" data-id="'+esc(c.id)+'"':
+  c.kind==='task'?'data-action14="open-task" data-id="'+esc(c.id)+'"':
+  'data-action14="open-event" data-id="'+esc(c.id)+'"';
+ const ic=c.kind==='page'?pageIcon(c.icon):icon(c.kind==='base'?'base':c.kind==='task'?'task':'cal');
+ return '<button type="button" class="conn-row" '+act+' title="Abrir '+esc(c.title)+'">'+
+  '<span class="picon">'+ic+'</span><span class="conn-name">'+esc(c.title)+'</span>'+
+  '<span class="conn-type">'+esc(c.type||'')+'</span></button>';
+}
+function sectionHtml(it){
+ const g=collect(it);
+ const total=g.relacoes.length+g.mencoes.length+g.tarefas.length+g.eventos.length+g.subpaginas.length;
+ const group=(label,rows)=>rows.length?'<div class="conn-group"><h4>'+label+'</h4>'+rows.map(rowHtml).join('')+'</div>':'';
+ return '<section class="conn-sec" aria-label="Conexões desta página">'+
+  '<div class="conn-head"><h3>Conexões</h3><span class="conn-count">'+total+'</span><span class="spacer"></span>'+
+  '<button type="button" class="btn sm" data-action14="link-open" data-id="'+esc(it.id)+'">'+icon('plus')+'Ligar</button></div>'+
+  (total?group('Relações',g.relacoes)+group('Menções',g.mencoes)+group('Tarefas ligadas',g.tarefas)+
+   group('Eventos ligados',g.eventos)+group('Subpáginas',g.subpaginas)
+   :'<p class="conn-empty">Nada ligado a esta página ainda. Toque em <b>Ligar</b> para conectar outra página, ou mencione com <b>@</b> ou <b>[[nome]]</b> no texto — a ligação aparece aqui embaixo.</p>')+
+  '</section>';
+}
+function enhance(){
+ if(typeof UI==='undefined'||UI.view!=='pagina')return;
+ const it=itemById(UI.pageId);if(!it)return;
+ const doc=document.querySelector('.doc');if(!doc)return;
+ doc.querySelectorAll('.conn-sec').forEach(n=>n.remove());
+ /* Subpáginas/Mencionada em antigos saem: agora vivem dentro de Conexões */
+ doc.querySelectorAll('details.page-foot[data-foot="subpaginas"],details.page-foot[data-foot="mencionada"]').forEach(n=>n.remove());
+ const tmp=document.createElement('div');tmp.innerHTML=sectionHtml(it);
+ const sec=tmp.firstElementChild;
+ const rev=doc.querySelector('details.page-foot[data-foot="revisoes"]')||
+  [...doc.querySelectorAll(':scope > details.props')].find(d=>{const s=d.querySelector(':scope > summary');return s&&s.textContent.trim().startsWith('Revisões')});
+ if(rev)doc.insertBefore(sec,rev);else doc.appendChild(sec);
+}
+function linkModal(it){
+ const base=typeof baseById==='function'?baseById(it.baseId):null;
+ const relProps=base?(base.properties||[]).filter(p=>p.type==='relation'):[];
+ const pages=liveItems().filter(p=>String(p.id)!==String(it.id))
+  .sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'pt-BR'));
+ showModal('<h2>Ligar “'+esc(it.title||'Sem título')+'” a…</h2>'+
+  '<p class="small mut">Escolha a página. A ligação aparece em Conexões dos dois lados.</p>'+
+  (relProps.length?'<div class="frow"><label for="conn-prop">Tipo de ligação</label><select id="conn-prop">'+
+   relProps.map(p=>'<option value="'+esc(p.key)+'">'+esc(p.name||p.key)+'</option>').join('')+
+   '<option value="">Relação simples</option></select></div>':'')+
+  '<input id="conn-search" type="search" placeholder="Buscar página…" aria-label="Buscar página" style="width:100%">'+
+  '<div class="conn-link-list">'+pages.map(p=>
+   '<button type="button" class="conn-row" data-action14="link-pick" data-from="'+esc(it.id)+'" data-to="'+esc(p.id)+'" data-title="'+esc((p.title||'').toLowerCase())+'">'+
+   '<span class="picon">'+pageIcon(p.icon)+'</span><span class="conn-name">'+esc(p.title||'Sem título')+'</span>'+
+   '<span class="conn-type">'+esc(baseName(p.baseId))+'</span></button>').join('')+'</div>'+
+  '<div class="factions"><button class="btn" data-action="close-modal">Cancelar</button></div>');
+ const inp=document.querySelector('#conn-search');
+ if(inp){inp.focus();inp.addEventListener('input',()=>{
+  const q=inp.value.trim().toLowerCase();
+  document.querySelectorAll('.conn-link-list .conn-row').forEach(r=>{
+   r.style.display=!q||r.dataset.title.includes(q)?'':'none';});
+ });}
+}
+document.addEventListener('click',function(e){
+ const el=e.target.closest&&e.target.closest('[data-action14]');if(!el)return;
+ const a=el.dataset.action14;
+ if(a==='open-task'){const t=(S.tasks||[]).find(x=>String(x.id)===String(el.dataset.id));if(t&&typeof taskModal==='function')taskModal(t)}
+ else if(a==='open-event'){const ev=(S.events||[]).find(x=>String(x.id)===String(el.dataset.id));if(ev&&typeof eventModal==='function')eventModal(ev)}
+ else if(a==='link-open'){const it=itemById(el.dataset.id);if(it)linkModal(it)}
+ else if(a==='link-pick'){
+  const from=itemById(el.dataset.from),to=itemById(el.dataset.to);if(!from||!to)return;
+  const sel=document.querySelector('#conn-prop');
+  const key=sel?sel.value:'';
+  if(key){
+   from.props=from.props||{};
+   const cur=Array.isArray(from.props[key])?from.props[key]:(from.props[key]?[from.props[key]]:[]);
+   if(!cur.map(String).includes(String(to.id)))cur.push(to.id);
+   from.props[key]=cur;
+  }
+  S.relations=S.relations||[];
+  if(!S.relations.some(r=>String(r.fromItemId)===String(from.id)&&String(r.toItemId)===String(to.id)))
+   S.relations.push({id:uid(),fromItemId:from.id,toItemId:to.id});
+  from.updatedAt=new Date().toISOString();
+  save();closeModal();render();
+  toast('“'+(from.title||'Página')+'” ligada a “'+(to.title||'página')+'”.');
+ }
+});
+const _renderConn=render;
+render=function(){_renderConn();try{enhance()}catch(e){}};
+try{enhance()}catch(e){}
+window.LiDesignerConexoes={collect:collect,enhance:enhance};
+})();
+</script>
+<script src="cloud.js?v=20261218-1815-conexoes"></script>
 </body>
 </html>
