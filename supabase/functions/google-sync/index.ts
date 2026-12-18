@@ -907,19 +907,34 @@ function applyCompletedToState(state, completed) {
 }
 async function enqueueDesired(ctx, ownerId, desired, force) {
   const nowIso = iso(ctx.now());
+  const failures = [];
   for (const item of coalesceDesired(desired)) {
-    // Todas as linhas deste item local: create+update do mesmo local_id/hash
-    // NÃO viram duas operações, e done de qualquer operação confirma o item.
+    try {
+    // Todas as linhas deste item: mesmo local_id, mesmo google_id (cópia
+    // duplicada gt-<googleId> x id local) ou mesma mutação. Buscar só por
+    // local_id perdia a linha delete já existente sob outro id local; o
+    // POST batia no índice único (owner,kind,google_id,operation), lançava
+    // 409 e abortava a rodada ANTES de processOutbox/completedItems —
+    // pendência eterna mesmo com o item já apagado no Google.
+    const ors = ["local_id.eq." + q(item.local_id)];
+    if (item.google_id) ors.push("google_id.eq." + q(item.google_id));
+    if (item.client_mutation_id) {
+      ors.push("client_mutation_id.eq." + q(item.client_mutation_id));
+    }
     const siblings = await dbRequest(ctx,
       "google_outbox?select=*&owner_id=eq." + q(ownerId) +
-      "&kind=eq." + q(item.kind) + "&local_id=eq." + q(item.local_id) +
-      "&order=created_at.asc&limit=20");
-    const rows = Array.isArray(siblings) ? siblings : [];
+      "&kind=eq." + q(item.kind) + "&or=(" + ors.join(",") + ")" +
+      "&order=created_at.asc&limit=50");
+    const rows = (Array.isArray(siblings) ? siblings : []).filter((r) =>
+      String(r.local_id) === String(item.local_id) ||
+      (item.google_id && r.google_id === item.google_id) ||
+      (item.client_mutation_id &&
+        r.client_mutation_id === item.client_mutation_id));
     // Done com o mesmo hash só confirma a MESMA operação. Excluir sem
     // editar mantém o hash do create/update já done; pular o delete por
     // isso prendia a exclusão como pendência para sempre, mesmo com o
     // item já apagado direto no Google. Delete done do mesmo google_id
-    // confirma em qualquer hash.
+    // confirma em qualquer hash e sob qualquer id local.
     if (rows.some((r) => r.status === "done" &&
         ((item.operation !== "delete" &&
           r.payload_hash === item.payload_hash) ||
@@ -931,15 +946,9 @@ async function enqueueDesired(ctx, ownerId, desired, force) {
         r.client_mutation_id === item.client_mutation_id) ||
         rows.find((r) => r.payload_hash === item.payload_hash &&
           ["pending", "sending", "held"].includes(r.status)) || null;
-      if (!existing && item.client_mutation_id) {
-        existing = await dbSelectOne(ctx, "google_outbox", {
-          owner_id: ownerId, client_mutation_id: item.client_mutation_id,
-          operation: "create",
-        }, "*");
-        if (existing && existing.status === "done" &&
-            existing.payload_hash === item.payload_hash) continue;
-      }
     } else {
+      // Linha da mesma operação+google_id vence mesmo sob outro local_id:
+      // é ela que o índice único protege; reaproveitar/reativar, nunca POST.
       existing = rows.find((r) => r.operation === item.operation &&
         r.google_id === item.google_id) ||
         rows.find((r) => r.payload_hash === item.payload_hash &&
@@ -956,10 +965,6 @@ async function enqueueDesired(ctx, ownerId, desired, force) {
     const row = Object.assign({}, item, {
       owner_id: ownerId,
       status: "pending",
-      // Nova edição acorda a fila; retry já agendado é respeitado quando o
-      // payload não mudou, mas só dentro do teto (pending 1h, held 1 dia).
-      // Prazo absurdamente futuro é resetado para agora (ver
-      // clampedNextAttemptAt) e held é reativado na sincronização manual.
       next_attempt_at: existing && existing.payload_hash === item.payload_hash
         ? clampedNextAttemptAt(existing, ctx.now(), force) : nowIso,
       updated_at: nowIso,
@@ -967,15 +972,39 @@ async function enqueueDesired(ctx, ownerId, desired, force) {
     // Coalescer na linha existente mesmo se a operação mudou (create ainda
     // não enviado + edição = continua create com payload novo; update que
     // virou delete = delete). Nunca uma segunda linha do mesmo item/hash.
-    if (existing && existing.status !== "done") {
+    if (existing) {
       await dbPatch(ctx, "google_outbox", { id: existing.id }, row);
-    } else if (!existing) {
-      await dbRequest(ctx, "google_outbox", { method: "POST", body: row });
     } else {
-      // Done com payload diferente: edição real depois da confirmação.
-      await dbPatch(ctx, "google_outbox", { id: existing.id }, row);
+      try {
+        await dbRequest(ctx, "google_outbox", { method: "POST", body: row });
+      } catch (err) {
+        // Corrida/índice único: a linha já existe (outro local_id ou outra
+        // aba). Rebusca pela chave única e reativa; nunca aborta a rodada.
+        if (!(Number(err.code) === 409 || err.dbCode === "23505")) throw err;
+        const filters = item.operation === "create"
+          ? { owner_id: ownerId, client_mutation_id: item.client_mutation_id,
+              operation: "create" }
+          : { owner_id: ownerId, kind: item.kind,
+              google_id: item.google_id, operation: item.operation };
+        const found = await dbSelectOne(ctx, "google_outbox", filters, "*");
+        if (!found) throw err;
+        if (found.status === "done" && item.operation === "delete") continue;
+        if (found.status === "sending") continue;
+        await dbPatch(ctx, "google_outbox", { id: found.id },
+          Object.assign({}, row, {
+            next_attempt_at: clampedNextAttemptAt(found, ctx.now(), force),
+          }));
+      }
+    }
+    } catch (err) {
+      // Um item que falha ao enfileirar NÃO pode bloquear processOutbox nem
+      // as confirmações dos demais (era a pendência eterna da última
+      // exclusão). Registra e segue; a próxima rodada tenta de novo.
+      failures.push({ area: "enqueue", kind: item.kind,
+        operation: item.operation, code: safeErrorCode(err) });
     }
   }
+  return failures;
 }
 function exactAdoptionCandidate(kind, row, snapshot, boundIds, calendars, lists) {
   const primary = (calendars.find((c) => c.primary) || calendars[0] || {}).id || "primary";
@@ -1467,10 +1496,25 @@ async function syncOwner(ctx, ownerId, opts) {
     };
     const pulled = await pullGoogle(ctx, accessToken, refresh, state, cursors);
     confirmAbsentDeletes(state, pulled, ctx.now());
-    await enqueueDesired(ctx, ownerId, desiredOutbox(state), !!opts.force);
+    // Confirmações done ANTES de enfileirar: tombstone já confirmada não
+    // volta para a fila nem gera POST conflitante.
+    const completedBefore = await completedOutboxItems(ctx, ownerId)
+      .catch(() => []);
+    applyCompletedToState(state, completedBefore);
+    const enqueueFailures = await enqueueDesired(ctx, ownerId,
+      desiredOutbox(state), !!opts.force);
     const processed = await processOutbox(ctx, ownerId, accessToken, refresh, pulled, state);
-    const failures = pulled.failures.concat(processed.failures);
-    const completedItems = await completedOutboxItems(ctx, ownerId);
+    const failures = pulled.failures.concat(enqueueFailures || [],
+      processed.failures);
+    const completedAfter = await completedOutboxItems(ctx, ownerId);
+    const completedSeen = new Set();
+    const completedItems = completedAfter.concat(completedBefore)
+      .filter((c) => {
+        const k = [c.kind, c.operation, c.localId, c.googleId,
+          c.payloadHash].join(":");
+        if (completedSeen.has(k)) return false;
+        completedSeen.add(k); return true;
+      });
 
     let written = false;
     let finalState = null;

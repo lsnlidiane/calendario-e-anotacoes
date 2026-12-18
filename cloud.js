@@ -2356,8 +2356,9 @@
     });
     (serverSync.pendingItems || []).forEach(function (i) {
       var kind = i.kind === 'task' ? 'tarefa' : 'evento';
-      if (!out.some(function (o) { return o.kind === kind && o.title === i.title; }))
-        out.push({ kind: kind, title: i.title, status: i.status === 'held' ? 'retido no servidor' : 'aguardando envio no servidor', error: i.error || null });
+      var same = out.filter(function (o) { return o.kind === kind && o.title === i.title; })[0];
+      if (same) { if (i.error && !same.error) same.error = i.error; }
+      else out.push({ kind: kind, title: i.title, status: i.status === 'held' ? 'retido no servidor' : 'aguardando envio no servidor', error: i.error || null });
     });
     return out;
   }
