@@ -352,7 +352,7 @@
           /* Tombstone ausente no remoto já foi confirmada/removida no
              servidor: ressuscitar da fila antiga recriava a pendência e
              reempurrava o estado a cada rodada (revisão subindo). */
-          if (r.deletedAt && r.googleId) return;
+          if (r.deletedAt) return; /* tombstone ausente no remoto: já sumiu lá, não ressuscita da fila */
           if (fullSnapshot ? !isMirrorRow(r) : isPendingLikeRow(r)) { rows.push(clone(r)); changed = true; }
           return;
         }
@@ -360,6 +360,11 @@
         if (JSON.stringify(cur) === JSON.stringify(r)) return;
         /* Confirmada no remoto vence cópia antiga não confirmada da fila. */
         if (isDeleteConfirmed(cur) && !isDeleteConfirmed(r)) return;
+        /* Lixeira mais nova vence cópia viva antiga da fila (dedupe/exclusão
+           não ressuscita quando a nuvem/fila reaplica estado anterior). */
+        if (cur.deletedAt && !r.deletedAt &&
+            (!r.updatedAt || String(r.updatedAt) <= String(cur.deletedAt > (cur.updatedAt||'') ? cur.deletedAt : cur.updatedAt))) return;
+        if (cur.mergedInto && !r.deletedAt) return;
         if (cur.googleId && !r.googleId && isEligibleGoogleUpload(r)) return; /* já subiu: bound vence */
         if (!fullSnapshot && !isPendingLikeRow(r) && !(r.updatedAt && (!cur.updatedAt || r.updatedAt > cur.updatedAt))) return;
         rows[idx] = clone(r); changed = true;
@@ -878,6 +883,8 @@
     var ownerId = String(user.id);
     if (!isCurrentOwner(ownerId)) return Promise.resolve(false);
     var now = Date.now();
+    /* Dedupe ANTES de enviar: fila antiga duplicada nunca sobe de novo. */
+    try { if (window.LiDesignerBasesDedupe) window.LiDesignerBasesDedupe.migrate(); } catch (e) {}
     if (pushing) {
       pushQueued = true;
       return new Promise(function (res) { pushWaiters.push(res); });
@@ -892,6 +899,11 @@
        (pendente gravado ou estado atual, o que for mais recente). */
     var pending = readPending(ownerId);
     var cur0 = state();
+    if (pending && cur0 && cur0.settings && cur0.settings.basesDedupeV2 &&
+        stateHash(pending.state) !== stateHash(cur0) &&
+        !(pending.state.settings && pending.state.settings.basesDedupeV2 >= cur0.settings.basesDedupeV2)) {
+      pending = writePending(ownerId, cur0);
+    }
     if (pending && (pending.hash || stateHash(pending.state)) === getConfirmedHash(ownerId)) {
       try { localStorage.removeItem(pendingKey(ownerId)); } catch (e) {}
       pending = null;
@@ -2492,7 +2504,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261218-1830-dedupe'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261218-1900-dedupe2'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

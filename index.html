@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-1830-dedupe">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-1900-dedupe2">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1830-dedupe',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-1900-dedupe2',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-1830-dedupe"></script>
+<script src="config.js?v=20261218-1900-dedupe2"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -8154,8 +8154,9 @@ body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px}
   return changed;
  }
  function ensureItem(base,spec){
-  let it=S.items.find(i=>String(i.baseId)===String(base.id)&&normTxt(i.title)===normTxt(spec.title)&&!isDeleted(i))
-      ||S.items.find(i=>String(i.baseId)===String(base.id)&&normTxt(i.title)===normTxt(spec.title));
+  const _kt=t=>normTxt(String(t||'').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F]/gu,' ')).replace(/^(prova|trabalho|aula|atividade|curso|materia|disciplina)\s*:\s*/,'').replace(/\s+/g,' ').trim();
+  let it=S.items.find(i=>String(i.baseId)===String(base.id)&&_kt(i.title)===_kt(spec.title)&&!isDeleted(i))
+      ||S.items.find(i=>String(i.baseId)===String(base.id)&&_kt(i.title)===_kt(spec.title)&&!i.mergedInto);
   let changed=false;
   if(!it){
    it={id:uid(),baseId:base.id,parentId:null,title:spec.title,icon:null,cover:null,body:'',
@@ -8434,7 +8435,19 @@ window.LiDesignerConexoes={collect:collect,enhance:enhance};
    Idempotente: roda em render/setState e só grava se algo mudou. */
 var STUDY=['cursos','materias','all in one','nova fonte de dados'];
 function live(){return (S.items||[]).filter(function(i){return !isDeleted(i)})}
-function keyTitle(t){return normTxt(t).replace(/\s+/g,' ')}
+function keyTitle(t){
+ var x=String(t==null?'':t).replace(/<[^>]+>/g,' ');
+ x=x.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,' ');
+ x=normTxt(x).replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();
+ x=x.replace(/^[\s\-•·*#]+/,'');
+ /* prefixos de tipo vindos de importação/Notion: "Prova: X — Prova Mista"
+    e "X — Prova Mista" são o mesmo item; idem Trabalho/Aula/etc. */
+ var m=x.match(/^(prova|trabalho|aula ao vivo|aula|atividade pratica|atividade|curso|materia|disciplina|item|pagina)\s*:\s*(.+)$/);
+ if(m)x=m[2].trim();
+ x=x.replace(/^(prova|trabalho|aula)\s*-\s*(?=.+\s-\s)/,'');
+ return x.replace(/\s*-\s*/g,' - ').replace(/\s+/g,' ').trim();
+}
+function baseKey(n){return keyTitle(n)}
 function meaningfulText(s){return String(s||'').replace(/<[^>]+>/g,'').trim()}
 function blockSig(b){
  if(!b||typeof b!=='object')return '';
@@ -8529,7 +8542,7 @@ function migrate(){
  /* 1) fundir bases de estudos duplicadas (mesmo nome normalizado) */
  var canonBases={};
  STUDY.forEach(function(name){
-  var group=S.bases.filter(function(b){return normTxt(b.name)===name});
+  var group=S.bases.filter(function(b){return baseKey(b.name)===name});
   if(!group.length)return;
   group.sort(function(a,b){return baseScore(b)-baseScore(a)});
   var canon=group[0];canonBases[name]=canon;
@@ -8551,11 +8564,11 @@ function migrate(){
   });
  });
  /* páginas Estudos/Configurações */
- var estudos=live().find(function(i){return normTxt(i.title)==='estudos'&&!i.baseId})||null;
- var config=live().find(function(i){return normTxt(i.title)==='configuracoes'&&!i.baseId})||null;
+ var estudos=live().find(function(i){return keyTitle(i.title)==='estudos'&&!i.baseId})||null;
+ var config=live().find(function(i){return keyTitle(i.title)==='configuracoes'&&!i.baseId})||null;
  if(estudos&&config&&String(config.parentId)!==String(estudos.id)){config.parentId=estudos.id;config.updatedAt=now;changed=true}
  /* 2) "Nova base" vazia/duplicada: preservar item com conteúdo fora dela */
- S.bases.filter(function(b){return normTxt(b.name)==='nova base'}).forEach(function(nb){
+ S.bases.filter(function(b){return baseKey(b.name)==='nova base'}).forEach(function(nb){
   var items=live().filter(function(i){return String(i.baseId)===String(nb.id)});
   var onlyJunk=items.every(function(it){
    return ['cursos','materias','all in one','estudos','configuracoes','teste1'].indexOf(keyTitle(it.title))>=0||!hasUniqueContent(it);
@@ -8725,7 +8738,7 @@ function migrate(){
     var kids=Array.isArray(col)?col:(col&&col.children)||[];
     kids.forEach(function(c){
      if(c&&typeof c==='object'&&(c.kind==='base-mention'||c.kind==='base'||c.kind==='mention')){
-      var target=canonBases[normTxt(c.label||'')];
+      var target=canonBases[keyTitle(c.label||'')];
       if(target&&String(c.refId)!==String(target.id)){c.refId=target.id;c.kind='base-mention';changed=true}
      }
     });
@@ -8733,11 +8746,11 @@ function migrate(){
    if(b.type==='base'){
     var refBase=S.bases.find(function(x){return String(x.id)===String(b.refId)})||null;
     var refItems=refBase?live().filter(function(i){return String(i.baseId)===String(refBase.id)}).length:0;
-    var labelBase=canonBases[normTxt(b.text||b.title||'')];
+    var labelBase=canonBases[keyTitle(b.text||b.title||'')];
     var target=null;
     if(labelBase)target=labelBase;
-    else if(t==='cursos'&&(!refBase||removedNova[String(b.refId)]||normTxt(refBase.name)==='nova base'||refItems===0))target=canonBases['materias'];
-    else if(estudos&&String(it.id)===String(estudos.id)&&(!refBase||removedNova[String(b.refId)]||normTxt(refBase.name)==='nova base'))target=canonBases['nova fonte de dados'];
+    else if(t==='cursos'&&(!refBase||removedNova[String(b.refId)]||baseKey(refBase.name)==='nova base'||refItems===0))target=canonBases['materias'];
+    else if(estudos&&String(it.id)===String(estudos.id)&&(!refBase||removedNova[String(b.refId)]||baseKey(refBase.name)==='nova base'))target=canonBases['nova fonte de dados'];
     else if(removedNova[String(b.refId)])target=canonBases['materias'];
     if(target&&String(b.refId)!==String(target.id)){b.refId=target.id;changed=true}
    }
@@ -8746,7 +8759,7 @@ function migrate(){
  function finish(){
   if(changed){
    S.settings=S.settings||{};
-   if(!S.settings.basesDedupeV1)S.settings.basesDedupeV1=now;
+   S.settings.basesDedupeV1=S.settings.basesDedupeV1||now;S.settings.basesDedupeV2=now;S.settings.updatedAt=now;
    try{saveNow('local')}catch(e){try{save()}catch(e2){}}
   }
   return changed;
@@ -8756,7 +8769,7 @@ function migrate(){
 function counts(){
  var out={};
  STUDY.forEach(function(name){
-  var bases=S.bases.filter(function(b){return normTxt(b.name)===name});
+  var bases=S.bases.filter(function(b){return baseKey(b.name)===name});
   out[name]=bases.reduce(function(n,b){
    return n+live().filter(function(i){return String(i.baseId)===String(b.id)}).length;
   },0);
@@ -8777,6 +8790,6 @@ window.LiDesignerBasesDedupe={migrate:migrate,counts:counts};
 try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1830-dedupe"></script>
+<script src="cloud.js?v=20261218-1900-dedupe2"></script>
 </body>
 </html>
