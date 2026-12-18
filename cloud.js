@@ -139,7 +139,9 @@
      merge e resposta do servidor com o mesmo conteúdo geram o mesmo
      hash do estado já confirmado e não disparam push novo. */
   var VOLATILE_KEYS = { _cloudUpdatedAt: 1, _googleSyncedAt: 1, _googleSync: 1,
-    _googleSyncPausedUntil: 1, exportedAt: 1 };
+    _googleSyncPausedUntil: 1, exportedAt: 1, _googleUpdatedAt: 1,
+    _googleSentAt: 1, _googleUploadStartedAt: 1, _googleAttempts: 1,
+    _googleLastError: 1, _googleNextAttemptAt: 1 };
   function canonicalValue(v) {
     if (Array.isArray(v)) {
       var arr = v.map(canonicalValue);
@@ -249,9 +251,17 @@
   function hasPendingLocal(ownerId) { return !!readPending(ownerId == null ? activeOwnerId : ownerId); }
   function rowKey(r) { return r && r.id != null ? String(r.id) : null; }
   function isPendingLikeRow(r) {
-    return !!(r && (isEligibleGoogleUpload(r) || isHeldGoogleRow(r) ||
-      r._origin === 'local-create' || (r.deletedAt && r.googleId) ||
-      (r.googleId && r._googleHash)));
+    /* Linha já vinculada ao Google só é pendente com edição REAL
+       (hash do conteúdo divergente) ou exclusão. Antes qualquer linha
+       bound era reaplicada sobre o remoto no merge por diferença
+       cosmética de JSON, gerando push -> servidor reescreve -> ciclo. */
+    if (!r) return false;
+    if (isEligibleGoogleUpload(r) || isHeldGoogleRow(r)) return true;
+    if (r.deletedAt && r.googleId) return true;
+    if (r.googleId && r._googleHash)
+      return !googleHashMatches(r, r.startAt || r.date && r.calendarId ? 'event' : 'task') &&
+        !googleHashMatches(r, 'event') && !googleHashMatches(r, 'task');
+    return r._origin === 'local-create' && !r.googleId;
   }
   /* Reaplica o estado local pendente sobre o remoto sem apagar nada:
      linhas que faltam no remoto entram; linhas divergentes locais vencem
@@ -690,8 +700,10 @@
         /* vínculo Google local vence cópia remota antiga ainda pending */
         if (idx !== undefined && r.googleId && !rows[idx].googleId) { rows[idx] = r; changed = true; return; }
         if (idx === undefined) { rows.push(r); changed = true; }
-        else if (JSON.stringify(rows[idx]) !== JSON.stringify(r) &&
-                 ((local._googleSyncedAt || 0) >= (remote._googleSyncedAt || 0) || !rows[idx].startAt && !rows[idx].due)) {
+        else if (JSON.stringify(canonicalValue(rows[idx])) !== JSON.stringify(canonicalValue(r)) &&
+                 (isPendingLikeRow(r) || !rows[idx].startAt && !rows[idx].due)) {
+          /* Só edição real local vence o remoto; diferença cosmética
+             (campo derivado/volátil) não vira push de novo. */
           rows[idx] = r; changed = true;
         }
       });
@@ -990,12 +1002,12 @@
     (st.tasks || []).forEach(function (t) {
       if (t.deletedAt) { if (t.googleId) n++; }
       else if (isEligibleGoogleUpload(t)) n++;
-      else if (t.googleId && t._googleHash && googleHash(t, 'task') !== t._googleHash) n++;
+      else if (t.googleId && t._googleHash && !googleHashMatches(t, 'task')) n++;
     });
     (st.events || []).forEach(function (e) {
       if (e.deletedAt) { if (e.googleId) n++; }
       else if (isEligibleGoogleUpload(e)) { if (e.startAt || e.date) n++; }
-      else if (e.googleId && e._googleHash && googleHash(e, 'event') !== e._googleHash) n++;
+      else if (e.googleId && e._googleHash && !googleHashMatches(e, 'event')) n++;
     });
     return n;
   }
@@ -1111,6 +1123,7 @@
       serverSync.checked = true; serverSync.available = true;
       serverSync.connected = !!r.connected;
       serverSync.pending = r.pending || 0;
+      serverSync.pendingItems = r.pendingItems || [];
       serverSync.lastSyncAt = r.lastSyncAt || null;
       serverSync.nextAttemptAt = r.nextAttemptAt || null;
       serverSync.needsReconnect = !!r.needsReconnect;
@@ -1166,6 +1179,7 @@
     serverSync.available = true;
     serverSync.connected = result.connected !== false;
     serverSync.pending = result.pending || 0;
+    serverSync.pendingItems = result.pendingItems || serverSync.pendingItems || [];
     serverSync.lastSyncAt = result.lastSyncAt || Date.now();
     serverSync.nextAttemptAt = result.nextAttemptAt || null;
     serverSync.needsReconnect = !!result.needsReconnect;
@@ -1490,12 +1504,26 @@
   }
 
   function googleHash(x, kind) {
+    /* Sem calendarId/listId e com formatos normalizados: placeholder local
+       vs id real do Google gerava pendência/update eterno. */
     var parts = kind === 'task'
-      ? [x.title || '', x.notes || '', x.due || '', x.time || '', x.status || '', x.listId || '']
-      : [x.title || '', x.startAt || '', x.endAt || '', x.allDay ? '1' : '0', x.description || '', x.location || '', x.calendarId || ''];
+      ? [x.title || '', x.notes || '', String(x.due || x.date || '').slice(0, 10), x.time || '',
+         (x.status === 'completed' || x.done) ? 'completed' : 'needsAction']
+      : [x.title || '', String(x.startAt || '').slice(0, 16), String(x.endAt || '').slice(0, 16),
+         x.allDay ? '1' : '0', x.description || '', x.location || ''];
     var h = 0, str = parts.join('|');
     for (var i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
     return String(h);
+  }
+  function googleHashMatches(x, kind) {
+    if (!x || !x._googleHash) return false;
+    if (googleHash(x, kind) === x._googleHash) return true;
+    var legacy = kind === 'task'
+      ? [x.title || '', x.notes || '', x.due || '', x.time || '', x.status || '', x.listId || '']
+      : [x.title || '', x.startAt || '', x.endAt || '', x.allDay ? '1' : '0', x.description || '', x.location || '', x.calendarId || ''];
+    var h = 0, str = legacy.join('|');
+    for (var i = 0; i < str.length; i++) h = ((h << 5) - h + str.charCodeAt(i)) | 0;
+    return String(h) === x._googleHash;
   }
   var lastGoogleSyncAt = 0, googleWarnAt = 0;
   function googleSyncOnce(opts) {
@@ -2135,6 +2163,28 @@
     }, function (e) { googleSyncing = null; googleSyncQueued = false; throw e; });
     return googleSyncing;
   }
+  function pendingGoogleList(st) {
+    st = st || state() || {};
+    var out = [];
+    (st.tasks || []).forEach(function (t) {
+      if (t.deletedAt && t.googleId) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'excluir' });
+      else if (isEligibleGoogleUpload(t)) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'aguardando envio', error: t._googleLastError || null });
+      else if (t.googleId && t._googleHash && !googleHashMatches(t, 'task')) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'edição aguardando envio' });
+      else if (isHeldGoogleRow(t)) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'retida (sem origem confirmada)' });
+    });
+    (st.events || []).forEach(function (e) {
+      if (e.deletedAt && e.googleId) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'excluir' });
+      else if (isEligibleGoogleUpload(e)) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'aguardando envio', error: e._googleLastError || null });
+      else if (e.googleId && e._googleHash && !googleHashMatches(e, 'event')) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'edição aguardando envio' });
+      else if (isHeldGoogleRow(e)) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'retido (sem origem confirmada)' });
+    });
+    (serverSync.pendingItems || []).forEach(function (i) {
+      var kind = i.kind === 'task' ? 'tarefa' : 'evento';
+      if (!out.some(function (o) { return o.kind === kind && o.title === i.title; }))
+        out.push({ kind: kind, title: i.title, status: i.status === 'held' ? 'retido no servidor' : 'aguardando envio no servidor', error: i.error || null });
+    });
+    return out;
+  }
   function googleStatusText() {
     var pending = pendingGoogleRows();
     var base = serverSync.connected ? 'Google Agenda e Tarefas: sincronização automática no servidor ativa. Sincroniza sozinho a cada modificação, ao abrir e mesmo com o app fechado.'
@@ -2146,12 +2196,15 @@
       : userIsGoogle ? 'Google Agenda e Tarefas: conectando automaticamente pela sua conta Google…'
       : 'Google Agenda e Tarefas: entram junto ao entrar com Google.';
     var held = heldGoogleRows();
+    var list = pendingGoogleList();
+    var detail = list.length ? ' Pendências: ' + list.slice(0, 8).map(function (i) {
+      return i.kind + ' “' + i.title + '” (' + i.status + (i.error ? ': ' + i.error : '') + ')';
+    }).join('; ') + (list.length > 8 ? '; e mais ' + (list.length - 8) : '') + '.' : '';
     return base + (pending ? ' ' + pending + (pending === 1 ? ' pendência aguardando envio.' : ' pendências aguardando envio.')
-      : ' Nenhuma pendência de envio.') +
-      (held ? ' ' + held + (held === 1 ? ' item sem origem confirmada retido' : ' itens sem origem confirmada retidos') +
-        ' (não será enviado ao Google; abra e salve no app para enviar).' : '');
+      : ' Nenhuma pendência de envio.') + detail +
+      (held ? ' Itens retidos não são enviados ao Google; abra e salve no app para enviar.' : '');
   }
-  window.GoogleAPI = { connect: googleConnect, syncNow: googleSync, serverStatus: function () { return clone(serverSync); }, connectServer: connectServerGoogleSync, disconnectServer: disconnectServerGoogleSync, eventToGoogle: eventToGoogle, pendingCount: pendingGoogleRows, heldCount: heldGoogleRows, statusText: googleStatusText, signInWithGoogle: signInWithGoogle, oauthOptions: googleOAuthOptions };
+  window.GoogleAPI = { connect: googleConnect, syncNow: googleSync, serverStatus: function () { return clone(serverSync); }, connectServer: connectServerGoogleSync, disconnectServer: disconnectServerGoogleSync, eventToGoogle: eventToGoogle, pendingCount: pendingGoogleRows, pendingList: pendingGoogleList, heldCount: heldGoogleRows, statusText: googleStatusText, signInWithGoogle: signInWithGoogle, oauthOptions: googleOAuthOptions };
 
   /* ---------------- Notificações no navegador (Web Push) ----------------
      Assinatura por aparelho, salva na conta (push_subscriptions, RLS).

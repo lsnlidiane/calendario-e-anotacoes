@@ -36,11 +36,66 @@ function hashText(str) {
   return String(h);
 }
 function googleHash(x, kind) {
+  // calendarId/listId fora do hash: cópia local pode guardar placeholder
+  // ("cal-padrao") e o snapshot o id real do Google; incluir gerava
+  // "edição local" eterna e update a cada rodada. Formatos normalizados
+  // (segundos/fuso/status) pelo mesmo motivo.
   const parts = kind === "task"
+    ? [x.title || "", x.notes || "", String(x.due || x.date || "").slice(0, 10),
+       x.time || "", (x.status === "completed" || x.done) ? "completed" : "needsAction"]
+    : [x.title || "", String(x.startAt || "").slice(0, 16),
+       String(x.endAt || "").slice(0, 16), x.allDay ? "1" : "0",
+       x.description || "", x.location || ""];
+  return hashText(parts.join("|"));
+}
+function googleHashMatches(x, kind) {
+  if (!x || !x._googleHash) return false;
+  if (googleHash(x, kind) === x._googleHash) return true;
+  // Aceita hash gravado pela fórmula antiga (com calendarId/listId) uma
+  // vez, para não contar pendência fantasma após o deploy desta correção.
+  const legacy = kind === "task"
     ? [x.title || "", x.notes || "", x.due || "", x.time || "", x.status || "", x.listId || ""]
     : [x.title || "", x.startAt || "", x.endAt || "", x.allDay ? "1" : "0",
        x.description || "", x.location || "", x.calendarId || ""];
-  return hashText(parts.join("|"));
+  return hashText(legacy.join("|")) === x._googleHash;
+}
+// Hash canônico do estado p/ decidir se settings precisa gravar: ignora
+// voláteis de sincronização e ordem de linhas com id.
+const VOLATILE_STATE_KEYS = new Set(["_cloudUpdatedAt", "_googleSyncedAt",
+  "_googleSync", "_googleSyncPausedUntil", "exportedAt", "_googleUpdatedAt",
+  "_googleSentAt", "_googleUploadStartedAt", "_googleAttempts",
+  "_googleLastError", "_googleNextAttemptAt"]);
+function canonicalStateValue(v) {
+  if (Array.isArray(v)) {
+    const arr = v.map(canonicalStateValue);
+    if (arr.length > 1 && arr.every((x) => x && typeof x === "object" &&
+        !Array.isArray(x) && (x.id != null || x.googleId || x._clientMutationId))) {
+      arr.sort((a, b) => {
+        const ka = String(a.id != null ? a.id : (a.googleId || a._clientMutationId));
+        const kb = String(b.id != null ? b.id : (b.googleId || b._clientMutationId));
+        return ka < kb ? -1 : ka > kb ? 1 : 0;
+      });
+    }
+    return arr;
+  }
+  if (v && typeof v === "object") {
+    const out = {};
+    for (const k of Object.keys(v).sort()) {
+      if (VOLATILE_STATE_KEYS.has(k) || v[k] === undefined) continue;
+      out[k] = canonicalStateValue(v[k]);
+    }
+    return out;
+  }
+  return v;
+}
+function canonicalStateHash(state) {
+  const str = JSON.stringify(canonicalStateValue(state || {}));
+  let h1 = 0x811c9dc5, h2 = 5381;
+  for (let i = 0; i < str.length; i++) {
+    h1 = Math.imul(h1 ^ str.charCodeAt(i), 0x01000193) >>> 0;
+    h2 = ((h2 << 5) + h2 + str.charCodeAt(i)) >>> 0;
+  }
+  return str.length + ":" + h1.toString(36) + ":" + h2.toString(36);
 }
 function isMirrorRow(x) {
   return !!(x && !x.googleId &&
@@ -646,14 +701,17 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
 }
 function preserveLocalExtras(mapped, old) {
   if (!old) return mapped;
-  if (old.time && !mapped.time) mapped.time = old.time;
-  if (old._origin) mapped._origin = old._origin;
-  if (old._clientMutationId) mapped._clientMutationId = old._clientMutationId;
-  if ((old.reminders || []).length && !(mapped.reminders || []).length) {
-    mapped.reminders = clone(old.reminders);
+  // Preserva TODOS os campos locais que o snapshot do Google não conhece
+  // (cor, status da base, sourceItemId, tags, campos do app...). Sem isso o
+  // servidor apagava esses campos, o cliente reaplicava a cópia local no
+  // merge e empurrava de volta — ciclo settings/revisão sem fim.
+  for (const k of Object.keys(old)) {
+    if (mapped[k] === undefined || mapped[k] === null || mapped[k] === "" ||
+        (Array.isArray(mapped[k]) && !mapped[k].length &&
+         Array.isArray(old[k]) && old[k].length)) {
+      if (old[k] !== undefined) mapped[k] = clone(old[k]);
+    }
   }
-  if ((old.tags || []).length) mapped.tags = clone(old.tags);
-  if (old.sourceItemId) mapped.sourceItemId = old.sourceItemId;
   if (old._googleHash) mapped._googleHash = old._googleHash;
   return mapped;
 }
@@ -668,7 +726,7 @@ function desiredOutbox(state) {
       desired.push({ kind: "task", operation: "create", local_id: String(t.id),
         client_mutation_id: t._clientMutationId, payload: clone(t),
         payload_hash: googleHash(t, "task") });
-    } else if (t.googleId && t._googleHash && googleHash(t, "task") !== t._googleHash) {
+    } else if (t.googleId && t._googleHash && !googleHashMatches(t, "task")) {
       desired.push({ kind: "task", operation: "update", local_id: String(t.id),
         google_id: t.googleId, payload: clone(t), payload_hash: googleHash(t, "task") });
     }
@@ -681,7 +739,7 @@ function desiredOutbox(state) {
       desired.push({ kind: "event", operation: "create", local_id: String(e.id),
         client_mutation_id: e._clientMutationId, payload: clone(e),
         payload_hash: googleHash(e, "event") });
-    } else if (e.googleId && e._googleHash && googleHash(e, "event") !== e._googleHash) {
+    } else if (e.googleId && e._googleHash && !googleHashMatches(e, "event")) {
       desired.push({ kind: "event", operation: "update", local_id: String(e.id),
         google_id: e.googleId, payload: clone(e), payload_hash: googleHash(e, "event") });
     }
@@ -706,6 +764,13 @@ async function enqueueDesired(ctx, ownerId, desired, force) {
     if (existing && existing.status === "done" &&
         existing.payload_hash === item.payload_hash) continue;
     if (existing && existing.status === "sending") continue;
+    // Held com mesmo payload NÃO é reenfileirado: reescrever como pending
+    // a cada rodada gerava pendência eterna no painel e patch no outbox.
+    // Só reativa em sync manual (force), quando vence o prazo, ou se o
+    // payload mudou (edição real da usuária).
+    if (existing && existing.status === "held" &&
+        existing.payload_hash === item.payload_hash && !force &&
+        Date.parse(existing.next_attempt_at || 0) > ctx.now()) continue;
     const row = Object.assign({}, item, {
       owner_id: ownerId,
       status: "pending",
@@ -973,7 +1038,7 @@ function applyGoogleToState(state, pulled, outcomes, now) {
         continue;
       }
       const snap = snapshotById.get(row.googleId);
-      const locallyEdited = row._googleHash && googleHash(row, kind) !== row._googleHash;
+      const locallyEdited = row._googleHash && !googleHashMatches(row, kind);
       if (snap && (failedPatch.has(row.googleId) || locallyEdited)) {
         keep.push(row); // edição local ainda não confirmada vence nesta rodada
         seenGoogle.add(row.googleId);
@@ -1002,9 +1067,13 @@ function applyGoogleToState(state, pulled, outcomes, now) {
   const usedLists = new Set(next.tasks.map((t) => t.listId).filter(Boolean));
   const calIds = new Set((pulled.calendars || []).map((c) => c.id));
   const listIds = new Set((pulled.taskLists || []).map((l) => l.id));
-  next.calendars = (pulled.calendars || []).concat(
+  const oldCals = new Map((next.calendars || []).map((c) => [c.id, c]));
+  const oldLists = new Map((next.taskLists || []).map((l) => [l.id, l]));
+  next.calendars = (pulled.calendars || []).map((c) =>
+    preserveLocalExtras(clone(c), oldCals.get(c.id))).concat(
     (next.calendars || []).filter((c) => !calIds.has(c.id) && usedCals.has(c.id)));
-  next.taskLists = (pulled.taskLists || []).concat(
+  next.taskLists = (pulled.taskLists || []).map((l) =>
+    preserveLocalExtras(clone(l), oldLists.get(l.id))).concat(
     (next.taskLists || []).filter((l) => !listIds.has(l.id) && usedLists.has(l.id)));
   if (!next.calendars.length) next.calendars = [{ id: "cal-padrao", name: "Pessoal", color: "azul" }];
   if (!next.taskLists.length) next.taskLists = [{ id: "lista-padrao", title: "Tarefas" }];
@@ -1172,6 +1241,17 @@ async function syncOwner(ctx, ownerId, opts) {
       }
       finalState = applyGoogleToState(latest.appState || {}, pulled,
         processed.outcomes, ctx.now());
+      // Sem mudança real de conteúdo NÃO grava settings: era o motor do
+      // loop (revisão subia a cada rodada, cliente via estado "novo",
+      // mesclava, empurrava, servidor reescrevia...). Cursores/timestamps
+      // vivem em google_sync_state, não precisam de settings.
+      if (canonicalStateHash(finalState) ===
+          canonicalStateHash(latest.appState || {})) {
+        finalState = latest.appState || {};
+        written = true;
+        finalRevision = latest.revision;
+        break;
+      }
       written = await writeSettingsConditional(ctx, ownerId, finalState, latest.revision);
       finalRevision = latest.revision + (written ? 1 : 0);
       if (!written) await ctx.sleep(120 * (attempt + 1));
@@ -1180,12 +1260,12 @@ async function syncOwner(ctx, ownerId, opts) {
       const e = new Error("settings_conflict"); e.code = 409; throw e;
     }
 
-    const pendingRows = await dbRequest(ctx,
-      "google_outbox?select=id,next_attempt_at&owner_id=eq." + q(ownerId) +
-      "&status=in.(pending,sending)&order=next_attempt_at.asc&limit=100");
-    const pending = Array.isArray(pendingRows) ? pendingRows.length : 0;
-    const nextPending = pendingRows && pendingRows[0] &&
-      Date.parse(pendingRows[0].next_attempt_at);
+    const pendingItems = await pendingOutboxItems(ctx, ownerId);
+    const activeItems = pendingItems.filter((i) => i.status !== "held");
+    const pending = activeItems.length;
+    const nextPending = activeItems
+      .map((i) => i.nextAttemptAt).filter(Boolean)
+      .sort((a, b) => a - b)[0];
     const hasFailures = failures.length > 0;
     const failuresCount = hasFailures
       ? Number(syncState.consecutive_failures || 0) + 1 : 0;
@@ -1214,6 +1294,7 @@ async function syncOwner(ctx, ownerId, opts) {
       tasks: finalState.tasks.filter((t) => t.googleId && !t.deletedAt).length,
       sent: processed.outcomes.filter((o) => o.ok && o.job.operation === "create").length,
       pending,
+      pendingItems,
       held: (finalState.events || []).filter(isHeldRow).length +
         (finalState.tasks || []).filter(isHeldRow).length,
       failures: failures.map((f) => f.code),
@@ -1304,6 +1385,18 @@ async function connectGoogle(ctx, user, code) {
   await ensureSyncState(ctx, user.id);
   return syncOwner(ctx, user.id, { force: true });
 }
+async function pendingOutboxItems(ctx, ownerId) {
+  const rows = await dbRequest(ctx,
+    "google_outbox?select=kind,operation,status,last_error_code,next_attempt_at,payload" +
+    "&owner_id=eq." + q(ownerId) +
+    "&status=in.(pending,sending,held)&order=created_at.asc&limit=20");
+  return (Array.isArray(rows) ? rows : []).map((r) => ({
+    kind: r.kind, operation: r.operation, status: r.status,
+    title: (r.payload && r.payload.title) || "Sem título",
+    error: r.last_error_code || null,
+    nextAttemptAt: r.next_attempt_at ? Date.parse(r.next_attempt_at) : null,
+  }));
+}
 async function statusFor(ctx, ownerId) {
   const credential = await dbSelectOne(ctx, "google_credentials",
     { owner_id: ownerId }, "owner_id,google_email,scopes,connected_at,revoked_at");
@@ -1311,15 +1404,15 @@ async function statusFor(ctx, ownerId) {
     return { connected: false, needsReconnect: !!credential };
   }
   const state = await ensureSyncState(ctx, ownerId);
-  const pendingRows = await dbRequest(ctx,
-    "google_outbox?select=id&owner_id=eq." + q(ownerId) +
-    "&status=in.(pending,sending)&limit=100");
+  const pendingItems = await pendingOutboxItems(ctx, ownerId);
+  const pendingRows = pendingItems.filter((i) => i.status !== "held");
   return {
     connected: true,
     email: credential.google_email || null,
     lastSyncAt: state.last_sync_at ? Date.parse(state.last_sync_at) : null,
     lastSuccessAt: state.last_success_at ? Date.parse(state.last_success_at) : null,
-    pending: Array.isArray(pendingRows) ? pendingRows.length : 0,
+    pending: pendingRows.length,
+    pendingItems,
     nextAttemptAt: state.next_attempt_at ? Date.parse(state.next_attempt_at) : null,
     errorCode: state.last_error_code || null,
   };
@@ -1801,6 +1894,12 @@ export const __test = {
   isMirrorRow,
   desiredOutbox,
   applyGoogleToState,
+  canonicalStateHash,
+  googleHash,
+  googleHashMatches,
+  enqueueDesired,
+  syncOwner,
+  makeContext,
   encryptSecret,
   decryptSecret,
   hmacHex,
