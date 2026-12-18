@@ -6815,6 +6815,222 @@ document.addEventListener('focusout',function(e){
 window.__cellEdit11={startRename:startRename};
 })();
 </script>
-<script src="cloud.js?v=20261218-1515-cellopen"></script>
+<style id="lidesigner-selecao-1530-css">
+/* Seleção múltipla: nome da seção abre tela; setinha só recolhe */
+.side-sec-chev{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;color:var(--mut);border-radius:4px;padding:0;background:transparent}
+.side-sec-chev:hover{background:var(--hov);color:var(--tx)}
+.side-sec-chev .chev{display:inline-flex;transition:transform .15s ease}
+.side-sec-chev .chev svg{width:13px;height:13px}
+.side-sec-chev[aria-expanded="true"] .chev{transform:rotate(90deg)}
+.side-sec-name{flex:1;min-width:0;display:flex;align-items:center;gap:2px;padding:2px 4px;font-size:12px;font-weight:600;color:var(--mut);letter-spacing:.02em;text-align:left;border-radius:4px;background:transparent}
+.side-sec-name:hover{color:var(--tx)}
+.side-sec-name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sel-toolbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 4px;background:var(--bg);border-bottom:1px solid var(--line)}
+.sel-toolbar .sel-count{font-size:13px;color:var(--mut);min-width:110px}
+.sel-toolbar select{max-width:190px}
+.sel-all{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:var(--mut);cursor:pointer}
+.sel-row{display:flex;align-items:center;gap:12px;padding:9px 10px;border-bottom:1px solid var(--line);border-radius:6px}
+.sel-row:hover{background:var(--hov)}
+.sel-row.sel-on{background:var(--hov)}
+.sel-row input[type="checkbox"],.sel-all input[type="checkbox"]{width:17px;height:17px;flex:none;accent-color:var(--tx);cursor:pointer}
+.sel-main{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:left;background:transparent;padding:2px 0;color:var(--tx)}
+.sel-main .sel-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.sel-meta{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:42%}
+.sel-search{margin:14px 0 4px}
+@media(max-width:640px){.sel-meta{display:none}.sel-toolbar{gap:8px}.sel-toolbar .btn{padding:7px 9px}}
+</style>
+<script id="lidesigner-selecao-1530">
+(function(){
+'use strict';
+UI.selSection=UI.selSection||'geral';
+UI.selIds=UI.selIds||[];
+UI.selQuery=UI.selQuery||'';
+var TITLES={geral:'Geral',favoritas:'Favoritas',bases:'Bases'};
+function selSet(){return new Set((UI.selIds||[]).map(String))}
+function setSel(set){UI.selIds=[...set]}
+function isBases(){return UI.selSection==='bases'}
+function allRows(){
+ if(isBases())return (S.bases||[]).slice().sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''))});
+ var list=liveItems();
+ if(UI.selSection==='favoritas')list=list.filter(function(i){return i.pinned});
+ return list.slice().sort(function(a,b){return String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))});
+}
+function rowTitle(r){return isBases()?(r.name||'Sem nome'):(r.title||'Sem título')}
+function rows(){
+ var q=(UI.selQuery||'').trim().toLowerCase();
+ var list=allRows();
+ if(!q)return list;
+ return list.filter(function(r){
+  var base=!isBases()&&r.baseId?baseById(r.baseId):null;
+  return (rowTitle(r)+' '+((r.tags||[]).join(' '))+' '+(base?base.name:'')).toLowerCase().indexOf(q)>=0;
+ });
+}
+function metaHtml(r){
+ if(isBases()){
+  var n=liveItems().filter(function(i){return String(i.baseId)===String(r.id)}).length;
+  return n+(n===1?' item':' itens');
+ }
+ var parts=[];
+ var base=r.baseId?baseById(r.baseId):null;
+ if(base)parts.push(base.name);
+ else if(r.parentId){var p=itemById(r.parentId);if(p)parts.push('em '+(p.title||'Sem título'))}
+ var st='';try{st=itemStatusText(r)}catch(e){}
+ if(st)parts.push(st);
+ if(r.updatedAt)parts.push('editado '+fmtDate(r.updatedAt));
+ return parts.join(' · ');
+}
+function viewSelecao(){
+ var list=rows(),sel=selSet();
+ var visibleIds=list.map(function(r){return String(r.id)});
+ var selVisible=visibleIds.filter(function(id){return sel.has(id)}).length;
+ var allChecked=list.length>0&&selVisible===list.length;
+ var noun=isBases()?'base(s)':'página(s)';
+ var moveHtml=isBases()?'':'<select id="sel-move-base" aria-label="Mover para a base" '+(sel.size?'':'disabled')+'><option value="__none">Sem base</option>'+
+  (S.bases||[]).map(function(b){return '<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>'}).join('')+'</select>'+
+  '<button class="btn sm" data-sel="move" '+(sel.size?'':'disabled')+'>Mover</button>'+
+  '<button class="btn sm" data-sel="favorite" '+(sel.size?'':'disabled')+'>'+icon('star')+'Favoritar</button>';
+ var rowsHtml=list.map(function(r){
+  var id=String(r.id),on=sel.has(id);
+  return '<div class="sel-row'+(on?' sel-on':'')+'" data-sel-row="'+esc(id)+'">'+
+   '<input type="checkbox" data-sel-check="'+esc(id)+'" '+(on?'checked':'')+' aria-label="Selecionar '+esc(rowTitle(r))+'">'+
+   '<button type="button" class="sel-main" data-sel-open-row="'+esc(id)+'"><span class="picon">'+(isBases()?icon('base'):pageIcon(r.icon))+'</span>'+
+   '<span class="sel-title">'+esc(rowTitle(r))+'</span>'+(!isBases()&&r.pinned?icon('star'):'')+'</button>'+
+   '<span class="sel-meta">'+esc(metaHtml(r))+'</span></div>';
+ }).join('');
+ return '<div class="pagehead"><h1>'+esc(TITLES[UI.selSection]||'Geral')+'</h1><span class="chip">'+allRows().length+'</span></div>'+
+  '<div class="searchbox sel-search">'+icon('search')+'<input id="sel-search" type="search" placeholder="Buscar..." value="'+esc(UI.selQuery||'')+'" aria-label="Buscar"></div>'+
+  '<div class="sel-toolbar"><label class="sel-all"><input type="checkbox" id="sel-all" '+(allChecked?'checked':'')+' '+(list.length?'':'disabled')+'>Selecionar tudo</label>'+
+  '<span class="sel-count">'+sel.size+' selecionada(s)</span><span class="spacer"></span>'+moveHtml+
+  '<button class="btn sm danger" data-sel="delete" '+(sel.size?'':'disabled')+'>'+icon('trash')+'Apagar selecionadas</button></div>'+
+  (rowsHtml||'<div class="empty">'+(UI.selQuery?'Nada encontrado.':'Nada aqui ainda.')+'</div>')+
+  '<p class="small mut" style="margin-top:14px">'+list.length+' '+noun+' nesta lista. Apagar '+(isBases()?'exclui as bases e os itens ficam sem base.':'move para a lixeira, dá para restaurar depois.')+'</p>';
+}
+function openSection(key){
+ UI.selSection=TITLES[key]?key:'geral';
+ UI.selIds=[];UI.selQuery='';
+ go('selecao');
+}
+function selectedRows(){
+ var sel=selSet();
+ return allRows().filter(function(r){return sel.has(String(r.id))});
+}
+function afterChange(msg){
+ UI.selIds=[];save();render();if(msg)toast(msg);
+}
+function doDelete(){
+ var selRows=selectedRows();if(!selRows.length)return;
+ var now=new Date().toISOString();
+ if(isBases()){
+  var ids=new Set(selRows.map(function(b){return String(b.id)}));
+  liveItems().forEach(function(it){if(ids.has(String(it.baseId))){it.baseId=null;it.updatedAt=now}});
+  S.bases=S.bases.filter(function(b){return !ids.has(String(b.id))});
+  if(ids.has(String(UI.baseId)))UI.baseId=S.bases[0]&&S.bases[0].id;
+  afterChange(selRows.length+' base(s) excluída(s). Os itens ficaram.');
+ }else{
+  selRows.forEach(function(it){it.deletedAt=now;it.updatedAt=now});
+  if(selRows.some(function(it){return String(it.id)===String(UI.pageId)}))UI.pageId=null;
+  afterChange(selRows.length+' página(s) movida(s) para a lixeira.');
+ }
+}
+/* Cabeçalho da seção: setinha recolhe, nome abre a tela de seleção */
+var _sideSection=sideSection;
+sideSection=function(key,label,body,count,defCollapsed){
+ if(!TITLES[key])return _sideSection(key,label,body,count,defCollapsed);
+ var col=sideCollapsed(key,defCollapsed);
+ var add=key==='bases'?{attrs:'data-action7="base-create"',label:'Nova base de dados'}:key==='geral'?{attrs:'data-action="new-page-menu"',label:'Nova página'}:null;
+ return '<div class="side-sec-wrap">'+
+  '<button type="button" class="side-sec-chev" data-sel-toggle="'+esc(key)+'" data-def="'+(defCollapsed?'1':'0')+'" aria-expanded="'+(!col)+'" aria-label="'+(col?'Expandir':'Recolher')+' '+esc(label)+'" title="'+(col?'Expandir':'Recolher')+'"><span class="chev">'+icon('chevR')+'</span></button>'+
+  '<button type="button" class="side-sec-name" data-sel-open="'+esc(key)+'" title="Abrir '+esc(label)+'"><span>'+esc(label)+'</span></button>'+
+  (add?'<button type="button" class="side-sec-add" '+add.attrs+' title="'+add.label+'" aria-label="'+add.label+'">'+icon('plus')+'</button>':'')+
+  (count!=null?'<span class="count">'+count+'</span>':'')+'</div>'+(col?'':body);
+};
+/* Nova tela dentro do render atual */
+var _render=render;
+render=function(){
+ if(UI.view!=='selecao')return _render();
+ applyTheme();document.body.dataset.view=UI.view;renderTop();
+ var main=$('#main');main.innerHTML=viewSelecao();
+ main.classList.remove('view-enter');void main.offsetWidth;main.classList.add('view-enter');
+ var all=$('#sel-all');
+ if(all){
+  var list=rows(),sel=selSet();
+  var n=list.filter(function(r){return sel.has(String(r.id))}).length;
+  all.indeterminate=n>0&&n<list.length;
+ }
+ var ss=$('#sel-search');
+ if(ss)ss.addEventListener('input',function(e){
+  UI.selQuery=e.target.value;var pos=e.target.selectionStart;render();
+  var n2=$('#sel-search');if(n2){n2.focus();try{n2.setSelectionRange(pos,pos)}catch(_){}}
+ });
+};
+document.addEventListener('click',function(e){
+ var t=e.target;
+ var tog=t.closest&&t.closest('[data-sel-toggle]');
+ if(tog){
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  var k=tog.dataset.selToggle;
+  S.settings.sideCollapsed=S.settings.sideCollapsed||{};
+  S.settings.sideCollapsed[k]=!sideCollapsed(k,tog.dataset.def==='1');
+  save();renderSidebar();return;
+ }
+ var open=t.closest&&t.closest('[data-sel-open]');
+ if(open){
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  openSection(open.dataset.selOpen);return;
+ }
+ if(UI.view!=='selecao')return;
+ var rowOpen=t.closest&&t.closest('[data-sel-open-row]');
+ if(rowOpen){
+  e.preventDefault();e.stopPropagation();
+  if(isBases()){UI.baseId=rowOpen.dataset.selOpenRow;go('bases')}
+  else openPage(rowOpen.dataset.selOpenRow);
+  return;
+ }
+ var btn=t.closest&&t.closest('[data-sel]');
+ if(!btn||btn.disabled)return;
+ var act=btn.dataset.sel;
+ if(act==='delete'){
+  var n=selectedRows().length;if(!n)return;
+  e.preventDefault();e.stopPropagation();
+  showModal('<h2>Apagar selecionadas</h2><p>'+(isBases()
+   ?'Excluir '+n+' base(s)? Os itens ficam e passam a ficar sem base.'
+   :'Mover '+n+' página(s) para a lixeira? Você pode restaurar depois.')+'</p>'+
+   '<div class="factions"><button class="btn" data-action="close-modal">Cancelar</button>'+
+   '<button class="btn danger" data-sel="delete-confirm">'+icon('trash')+'Apagar</button></div>');
+ }else if(act==='delete-confirm'){
+  e.preventDefault();e.stopPropagation();closeModal();doDelete();
+ }else if(act==='favorite'){
+  e.preventDefault();e.stopPropagation();
+  var now=new Date().toISOString();
+  selectedRows().forEach(function(it){it.pinned=true;it.updatedAt=now});
+  afterChange('Favoritadas.');
+ }else if(act==='move'){
+  e.preventDefault();e.stopPropagation();
+  var select=$('#sel-move-base');if(!select)return;
+  var now2=new Date().toISOString();
+  selectedRows().forEach(function(it){it.baseId=select.value==='__none'?null:select.value;it.updatedAt=now2});
+  afterChange('Movidas.');
+ }
+},true);
+document.addEventListener('change',function(e){
+ if(UI.view!=='selecao')return;
+ var t=e.target;
+ if(t.id==='sel-all'){
+  var sel=selSet();
+  rows().forEach(function(r){if(t.checked)sel.add(String(r.id));else sel.delete(String(r.id))});
+  setSel(sel);render();return;
+ }
+ var chk=t.closest&&t.closest('[data-sel-check]');
+ if(chk){
+  var sel2=selSet();
+  if(chk.checked)sel2.add(String(chk.dataset.selCheck));else sel2.delete(String(chk.dataset.selCheck));
+  setSel(sel2);render();
+ }
+},true);
+try{render()}catch(e){}
+window.__selecao={openSection:openSection,viewSelecao:viewSelecao,doDelete:doDelete};
+})();
+</script>
+<script src="cloud.js?v=20261218-1530-selecao"></script>
 </body>
 </html>
