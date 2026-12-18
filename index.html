@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2330-cores-google">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2345-voltar-pagina">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2330-cores-google',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2345-voltar-pagina',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2330-cores-google"></script>
+<script src="config.js?v=20261218-2345-voltar-pagina"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -1613,7 +1613,7 @@ window.AppState={
   try{localStorage.setItem(storageKey(currentOwnerId),JSON.stringify(S))}catch(e){}
   currentOwnerId=next;
   S=loadStateFor(next);
-  try{UI.view='inicio';UI.pageId=null;UI.boardId=null;UI.theme=null;UI.history=[];UI.reviewSession=null}catch(e){}
+  try{UI.view='inicio';UI.pageId=null;UI.boardId=null;UI.theme=null;UI.history=[];UI.reviewSession=null;restoreNav()}catch(e){}
   ['#modal-root','#sheet-root'].forEach(sel=>{const el=$(sel);if(el)el.innerHTML=''});
   const menu=$('#menu');if(menu)menu.hidden=true;
   try{applyTheme()}catch(e){}
@@ -1629,6 +1629,44 @@ window.AppState={
 const UI={view:'inicio',pageId:null,boardId:null,theme:null,history:[],pagesFilter:'todas',pagesSearch:'',pagesFilterOpen:false,pagesBase:'',pagesStatus:'',pagesTag:'',pagesSort:'atualizadas',
  calCursor:new Date(),homeCalCursor:new Date(),tasksMode:null,baseId:null,baseView:'tabela',baseSearch:'',baseFilterOpen:false,baseStatus:'',baseSavedView:'',boardMode:'select',boardPan:{x:0,y:0},boardColor:'amarelo',
  graphSearch:'',trashSearch:'',boardZoom:1,boardConnect:null,boardSel:null,reviewSession:null,lastColor:localStorage.getItem('ca-last-color')||'azul'};
+/* Refresh volta para onde ela estava: a navegação atual (aba/página/base/
+   quadro/tema e o mês do calendário) fica guardada neste aparelho, por
+   conta, e é restaurada ao recarregar e ao entrar na conta. Link de
+   notificação (?page=/?task=/?event=) tem prioridade sobre o guardado. */
+const NAV_VIEWS=['inicio','notas','pagina','calendario','tarefas','bases','quadros','quadro','grafo','temas','tema','revisoes','config','caixa','lixeira'];
+function navKey(){return LS_KEY+':nav:'+(currentOwnerId?'user-'+currentOwnerId:'guest')}
+let lastNavSaved='';
+function persistNav(){try{
+ const v=UI.view==='sessao'?'revisoes':UI.view;if(!NAV_VIEWS.includes(v))return;
+ const rec={view:v,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme,baseId:UI.baseId,
+  baseView:UI.baseView,baseSavedView:UI.baseSavedView,tasksMode:UI.tasksMode,
+  calCursor:UI.calCursor?todayStr(UI.calCursor):null,
+  homeCalCursor:UI.homeCalCursor?todayStr(UI.homeCalCursor):null};
+ const json=JSON.stringify(rec),sig=navKey()+'|'+json;
+ if(sig===lastNavSaved)return;lastNavSaved=sig;
+ localStorage.setItem(navKey(),json);
+}catch(e){}}
+function restoreNav(){try{
+ const params=new URLSearchParams(location.search);
+ if(params.get('page')||params.get('task')||params.get('event'))return false;
+ const raw=localStorage.getItem(navKey());if(!raw)return false;
+ const rec=JSON.parse(raw);
+ if(!rec||!NAV_VIEWS.includes(rec.view))return false;
+ UI.view=rec.view;UI.pageId=rec.pageId!=null?rec.pageId:null;
+ UI.boardId=rec.boardId!=null?rec.boardId:null;UI.theme=rec.theme!=null?rec.theme:null;
+ UI.baseId=rec.baseId!=null?rec.baseId:null;
+ if(rec.baseView)UI.baseView=rec.baseView;
+ UI.baseSavedView=rec.baseSavedView||'';
+ if(rec.tasksMode)UI.tasksMode=rec.tasksMode;
+ const cc=parseDate(rec.calCursor);if(cc)UI.calCursor=cc;
+ const hc=parseDate(rec.homeCalCursor);if(hc)UI.homeCalCursor=hc;
+ if(UI.view==='pagina'&&UI.pageId==null)UI.view='notas';
+ if(UI.view==='quadro'&&UI.boardId==null)UI.view='quadros';
+ if(UI.view==='tema'&&!UI.theme)UI.view='temas';
+ UI.history=[];lastNavSaved='';
+ return true;
+}catch(e){return false}}
+restoreNav();
 const itemById=id=>S.items.find(i=>String(i.id)===String(id));
 const baseById=id=>S.bases.find(b=>String(b.id)===String(id));
 function itemStatus(it){return STATUS_LABEL[it.status]?it.status:'sem_status'}
@@ -2893,6 +2931,7 @@ function render(){
  else if(v==='caixa')html=viewInbox();
  else html=viewHome();
  const _main=$('#main'),_changed=window.__lastView!==v;window.__lastView=v;_main.innerHTML=html;if(_changed){_main.classList.remove('view-enter');void _main.offsetWidth;_main.classList.add('view-enter')}
+ persistNav();
  if(v==='grafo')requestAnimationFrame(initGraph);
  if(v==='quadro')initBoard();
  const ps=$('#pages-search');if(ps)ps.addEventListener('input',e=>{UI.pagesSearch=e.target.value;const pos=e.target.selectionStart;render();const n=$('#pages-search');n.focus();n.setSelectionRange(pos,pos)});
@@ -10818,6 +10857,6 @@ html[data-theme="dark"] .calpill.gcal:hover{filter:brightness(1.08)}
 .gcal-legend{display:inline-flex;align-items:center;gap:2px;color:var(--mut);margin-left:6px}
 .gcal-legend .gcal-dot{margin:0 4px 0 0}
 </style>
-<script src="cloud.js?v=20261218-2330-cores-google"></script>
+<script src="cloud.js?v=20261218-2345-voltar-pagina"></script>
 </body>
 </html>
