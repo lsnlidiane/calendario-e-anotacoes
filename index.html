@@ -5545,6 +5545,82 @@ body{font-size:15px}
  });
 })();
 </script>
-<script src="cloud.js?v=20261218-1155"></script>
+<style id="lidesigner-sidebar-toggle-1210">
+/* Botão recolher/expandir a barra lateral: sempre visível no topo,
+   inclusive com página aberta (o #topbar some na página, então o botão
+   é fixo e independente). Aberta: fica no canto da própria barra.
+   Recolhida: fica no canto superior esquerdo do conteúdo. */
+#side-toggle-btn{position:fixed;top:8px;left:calc(240px - 44px);z-index:145;width:32px;height:32px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:var(--mut);background:transparent;transition:left .22s var(--motion-ease,ease),background .15s ease,color .15s ease}
+#side-toggle-btn:hover{background:var(--hov);color:var(--tx)}
+#side-toggle-btn svg{width:17px;height:17px}
+body.side-closed #side-toggle-btn{left:8px}
+/* o botão do topo antigo duplicaria este */
+#topbar [data-action="toggle-sidebar"]{display:none!important}
+/* conteúdo acompanha com animação e expande ao recolher */
+#shell{transition:margin-left .22s var(--motion-ease,ease)}
+body[data-view="pagina"] #main{transition:left .22s var(--motion-ease,ease)}
+/* sem sobrepor breadcrumb/topo quando recolhida */
+body.side-closed #topbar{padding-left:52px}
+body.side-closed .breadcrumb{padding-left:44px}
+@media(max-width:900px){
+ #side-toggle-btn{left:8px;top:max(8px,env(safe-area-inset-top))}
+ body.side-open #side-toggle-btn{left:calc(min(84vw,300px) - 44px)}
+ #topbar{padding-left:52px}
+ body[data-view="pagina"] .breadcrumb{padding-left:44px}
+ body.side-open .breadcrumb{padding-left:8px}
+}
+@media(prefers-reduced-motion:reduce){#side-toggle-btn,#shell,body[data-view="pagina"] #main{transition:none}}
+</style>
+<script id="lidesigner-sidebar-toggle-js-1210">
+(function(){
+ const btn=document.createElement('button');
+ btn.id='side-toggle-btn';btn.type='button';
+ document.body.appendChild(btn);
+ const chevL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 6l-6 6 6 6M18 6l-6 6 6 6"/></svg>';
+ const chevR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 6l6 6-6 6M6 6l6 6-6 6"/></svg>';
+ const isMobile=()=>innerWidth<=900;
+ const isOpen=()=>isMobile()?document.body.classList.contains('side-open'):!document.body.classList.contains('side-closed');
+ function paint(){
+  const open=isOpen();
+  btn.innerHTML=open?chevL:chevR;
+  btn.title=(open?'Recolher menu':'Expandir menu')+' (Ctrl+\\)';
+  btn.setAttribute('aria-label',open?'Recolher menu lateral':'Expandir menu lateral');
+  btn.setAttribute('aria-expanded',String(open));
+ }
+ function setOpen(open,saveIt){
+  const sc=document.querySelector('#side-scrim');
+  if(isMobile()){
+   document.body.classList.toggle('side-open',open);
+   if(sc)sc.hidden=!open;
+  }else{
+   document.body.classList.toggle('side-closed',!open);
+   document.body.classList.remove('side-open');
+   if(sc)sc.hidden=true;
+   if(saveIt!==false&&typeof S!=='undefined'&&S.settings){S.settings.sidebarClosed=!open;if(typeof save==='function')save()}
+  }
+  paint();
+ }
+ function toggle(){setOpen(!isOpen())}
+ btn.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggle()});
+ /* qualquer outro botão de menu (barra inferior etc.) usa o mesmo caminho */
+ document.addEventListener('click',e=>{
+  const el=e.target.closest&&e.target.closest('[data-action="toggle-sidebar"]');
+  if(!el)return;
+  e.preventDefault();e.stopPropagation();toggle();
+ },true);
+ /* fechar a gaveta tocando fora também atualiza o botão */
+ const sc=document.querySelector('#side-scrim');
+ if(sc)sc.addEventListener('click',()=>setTimeout(paint,0));
+ document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key==='\\'){e.preventDefault();toggle()}
+ });
+ addEventListener('resize',paint);
+ /* estado salvo (desktop): restaura sem salvar de novo */
+ if(!isMobile()&&typeof S!=='undefined'&&S.settings&&S.settings.sidebarClosed)document.body.classList.add('side-closed');
+ paint();
+ window.__toggleSidebar=toggle;
+})();
+</script>
+<script src="cloud.js?v=20261218-1210"></script>
 </body>
 </html>
