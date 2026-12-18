@@ -1029,14 +1029,19 @@
       var hits = items.filter(function (c) { return c && c.kind === kind && c.googleId; });
       if (!hits.length || !Array.isArray(st[key])) return;
       st[key].forEach(function (row) {
-        var hit = hits.filter(function (c) {
+        var matches = hits.filter(function (c) {
           return (String(row.id) === String(c.localId) ||
             (c.clientMutationId && row._clientMutationId === c.clientMutationId) ||
             (c.operation === 'delete' && row.googleId &&
              row.googleId === c.googleId)) &&
             (c.operation === 'delete' ||
              googleHash(row, kind) === c.payloadHash);
-        })[0];
+        });
+        /* Lixeira só confirma com delete done: create/update done com o
+           mesmo hash (excluir sem editar) não confirma a exclusão. */
+        var hit = row.deletedAt
+          ? matches.filter(function (c) { return c.operation === 'delete'; })[0]
+          : (matches.filter(function (c) { return c.operation !== 'delete'; })[0] || matches[0]);
         if (!hit) return;
         if (hit.operation === 'delete') {
           /* Exclusão confirmada: fica na lixeira, mas deixa de ser
@@ -1823,23 +1828,57 @@
             persistGoogleRowPatch(kind, row.id, row._clientMutationId,
               { _googleAttempts: 0, _googleLastError: null, _googleNextAttemptAt: null }, syncOwnerId);
           }
+          function isAlreadyGone(err) {
+            return err && (err.code === 404 || err.code === 410 ||
+              /not[ _-]?found|already deleted/i.test(String(err.message || '')));
+          }
+          /* 404 numa lista/calendário só confirma ausência depois de
+             tentar todas: o id local pode ser placeholder e o item morar
+             em outra lista. 404/410 em todas = já apagado direto no
+             Google: confirma a exclusão, sem ressuscitar. */
+          function deleteAcross(urls) {
+            var chain = Promise.resolve(), gone = false;
+            urls.forEach(function (url) {
+              chain = chain.then(function () {
+                if (gone) return;
+                return gfetch(url, { method: 'DELETE' })
+                  .then(function () { gone = true; })
+                  .catch(function (err) { if (!isAlreadyGone(err)) throw err; });
+              });
+            });
+            return chain.then(function () { gone = true; });
+          }
           Object.keys(deletedEventIds).forEach(function (gid) {
             var ev = deletedEventIds[gid];
-            syncJobs.push(function () { return gfetch(CAL + '/calendars/' + encodeURIComponent(ev.calendarId || 'primary') + '/events/' + encodeURIComponent(gid), { method: 'DELETE' })
-              .then(function () { doneDeleteIds[gid] = 1; noteQueueSuccess(ev, 'event'); })
-              .catch(function (err) {
-                if (err.code === 404 || err.code === 410) { doneDeleteIds[gid] = 1; return; }
-                failedDeleteIds[gid] = 1; noteQueueFailure(ev, 'event', err);
-              }); });
+            var knownCal = gCals.filter(function (c) { return c.id === ev.calendarId; })[0];
+            var writableIds = gCals.filter(function (c) {
+              return c.writable !== false && (!c.accessRole || c.accessRole === 'owner' || c.accessRole === 'writer');
+            }).map(function (c) { return c.id; });
+            var calOrder = knownCal && writableIds.indexOf(knownCal.id) < 0
+              ? [knownCal.id]
+              : (writableIds.indexOf(ev.calendarId) >= 0
+                  ? [ev.calendarId].concat(writableIds.filter(function (id) { return id !== ev.calendarId; }))
+                  : writableIds);
+            if (!calOrder.length) calOrder = [ev.calendarId || 'primary'];
+            syncJobs.push(function () {
+              return deleteAcross(calOrder.map(function (cid) {
+                return CAL + '/calendars/' + encodeURIComponent(cid) + '/events/' + encodeURIComponent(gid);
+              })).then(function () { doneDeleteIds[gid] = 1; noteQueueSuccess(ev, 'event'); })
+              .catch(function (err) { failedDeleteIds[gid] = 1; noteQueueFailure(ev, 'event', err); });
+            });
           });
           Object.keys(deletedTaskIds).forEach(function (gid) {
             var tk = deletedTaskIds[gid];
-            syncJobs.push(function () { return gfetch(TASKS + '/lists/' + encodeURIComponent(tk.listId || (gLists[0] || {}).id || '') + '/tasks/' + encodeURIComponent(gid), { method: 'DELETE' })
-              .then(function () { doneDeleteIds[gid] = 1; noteQueueSuccess(tk, 'task'); })
-              .catch(function (err) {
-                if (err.code === 404 || err.code === 410) { doneDeleteIds[gid] = 1; return; }
-                failedDeleteIds[gid] = 1; noteQueueFailure(tk, 'task', err);
-              }); });
+            var listOrder = gLists.map(function (l) { return l.id; });
+            if (listOrder.indexOf(tk.listId) >= 0)
+              listOrder = [tk.listId].concat(listOrder.filter(function (id) { return id !== tk.listId; }));
+            if (!listOrder.length) listOrder = [tk.listId || ''];
+            syncJobs.push(function () {
+              return deleteAcross(listOrder.map(function (lid) {
+                return TASKS + '/lists/' + encodeURIComponent(lid) + '/tasks/' + encodeURIComponent(gid);
+              })).then(function () { doneDeleteIds[gid] = 1; noteQueueSuccess(tk, 'task'); })
+              .catch(function (err) { failedDeleteIds[gid] = 1; noteQueueFailure(tk, 'task', err); });
+            });
           });
           var localByGoogleTask = {}, localByGoogleEvent = {};
           (S.tasks || []).forEach(function (t) { if (t.googleId && !t.deletedAt) localByGoogleTask[t.googleId] = t; });

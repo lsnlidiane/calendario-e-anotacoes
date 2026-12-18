@@ -564,6 +564,7 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
     name: l.title || "Tarefas", source: "google",
   }));
 
+  const deletedGoogleIds = { events: new Set(), tasks: new Set() };
   const existingEvents = (state.events || []).filter((e) => e.googleId && !e.deletedAt);
   const eventByGoogle = new Map(existingEvents.map((e) => [e.googleId, e]));
   const nextCalendarCursors = clone(cursors.calendar || {});
@@ -615,6 +616,7 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
     }
     for (const raw of result.items) {
       if (raw.status === "cancelled") {
+        deletedGoogleIds.events.add(raw.id);
         eventSnapshot.delete(raw.id);
         continue;
       }
@@ -674,6 +676,7 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
     for (const raw of result.items) {
       if (raw.updated) maxUpdated = Math.max(maxUpdated, Date.parse(raw.updated) || 0);
       if (raw.deleted) {
+        deletedGoogleIds.tasks.add(raw.id);
         taskSnapshot.delete(raw.id);
         continue;
       }
@@ -703,6 +706,12 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
     events: Array.from(eventSnapshot.values()),
     tasks: Array.from(taskSnapshot.values()),
     cursors: { calendar: nextCalendarCursors, tasks: nextTaskCursors },
+    // Excluídos explicitamente no Google (deleted/cancelled no pull):
+    // confirma a tombstone local sem precisar de DELETE de novo.
+    deletedGoogleIds: {
+      events: Array.from(deletedGoogleIds.events),
+      tasks: Array.from(deletedGoogleIds.tasks),
+    },
     failures,
   };
 }
@@ -753,6 +762,33 @@ function coalesceDesired(desired) {
   const keepMutations = new Set(byMutation.values());
   return Array.from(byKey.values()).filter((i) =>
     i.operation !== "create" || !i.client_mutation_id || keepMutations.has(i));
+}
+// Tombstone cujo item o pull mostrou excluído no Google (apagado direto
+// lá, ex.: Google Tasks) está confirmado: sai da pendência e da fila,
+// sem ressuscitar. Ausência genérica no snapshot NÃO confirma (pull
+// incremental semeia linhas vivas); só o deleted/cancelled explícito.
+function confirmAbsentDeletes(state, pulled, now) {
+  const gone = pulled && pulled.deletedGoogleIds || {};
+  let changed = false;
+  for (const [key, ids] of [["tasks", gone.tasks], ["events", gone.events]]) {
+    const set = new Set(ids || []);
+    if (!set.size) continue;
+    for (const row of state[key] || []) {
+      if (row.deletedAt && row.googleId && set.has(row.googleId) &&
+          !row._googleDeleteConfirmedAt) {
+        row._googleDeleteConfirmedAt = now || Date.now();
+        row._googleUpload = "deleted";
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+function isAlreadyGone(err) {
+  const code = Number(err && (err.code || err.status) || 0);
+  if (code === 404 || code === 410) return true;
+  const msg = String(err && (err.googleMessage || err.message) || "");
+  return /not[ _-]?found|already deleted|resource has been deleted/i.test(msg);
 }
 function desiredOutbox(state) {
   const desired = [];
@@ -821,13 +857,19 @@ function applyCompletedToState(state, completed) {
     if (!items.length) continue;
     const rows = Array.isArray(state[key]) ? state[key] : [];
     for (const row of rows) {
-      const hit = items.find((c) =>
+      const matches = items.filter((c) =>
         (String(row.id) === String(c.localId) ||
          (c.clientMutationId && row._clientMutationId === c.clientMutationId) ||
          (c.operation === "delete" && row.googleId &&
           row.googleId === c.googleId)) &&
         (c.operation === "delete" ||
          googleHash(row, kind) === c.payloadHash));
+      // Linha na lixeira só é confirmada por delete done; create/update
+      // done com o mesmo hash (conteúdo não mudou ao excluir) NÃO confirma
+      // a exclusão — era a pendência eterna da última tarefa de teste.
+      const hit = row.deletedAt
+        ? matches.find((c) => c.operation === "delete")
+        : (matches.find((c) => c.operation !== "delete") || matches[0]);
       if (!hit) continue;
       if (hit.operation === "delete") {
         // Exclusão confirmada: a linha fica na lixeira, mas NÃO é mais
@@ -873,8 +915,16 @@ async function enqueueDesired(ctx, ownerId, desired, force) {
       "&kind=eq." + q(item.kind) + "&local_id=eq." + q(item.local_id) +
       "&order=created_at.asc&limit=20");
     const rows = Array.isArray(siblings) ? siblings : [];
+    // Done com o mesmo hash só confirma a MESMA operação. Excluir sem
+    // editar mantém o hash do create/update já done; pular o delete por
+    // isso prendia a exclusão como pendência para sempre, mesmo com o
+    // item já apagado direto no Google. Delete done do mesmo google_id
+    // confirma em qualquer hash.
     if (rows.some((r) => r.status === "done" &&
-        r.payload_hash === item.payload_hash)) continue;
+        ((item.operation !== "delete" &&
+          r.payload_hash === item.payload_hash) ||
+         (item.operation === "delete" && r.operation === "delete" &&
+          r.google_id === item.google_id)))) continue;
     let existing = null;
     if (item.operation === "create") {
       existing = rows.find((r) => r.operation === "create" &&
@@ -1081,28 +1131,56 @@ async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pull
           if (snap) Object.assign(snap, clone(row), { googleId, source: "google" });
         }
       } else if (job.operation === "delete") {
-        try {
-          if (job.kind === "task") {
-            // listId placeholder local geraria 404 tratado como "já
-            // apagado" sem apagar nada: só usa lista que existe no Google.
-            const listIds = new Set(pulled.taskLists.map((l) => l.id));
-            const listId = listIds.has(row.listId) ? row.listId
-              : (pulled.taskLists[0] || {}).id;
-            await googleFetch(ctx, accessToken,
-              TASKS + "/lists/" + q(listId) + "/tasks/" + q(googleId),
-              { method: "DELETE" }, refreshAccessToken);
-            pulled.tasks = pulled.tasks.filter((t) => t.googleId !== googleId);
-          } else {
-            const calendarId = writableCalendarId(pulled.calendars, row.calendarId) ||
-              row.calendarId || "primary";
-            await googleFetch(ctx, accessToken,
-              CAL + "/calendars/" + q(calendarId) +
-              "/events/" + q(googleId),
-              { method: "DELETE" }, refreshAccessToken);
-            pulled.events = pulled.events.filter((e) => e.googleId !== googleId);
+        // 404 numa lista/calendário só prova ausência DEPOIS de tentar
+        // todas as listas/calendários graváveis: listId/calendarId pode
+        // ser placeholder local e o item morar em outra lista — 404 na
+        // errada confirmava sem apagar (e o item sobrevivia no Google).
+        // 404/410/not-found em todas = já apagado lá: confirma a
+        // exclusão (done + _googleDeleteConfirmedAt), sem ressuscitar.
+        const tryDelete = async (urls) => {
+          let lastGone = null;
+          for (const url of urls) {
+            try {
+              await googleFetch(ctx, accessToken, url,
+                { method: "DELETE" }, refreshAccessToken);
+              return;
+            } catch (err) {
+              if (!isAlreadyGone(err)) throw err;
+              lastGone = err;
+            }
           }
-        } catch (err) {
-          if (![404, 410].includes(Number(err.code))) throw err;
+          if (!urls.length && lastGone) throw lastGone;
+        };
+        if (job.kind === "task") {
+          const listIds = pulled.taskLists.map((l) => l.id);
+          const ordered = listIds.includes(row.listId)
+            ? [row.listId].concat(listIds.filter((id) => id !== row.listId))
+            : listIds;
+          if (!ordered.length) {
+            const e = new Error("no_task_list"); e.code = "held"; throw e;
+          }
+          await tryDelete(ordered.map((listId) =>
+            TASKS + "/lists/" + q(listId) + "/tasks/" + q(googleId)));
+          pulled.tasks = pulled.tasks.filter((t) => t.googleId !== googleId);
+        } else {
+          const known = pulled.calendars.find((c) => c.id === row.calendarId);
+          const writable = pulled.calendars.filter(isWritableCalendar)
+            .map((c) => c.id);
+          // Calendário conhecido e somente leitura: só ele (403 = held,
+          // nunca confirma por 404 nos outros). Desconhecido/placeholder:
+          // tenta os graváveis, começando pelo escolhido/primário.
+          const first = writableCalendarId(pulled.calendars, row.calendarId);
+          const ordered = known && !isWritableCalendar(known)
+            ? [known.id]
+            : (first ? [first].concat(writable.filter((id) => id !== first))
+                     : writable);
+          if (!ordered.length) {
+            const e = new Error("no_writable_calendar"); e.code = "held";
+            e.googleMessage = "no_writable_calendar"; throw e;
+          }
+          await tryDelete(ordered.map((calendarId) =>
+            CAL + "/calendars/" + q(calendarId) + "/events/" + q(googleId)));
+          pulled.events = pulled.events.filter((e) => e.googleId !== googleId);
         }
       }
       await dbPatch(ctx, "google_outbox", { id: job.id }, {
@@ -1152,6 +1230,12 @@ function applyGoogleToState(state, pulled, outcomes, now) {
     if (!outcome.ok && job.operation === "delete") failedDelete.add(job.google_id);
     if (outcome.ok && job.operation === "delete") doneDelete.add(job.google_id);
   }
+  // Apagado direto no Google e visto no pull (deleted/cancelled):
+  // confirma a tombstone igual a um DELETE nosso bem-sucedido.
+  const pulledGone = pulled.deletedGoogleIds || {};
+  for (const gid of [].concat(pulledGone.tasks || [], pulledGone.events || [])) {
+    doneDelete.add(gid); failedDelete.delete(gid);
+  }
 
   function mergeKind(kind, snapshot) {
     const rows = kind === "task" ? next.tasks : next.events;
@@ -1188,9 +1272,9 @@ function applyGoogleToState(state, pulled, outcomes, now) {
           row._googleUpload = "deleted";
         }
         // Lixeira preservada: confirmada não é pendência; pendente não
-        // ressuscita. O snapshot nunca contém a tombstone (pull só semeia
-        // linhas vivas), então ausência no snapshot não confirma nada —
-        // quem confirma é o outbox done / completedItems.
+        // ressuscita. Ausência genérica no snapshot não confirma nada;
+        // quem confirma é o outbox done / completedItems / deleted
+        // explícito do pull (item apagado direto no Google).
         keep.push(row);
         seenGoogle.add(row.googleId);
         continue;
@@ -1382,6 +1466,7 @@ async function syncOwner(ctx, ownerId, opts) {
       tasks: syncState.task_cursors || {},
     };
     const pulled = await pullGoogle(ctx, accessToken, refresh, state, cursors);
+    confirmAbsentDeletes(state, pulled, ctx.now());
     await enqueueDesired(ctx, ownerId, desiredOutbox(state), !!opts.force);
     const processed = await processOutbox(ctx, ownerId, accessToken, refresh, pulled, state);
     const failures = pulled.failures.concat(processed.failures);
@@ -2067,6 +2152,8 @@ export const __test = {
   coalesceDesired,
   completedOutboxItems,
   applyCompletedToState,
+  confirmAbsentDeletes,
+  isAlreadyGone,
   exactAdoptionCandidate,
   partialAdoptionCandidate,
   processOutbox,
