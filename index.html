@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2130-acessos">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2145-dia-aberto">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2130-acessos',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2145-dia-aberto',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2130-acessos"></script>
+<script src="config.js?v=20261218-2145-dia-aberto"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -1779,7 +1779,10 @@ function addCapture(text,tags){text=String(text||'').trim();if(!text){toast('Esc
  const c={id:uid(),text,tags:all,createdAt:new Date().toISOString(),deletedAt:null};
  S.inbox=S.inbox||[];S.inbox.push(c);save();toast('Guardado na caixa de entrada.');return c}
 /* Detalhe do dia no calendário */
-function dayModal(dateStr){const d=parseDate(dateStr);if(!d)return;
+var daySheetState=null;
+function dayModal(dateStr,opts){opts=opts||{};const d=parseDate(dateStr);if(!d)return;
+ if(!opts.refresh||!daySheetState)daySheetState={date:dateStr,returnFocus:document.activeElement,child:false,confirm:null};
+ else{daySheetState.date=dateStr;daySheetState.child=false;daySheetState.confirm=null}
  const items=calItems(new Date(d.getFullYear(),d.getMonth(),d.getDate()),addDays(new Date(d.getFullYear(),d.getMonth(),d.getDate()),1))
   .filter(ci=>todayStr(ci.date)===dateStr);
  const rows=items.map(ci=>{let main='',mat=null;
@@ -1787,12 +1790,24 @@ function dayModal(dateStr){const d=parseDate(dateStr);if(!d)return;
   else if(ci.kind==='event'){main=eventRow(ci);mat=materiaForEvent(ci.ev)}
   else{main=noteRow(ci.item);mat=materiaForItem(ci.item)}
   return '<div>'+main+(mat?'<div style="margin:2px 0 8px 30px">'+materiaLinkHtml(mat)+'</div>':'')+'</div>'}).join('');
- showModal('<h2 class="capfirst">'+esc(fmtDate(dateStr))+'</h2>'+
+ showModal('<h2 class="capfirst" tabindex="-1" data-day-sheet="'+esc(dateStr)+'">'+esc(fmtDate(dateStr))+'</h2>'+
   (rows||'<p class="mut">Nada neste dia.</p>')+
   '<div class="factions"><button class="btn" data-action="new-page-menu" data-date="'+dateStr+'">'+icon('plus')+'Nota</button>'+
   '<button class="btn" data-action="new-task" data-date="'+dateStr+'">'+icon('plus')+'Tarefa</button>'+
   '<button class="btn" data-action="new-event" data-date="'+dateStr+'">'+icon('plus')+'Evento</button>'+
-  '<button class="btn" data-action="close-modal">Fechar</button></div>')}
+  '<button class="btn" data-action="close-modal">Fechar</button></div>',{daySheet:true,refresh:!!opts.refresh,returnFocus:daySheetState.returnFocus});
+ if(opts.refresh){const h=document.querySelector('#modal-root [data-day-sheet]');if(h)setTimeout(()=>h.focus(),30)}}
+function daySheetActive(){return !!(daySheetState&&(daySheetState.child||document.querySelector('#modal-root [data-day-sheet],#modal-root [data-day-confirm]')))}
+function refreshDaySheet(){if(!daySheetState)return false;render();dayModal(daySheetState.date,{refresh:true});return true}
+function dayConfirmDelete(kind,id){
+ const obj=kind==='event'?S.events.find(x=>String(x.id)===String(id)):kind==='task'?S.tasks.find(x=>String(x.id)===String(id)):itemById(id);
+ const title=(obj&&obj.title)||'Sem título';const label=kind==='event'?'evento':kind==='task'?'tarefa':'nota';
+ daySheetState.child=false;daySheetState.confirm={kind,id};
+ showModal('<h2 tabindex="-1" data-day-confirm>Apagar '+label+'</h2><p class="mut">Mover \u201c'+esc(title)+'\u201d para a lixeira? Você pode restaurar depois.</p>'+
+  '<div class="factions"><button class="btn" data-action="day-confirm-cancel">Cancelar</button>'+
+  '<button class="btn danger" data-action="day-confirm-delete" data-kind="'+kind+'" data-id="'+esc(id)+'">Apagar</button></div>',
+  {confirm:true,daySheet:true,refresh:true,returnFocus:daySheetState.returnFocus});
+ const c=document.querySelector('#modal-root [data-action="day-confirm-cancel"]');if(c)setTimeout(()=>c.focus(),30)}
 
 /* ============ Navegação ============ */
 function navOrder(){const o=S.settings.navOrder.filter(id=>NAVS[id]);Object.keys(NAVS).forEach(id=>{if(!o.includes(id))o.push(id)});return o}
@@ -1880,7 +1895,10 @@ function colorMenuHtml(kind,id){
 }
 /* ============ Modal ============ */
 let modalReturnFocus=null;
-function showModal(html,opts){opts=opts||{};modalReturnFocus=document.activeElement;
+function showModal(html,opts){opts=opts||{};
+ const _curDay=document.querySelector('#modal-root [data-day-sheet]');
+ if(daySheetState&&_curDay&&!opts.daySheet)daySheetState.child=true;
+ modalReturnFocus=opts.returnFocus||document.activeElement;
  /* Modal sempre acima de folhas (lixeira/config/caixa); confirmação acima de tudo */
  if(typeof closeMenu==='function')closeMenu();
  document.querySelectorAll('#csel-menu,#cdate-pop').forEach(el=>el.remove());
@@ -1890,8 +1908,12 @@ function showModal(html,opts){opts=opts||{};modalReturnFocus=document.activeElem
  /* Confirmação destrutiva: foco inicial no Cancelar (Enter não apaga sem querer) */
  const f=confirm?$('.modal [data-action="close-modal"],.modal button'):$('.modal input,.modal textarea,.modal select');
  if(f)setTimeout(()=>f.focus(),30)}
-function closeModal(){const root=$('#modal-root'),ov=root&&root.firstElementChild;if(!ov)return;if(ov.classList.contains('closing'))return;ov.classList.add('closing');
- const back=modalReturnFocus;modalReturnFocus=null;
+function closeModal(force){const root=$('#modal-root'),ov=root&&root.firstElementChild;if(!ov)return;if(ov.classList.contains('closing'))return;
+ if(!force&&daySheetState&&daySheetState.child){daySheetState.child=false;render();dayModal(daySheetState.date,{refresh:true});return}
+ const _isDay=!!ov.querySelector('[data-day-sheet],[data-day-confirm]');
+ ov.classList.add('closing');
+ const back=_isDay&&daySheetState?daySheetState.returnFocus:modalReturnFocus;modalReturnFocus=null;
+ if(_isDay)daySheetState=null;
  setTimeout(()=>{if(root.firstElementChild===ov)root.innerHTML='';
   if(back&&document.contains(back))back.focus()},155)}
 function field(id,label,inner){return '<div class="frow"><label for="'+id+'">'+esc(label)+'</label>'+inner+'</div>'}
@@ -2909,6 +2931,12 @@ document.addEventListener('click',e=>{
     mi('save-view','Salvar visualização','save'));break}
   case 'save-view':S.settings.viewSavedAt=new Date().toISOString();saveNow();closeMenu();toast('Visualização salva');if(UI.view==='config'||UI.view==='inicio')render();break;
   case 'close-modal':closeModal();break;
+  case 'day-confirm-cancel':refreshDaySheet();break;
+  case 'day-confirm-delete':{const kind=el.dataset.kind;
+   if(kind==='event'){const ev=S.events.find(x=>String(x.id)===String(id));if(ev)ev.deletedAt=new Date().toISOString()}
+   else if(kind==='task'){const t=S.tasks.find(x=>String(x.id)===String(id));if(t)t.deletedAt=new Date().toISOString()}
+   else{const it=itemById(id);if(it)it.deletedAt=new Date().toISOString()}
+   save();refreshDaySheet();toast(kind==='event'?'Evento movido para a lixeira.':kind==='task'?'Tarefa movida para a lixeira.':'Página movida para a lixeira.');break}
   /* Início */
   case 'sec-hide':S.settings.homeSections.hidden=[...new Set([...(S.settings.homeSections.hidden||[]),id])];save();render();break;
   case 'sec-show':S.settings.homeSections.hidden=(S.settings.homeSections.hidden||[]).filter(x=>x!==id);save();render();break;
@@ -2951,8 +2979,8 @@ document.addEventListener('click',e=>{
   case 'toggle-pin':{const it=itemById(id);it.pinned=!it.pinned;save();closeMenu();render();break}
   case 'duplicate-page':{const it=itemById(id);const copy=JSON.parse(JSON.stringify(it));
    copy.id=uid();copy.title=(it.title||'Sem título')+' (cópia)';copy.blocks.forEach(b=>b.id=uid());
-   copy.deletedAt=null;copy.createdAt=copy.updatedAt=new Date().toISOString();S.items.push(copy);save();closeMenu();render();toast('Página duplicada.');break}
-  case 'delete-page':closeMenu();confirmModal('Mover para a lixeira','Mover "'+((itemById(id)||{}).title||'Sem título')+'" para a lixeira? Você pode restaurar depois.','confirm-delete-page','data-id="'+id+'"');break;
+   copy.deletedAt=null;copy.createdAt=copy.updatedAt=new Date().toISOString();S.items.push(copy);save();closeMenu();if(daySheetActive())refreshDaySheet();else render();toast('Página duplicada.');break}
+  case 'delete-page':closeMenu();if(daySheetActive()){dayConfirmDelete('page',id);break}confirmModal('Mover para a lixeira','Mover "'+((itemById(id)||{}).title||'Sem título')+'" para a lixeira? Você pode restaurar depois.','confirm-delete-page','data-id="'+id+'"');break;
   case 'confirm-delete-page':{const it=itemById(id);if(it)it.deletedAt=new Date().toISOString();
    save();closeModal();if(UI.pageId===id)go('notas',{replace:true});else render();toast('Página movida para a lixeira.');break}
   case 'set-color':{const kind=el.dataset.kind,mode=el.dataset.mode,color=el.dataset.color;
@@ -3041,7 +3069,7 @@ document.addEventListener('click',e=>{
     location:$('#ev-loc').value.trim(),description:$('#ev-desc').value,reminders:readReminders()};
    if(id){const _ev=S.events.find(x=>x.id===id);Object.assign(_ev,data);if(_ev&&!_ev.googleId&&!isMirrorLocal(_ev,'event')&&_ev._origin!=='import'&&_ev._googleUpload==='held-unknown-origin')markLocalCreate(_ev)}else S.events.push(markLocalCreate(Object.assign({id:uid()},data)));
    save();closeModal();render();toast('Salvando evento…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
-  case 'delete-event':{const ev=S.events.find(x=>x.id===id);if(ev)ev.deletedAt=new Date().toISOString();save();closeModal();render();toast('Evento movido para a lixeira.');break}
+  case 'delete-event':{if(daySheetActive()){dayConfirmDelete('event',id);break}const ev=S.events.find(x=>x.id===id);if(ev)ev.deletedAt=new Date().toISOString();save();closeModal();render();toast('Evento movido para a lixeira.');break}
   case 'new-task':closeMenu();taskModal(el.dataset.kanban?{kanban:el.dataset.kanban}:null,el.dataset.date);break;
   case 'edit-task':taskModal(S.tasks.find(x=>x.id===id));break;
   case 'save-task':{const kanban=$('#tk-kanban').value;
@@ -3050,7 +3078,7 @@ document.addEventListener('click',e=>{
    if(id){const _tk=S.tasks.find(x=>x.id===id);Object.assign(_tk,data);if(_tk&&!_tk.googleId&&!isMirrorLocal(_tk,'task')&&_tk._origin!=='import'&&_tk._googleUpload==='held-unknown-origin')markLocalCreate(_tk)}
    else S.tasks.push(markLocalCreate(Object.assign({id:uid(),parentId:null},data)));
    save();closeModal();render();toast('Salvando tarefa…');if(window.GoogleAPI)GoogleAPI.syncNow({fromSave:true}).catch(()=>{});break}
-  case 'delete-task':{const t=S.tasks.find(x=>x.id===id);if(t)t.deletedAt=new Date().toISOString();save();closeModal();render();toast('Tarefa movida para a lixeira.');break}
+  case 'delete-task':{if(daySheetActive()){dayConfirmDelete('task',id);break}const t=S.tasks.find(x=>x.id===id);if(t)t.deletedAt=new Date().toISOString();save();closeModal();render();toast('Tarefa movida para a lixeira.');break}
   case 'toggle-task':e.stopPropagation();{const t=S.tasks.find(x=>String(x.id)===String(id));if(!t)break;
    t.status=t.status==='completed'?'needsAction':'completed';
    t.kanban=t.status==='completed'?'concluido':'a_fazer';t.done=t.status==='completed';t.updatedAt=new Date().toISOString();save();render();
@@ -5502,9 +5530,9 @@ document.addEventListener('click',e=>{
  if(a==='review-rename'){const s=S.reviews.sets.find(v=>String(v.id)===String(id));if(!s)return;const n=prompt('Nome do conjunto',s.title||'');if(n&&n.trim()){s.title=n.trim();save();render()}}
  else if(a==='review-duplicate'){const s=S.reviews.sets.find(v=>String(v.id)===String(id));if(!s)return;const c=JSON.parse(JSON.stringify(s));c.id=uid();c.title=(s.title||'Revisão')+' (cópia)';S.reviews.sets.push(c);save();render();toast('Conjunto duplicado.')}
  else if(a==='review-delete'){confirmModal('Apagar revisão','Apagar este conjunto de revisão? As questões dele somem.','review-delete-confirm9','data-id="'+esc(id)+'"')}
- else if(a==='task-duplicate'){const t=S.tasks.find(v=>String(v.id)===String(id));if(!t)return;const c=cloneFresh(t);c.title=(t.title||'Tarefa')+' (cópia)';c.status='needsAction';S.tasks.push(c);save();render();toast('Tarefa duplicada.')}
+ else if(a==='task-duplicate'){const t=S.tasks.find(v=>String(v.id)===String(id));if(!t)return;const c=cloneFresh(t);c.title=(t.title||'Tarefa')+' (cópia)';c.status='needsAction';S.tasks.push(c);save();if(daySheetActive())refreshDaySheet();else render();toast('Tarefa duplicada.')}
  else if(a==='event-open'){const ev=S.events.find(v=>String(v.id)===String(id));if(ev)eventModal(ev)}
- else if(a==='event-duplicate'){const ev=S.events.find(v=>String(v.id)===String(id));if(!ev)return;const c=cloneFresh(ev);c.title=(ev.title||'Evento')+' (cópia)';delete c.recurrence;delete c.googleRecurrence;S.events.push(c);save();render();toast('Evento duplicado.')}
+ else if(a==='event-duplicate'){const ev=S.events.find(v=>String(v.id)===String(id));if(!ev)return;const c=cloneFresh(ev);c.title=(ev.title||'Evento')+' (cópia)';delete c.recurrence;delete c.googleRecurrence;S.events.push(c);save();if(daySheetActive())refreshDaySheet();else render();toast('Evento duplicado.')}
  else if(a==='board-rename'){const b=S.boards.find(v=>String(v.id)===String(id));if(!b)return;const n=prompt('Nome do quadro',b.name||'');if(n&&n.trim()){b.name=n.trim();b.updatedAt=new Date().toISOString();save();render()}}
  else if(a==='board-duplicate'){const b=S.boards.find(v=>String(v.id)===String(id));if(!b)return;const c=JSON.parse(JSON.stringify(b));c.id=uid();c.name=(b.name||'Quadro')+' (cópia)';c.updatedAt=new Date().toISOString();S.boards.push(c);save();render();toast('Quadro duplicado.')}
 },true);
@@ -9894,6 +9922,6 @@ try{migrate()}catch(e){}
  try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-2130-acessos"></script>
+<script src="cloud.js?v=20261218-2145-dia-aberto"></script>
 </body>
 </html>
