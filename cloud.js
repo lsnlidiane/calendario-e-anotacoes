@@ -1767,6 +1767,7 @@
     var allDay = e.allDay != null ? !!e.allDay : !(e.startTime || e.time);
     var body = { summary: e.title || 'Sem título', description: e.description || e.notes || '',
       location: e.location || undefined,
+      colorId: /^[1-9]$|^1[01]$/.test(String(e.googleColorId || '')) ? String(e.googleColorId) : undefined,
       reminders: (function () { /* Google: máx. 5 overrides, minutes 0..40320 */
         var seen = {}, overrides = [];
         (Array.isArray(e.reminders) ? e.reminders : []).forEach(function (r) {
@@ -1833,7 +1834,7 @@
         ? e.reminders.overrides.map(function (o) { return { method: o.method, minutes: o.minutes }; }) : [],
       /* singleEvents=true já expande recorrências; guardar a regra à parte */
       recurrence: null, googleRecurrence: e.recurrence || null,
-      recurringEventId: e.recurringEventId || null, source: 'google' };
+      recurringEventId: e.recurringEventId || null, googleColorId: e.colorId || null, source: 'google' };
   }
   function mapGoogleTask(t, list) {
     var done = t.status === 'completed';
@@ -1916,7 +1917,7 @@
         var lists = r[1] || [];
         var gCals = cals.map(function (c) {
           return { id: c.id, googleId: c.id, name: c.summary || 'Calendário', title: c.summary || 'Calendário',
-            color: c.backgroundColor || null, primary: !!c.primary, selected: c.selected !== false, source: 'google',
+            color: c.backgroundColor || null, foregroundColor: c.foregroundColor || null, primary: !!c.primary, selected: c.selected !== false, source: 'google',
             accessRole: c.accessRole || null, writable: c.accessRole === 'owner' || c.accessRole === 'writer' };
         });
         var gLists = lists.map(function (l) { return { id: l.id, googleId: l.id, title: l.title || 'Tarefas', name: l.title || 'Tarefas', source: 'google' }; });
@@ -1938,7 +1939,7 @@
         function readCalendar(c) {
           var cursor = cursors.calendars[c.id] || {};
           var freshWindow = cursor.syncToken && cursor.windowEnd > nowMs + 60 * 864e5 &&
-            cursor.fullSyncAt > nowMs - 30 * 864e5;
+            cursor.fullSyncAt > nowMs - 30 * 864e5 && cursor.colorSchema === 1;
           function full() {
             return gfetchAllMeta(CAL + '/calendars/' + encodeURIComponent(c.id) +
               '/events?singleEvents=true&showDeleted=true&maxResults=250&timeMin=' +
@@ -1946,7 +1947,7 @@
               .then(function (res) {
                 cursors.calendars[c.id] = { syncToken: res.nextSyncToken || null,
                   windowStart: nowMs - 30 * 864e5, windowEnd: nowMs + 370 * 864e5,
-                  fullSyncAt: nowMs, lastSyncAt: nowMs };
+                  fullSyncAt: nowMs, lastSyncAt: nowMs, colorSchema: 1 };
                 return res.items.filter(function (e) { return e.status !== 'cancelled'; })
                   .map(function (e) { return mapGoogleEvent(e, c); });
               });
@@ -2630,7 +2631,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261218-2300-selecao-rapida'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261218-2330-cores-google'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

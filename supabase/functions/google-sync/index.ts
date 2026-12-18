@@ -472,6 +472,8 @@ function eventToGoogle(e) {
     summary: e.title || "Sem título",
     description: e.description || e.notes || "",
     location: e.location || undefined,
+    colorId: /^[1-9]$|^1[01]$/.test(String(e.googleColorId || ""))
+      ? String(e.googleColorId) : undefined,
     reminders: (() => {
       // Google aceita no máx. 5 overrides, minutes entre 0 e 40320 (4 semanas).
       const seen = new Set(); const overrides = [];
@@ -558,7 +560,7 @@ function mapGoogleEvent(e, cal) {
     reminders: e.reminders && e.reminders.overrides
       ? e.reminders.overrides.map((o) => ({ method: o.method, minutes: o.minutes })) : [],
     recurrence: null, googleRecurrence: e.recurrence || null,
-    recurringEventId: e.recurringEventId || null,
+    recurringEventId: e.recurringEventId || null, googleColorId: e.colorId || null,
     _googleUpdatedAt: e.updated || null, source: "google", _googleUpload: "uploaded",
   };
 }
@@ -590,6 +592,7 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
   const gCals = cals.map((c) => ({
     id: c.id, googleId: c.id, name: c.summary || "Calendário",
     title: c.summary || "Calendário", color: c.backgroundColor || null,
+    foregroundColor: c.foregroundColor || null,
     primary: !!c.primary, selected: c.selected !== false, source: "google",
     accessRole: c.accessRole || null,
     writable: c.accessRole === "owner" || c.accessRole === "writer",
@@ -608,7 +611,8 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
   for (const cal of cals) {
     const cursor = nextCalendarCursors[cal.id] || {};
     const windowFresh = cursor.windowEnd && Date.parse(cursor.windowEnd) > now + 60 * 864e5 &&
-      cursor.fullSyncAt && now - cursor.fullSyncAt < 30 * 864e5;
+      cursor.fullSyncAt && now - cursor.fullSyncAt < 30 * 864e5 &&
+      cursor.colorSchema === 1;
     let incremental = !!(cursor.syncToken && windowFresh);
     let result = null;
     const fullUrl = () => {
@@ -671,7 +675,7 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
       windowStart: result.windowStart || cursor.windowStart || null,
       windowEnd: result.windowEnd || cursor.windowEnd || null,
       fullSyncAt: incremental ? cursor.fullSyncAt : now,
-      lastSyncAt: now,
+      lastSyncAt: now, colorSchema: 1,
     };
   }
   // Calendário removido/descompartilhado: sai do espelho, sem tocar locais.
@@ -757,6 +761,7 @@ function preserveLocalExtras(mapped, old) {
   // servidor apagava esses campos, o cliente reaplicava a cópia local no
   // merge e empurrava de volta — ciclo settings/revisão sem fim.
   for (const k of Object.keys(old)) {
+    if (k === "googleColorId" || k === "googleColor") continue;
     if (mapped[k] === undefined || mapped[k] === null || mapped[k] === "" ||
         (Array.isArray(mapped[k]) && !mapped[k].length &&
          Array.isArray(old[k]) && old[k].length)) {
