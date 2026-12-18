@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2030-estudos-limpo3">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2045-estudos-limpo4">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2030-estudos-limpo3',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2045-estudos-limpo4',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2030-estudos-limpo3"></script>
+<script src="config.js?v=20261218-2045-estudos-limpo4"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -9511,6 +9511,128 @@ window.LiDesignerEstudosLimpo3={migrate:migrate,counts:counts,cleanDom:cleanDom}
 try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-2030-estudos-limpo3"></script>
+
+<script id="lidesigner-estudos-limpo4">
+(function(){
+'use strict';
+/* Estudos limpo de verdade: a página fica só com a réplica do Notion
+   (colunas Matérias/ElevenReader/Drive, botões+Configurações e a base
+   inline Nova fonte de dados). Blocos de modelo que vieram da página
+   duplicada (Matéria/Material/Próximos eventos/Roteiro/Resumo/Revisão/
+   Dúvidas/@taltal) saem da página, mas nada é apagado: vão para a
+   subpágina "Estudos — blocos antigos". Roda uma vez por conta; depois
+   só volta a agir se a assinatura da poluição reaparecer (merge antigo),
+   para não mover blocos novos que ela escrever na página. */
+var MARKERS=['materia:','material e links','proximos eventos','roteiro',
+ 'resumo com minhas palavras','duvidas','@taltal','livro / apostila',
+ 'topico 1','revisar amanha','fazer exercicios'];
+function key(t){var x=String(t==null?'':t).replace(/<[^>]+>/g,' ');
+ x=x.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,' ');
+ return normTxt(x).replace(/[\u2014\u2013-]/g,' ').replace(/\s+/g,' ').trim();}
+function live(){return (S.items||[]).filter(function(i){return !isDeleted(i)})}
+function textOf(v){return String(v||'').replace(/<[^>]+>/g,'').trim()}
+function blockText(b){
+ if(!b||typeof b!=='object')return '';
+ var parts=[textOf(b.text),textOf(b.text2),textOf(b.label),textOf(b.title)];
+ ['cols','children','blocks'].forEach(function(f){
+  if(Array.isArray(b[f]))b[f].forEach(function(col){
+   var kids=Array.isArray(col)?col:(col&&col.children)||[col];
+   kids.forEach(function(c){parts.push(blockText(c))});
+  });
+ });
+ return parts.filter(Boolean).join(' ');
+}
+function hasContent(b){
+ if(!b||typeof b!=='object')return false;
+ if(blockText(b)||b.url)return true;
+ if(b.refId||b.baseId||(Array.isArray(b.pageIds)&&b.pageIds.length))return true;
+ return ['cols','children','blocks'].some(function(f){
+  return Array.isArray(b[f])&&b[f].length>0});
+}
+function isReplica(b){return b&&b.replicaKey==='estudos-v1'}
+function migrate(){
+ if(!S||!Array.isArray(S.items)||!Array.isArray(S.bases))return false;
+ S.settings=S.settings||{};
+ var estudos=live().filter(function(i){return key(i.title)==='estudos'&&!i.baseId})
+  .sort(function(a,b){
+   var ra=(a.blocks||[]).some(isReplica)?0:1,rb=(b.blocks||[]).some(isReplica)?0:1;
+   return ra-rb})[0];
+ if(!estudos)return false;
+ var blocks=estudos.blocks||[];
+ var replica=blocks.filter(isReplica);
+ if(replica.length<2)return false; /* espera a réplica existir */
+ var moved=blocks.filter(function(b){return !isReplica(b)&&hasContent(b)});
+ var joined=moved.map(blockText).join(' \n ');
+ var hits=MARKERS.filter(function(m){return key(joined).indexOf(m)>=0}).length;
+ if(S.settings.estudosLimpo4V1&&hits<3)return false;
+ if(!moved.length&&!textOf(estudos.body)){
+  if(!S.settings.estudosLimpo4V1){
+   S.settings.estudosLimpo4V1=new Date().toISOString();
+   try{saveNow('local')}catch(e){try{save()}catch(e2){}}
+  }
+  return false;
+ }
+ var now=new Date().toISOString();
+ /* Ordem da réplica: colunas, colunas, base inline. */
+ var cols=replica.filter(function(b){return b.type==='notion-cols'}).slice(0,2);
+ var base=replica.filter(function(b){return b.type==='base'}).slice(0,1);
+ var keep=cols.concat(base);
+ var extraReplica=replica.filter(function(b){return keep.indexOf(b)<0&&hasContent(b)});
+ moved=moved.concat(extraReplica);
+ var archive=live().find(function(i){
+  return key(i.title)==='estudos blocos antigos'&&!i.baseId});
+ if(!archive){
+  archive=newItem({title:'Estudos — blocos antigos',parentId:estudos.id,blocks:[]});
+ }
+ if(String(archive.parentId)!==String(estudos.id))archive.parentId=estudos.id;
+ archive.blocks=archive.blocks||[];
+ var seen={};
+ archive.blocks.forEach(function(b){if(b&&b.id)seen[String(b.id)]=true});
+ if(textOf(estudos.body)){
+  archive.blocks.push({id:uid(),type:'text',text:estudos.body});
+  estudos.body='';
+ }
+ moved.forEach(function(b){
+  if(b.id&&seen[String(b.id)])return;
+  archive.blocks.push(b);
+  if(b.id)seen[String(b.id)]=true;
+ });
+ estudos.blocks=keep;
+ estudos.updatedAt=now;archive.updatedAt=now;
+ S.settings.estudosLimpo4V1=now;S.settings.updatedAt=now;
+ try{saveNow('local')}catch(e){try{save()}catch(e2){}}
+ return true;
+}
+function counts(){
+ var estudos=live().find(function(i){return key(i.title)==='estudos'&&!i.baseId});
+ var archive=live().find(function(i){return key(i.title)==='estudos blocos antigos'});
+ return{estudosBlocks:estudos?(estudos.blocks||[]).length:0,
+  replica:estudos?(estudos.blocks||[]).filter(isReplica).length:0,
+  archiveBlocks:archive?(archive.blocks||[]).length:0};
+}
+var rendering=false;
+var _renderLimpo4=render;
+render=function(){
+ if(rendering){_renderLimpo4();return}
+ rendering=true;
+ try{
+  migrate();
+  _renderLimpo4();
+  if(migrate())_renderLimpo4();
+ }finally{rendering=false}
+};
+if(window.AppState){
+ var _setStateLimpo4=window.AppState.setState;
+ window.AppState.setState=function(st,opts){
+  var r=_setStateLimpo4(st,opts);
+  try{if(migrate())render()}catch(e){}
+  return r;
+ };
+}
+window.LiDesignerEstudosLimpo4={migrate:migrate,counts:counts};
+try{migrate()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-2045-estudos-limpo4"></script>
 </body>
 </html>
