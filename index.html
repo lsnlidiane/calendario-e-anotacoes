@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2355-cores-clarinhas">
+<link rel="manifest" href="manifest.webmanifest?v=20261219-0010-escolher-agenda">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2355-cores-clarinhas',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261219-0010-escolher-agenda',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2355-cores-clarinhas"></script>
+<script src="config.js?v=20261219-0010-escolher-agenda"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -1520,7 +1520,7 @@ function rich(text){
 function plainText(s){return String(s==null?'':s).replace(/<[^>]+>/g,'').replace(/\[\[([^\]]+)\]\]/g,'$1')}
 /* ============ Estado ============ */
 function emptyState(){return{version:2,exportedAt:null,bases:[],items:[],relations:[],boards:[],
- settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,showTasks:true,showEvents:true,showCalendars:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{},sideCollapsed:{}},
+ settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},hiddenCalendars:[],calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,showTasks:true,showEvents:true,showCalendars:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{},sideCollapsed:{}},
  reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],
  calendars:[{id:'cal-padrao',name:'Pessoal',color:'azul'}],events:[],
  taskLists:[{id:'lista-padrao',title:'Tarefas'}],tasks:[]}}
@@ -1542,6 +1542,7 @@ function normalize(st){
  if(!st.settings.tasksMode)st.settings.tasksMode='lista';
  if(!st.settings.baseViews||typeof st.settings.baseViews!=='object')st.settings.baseViews={};
  if(!st.settings.sideCollapsed||typeof st.settings.sideCollapsed!=='object')st.settings.sideCollapsed={};
+ if(!Array.isArray(st.settings.hiddenCalendars))st.settings.hiddenCalendars=[];
  if(!Array.isArray(st.settings.navOrder)||!st.settings.navOrder.length)st.settings.navOrder=e.settings.navOrder;
  if(!Array.isArray(st.settings.navPinned))st.settings.navPinned=e.settings.navPinned;
  st.reviews=Object.assign({sets:[],cards:[],attempts:[],topics:[]},st.reviews||{});
@@ -2025,9 +2026,11 @@ function dedupeEventsForDisplay(evs){
   out.push(ev)});
  return out;
 }
+function hiddenCalendarIds(){return new Set((S.settings.hiddenCalendars||[]).map(String))}
+function calendarVisible(id){return !hiddenCalendarIds().has(String(id))}
 function calItems(from,to,show){
- show=show||S.settings.calendarShow;const out=[];
- if(show.events!==false)dedupeEventsForDisplay(liveEvents()).forEach(ev=>expandEvent(ev,from,to).forEach(e=>out.push({kind:'event',id:e.id,title:e.title||'Evento',date:e._start,allDay:e.allDay,ev:e})));
+ show=show||S.settings.calendarShow;const out=[];const hiddenCals=hiddenCalendarIds();
+ if(show.events!==false)dedupeEventsForDisplay(liveEvents()).filter(ev=>!hiddenCals.has(String(ev.calendarId))).forEach(ev=>expandEvent(ev,from,to).forEach(e=>out.push({kind:'event',id:e.id,title:e.title||'Evento',date:e._start,allDay:e.allDay,ev:e})));
  if(show.tasks!==false)liveTasks().forEach(t=>{const d=parseDate(t.due);if(d&&d>=from&&d<=to){const dt=t.time?parseDate(String(t.due).slice(0,10)+'T'+t.time):d;out.push({kind:'task',id:t.id,title:t.title||'Tarefa',date:dt||d,task:t})}});
  if(show.notes!==false)liveItems().forEach(it=>{const d=parseDate(itemDate(it));if(d&&d>=from&&d<=to)out.push({kind:'note',id:it.id,title:it.title||'Sem título',date:d,item:it})});
  return out.sort((a,b)=>a.date-b.date);
@@ -2383,7 +2386,9 @@ function viewCalendar(){
   '<span class="spacer"></span><span class="seg seg-icons">'+[['mes','Mês','cal'],['semana','Semana','week'],['3dias','3 dias','columns'],['dia','Dia','clock']].map(x=>'<button class="'+(v===x[0]?'on':'')+'" data-action="cal-view" data-view="'+x[0]+'" title="'+x[1]+'" aria-label="'+x[1]+'">'+icon(x[2])+'</button>').join('')+'</span></div>'+
    '<div class="row wrap small" style="margin-bottom:12px">'+
   [['events','Eventos','cal'],['tasks','Tarefas','task'],['notes','Anotações','note']].map(x=>'<label class="icon-toggle" title="Mostrar '+x[1].toLowerCase()+'" aria-label="Mostrar '+x[1].toLowerCase()+'"><input type="checkbox" data-change="cal-show" data-key="'+x[0]+'" '+(show[x[0]]!==false?'checked':'')+'>'+icon(x[2])+'</label>').join('')+
-  (S.calendars||[]).filter(c=>calendarColors(c)).map(c=>'<span class="gcal-legend"><span class="gcal-dot" style="background:'+calendarColors(c)[1]+'"></span>'+esc(c.name||'Calendário')+'</span>').join('')+'</div>'+
+  (S.calendars||[]).filter(c=>calendarColors(c)).map(c=>{const on=calendarVisible(c.id);const cor=calendarColors(c)[1];
+   return '<button type="button" class="gcal-legend'+(on?'':' off')+'" data-action="cal-toggle" data-id="'+esc(c.id)+'" aria-pressed="'+on+'" title="'+(on?'Ocultar':'Mostrar')+' '+esc(c.name||'Calendário')+'"><span class="gcal-dot" style="'+(on?'background:'+cor:'background:transparent;border:2px solid '+cor)+'"></span>'+esc(c.name||'Calendário')+'</button>'}).join('')+
+  ((S.settings.hiddenCalendars||[]).length?'<button type="button" class="gcal-legend gcal-all" data-action="cal-show-all" title="Mostrar todas as agendas">mostrar todas</button>':'')+'</div>'+
   '<div class="calwrap">'+calGridHtml(UI.calCursor,v,false)+'</div>'+
   '<p class="small mut" style="margin-top:12px">Clique em um dia para criar nota, tarefa ou evento. Clique em um item para editar.</p>';
 }
@@ -3104,6 +3109,10 @@ document.addEventListener('click',e=>{
   case 'prop-relation-clear':{const it=itemById(el.dataset.item);it.props[el.dataset.key]=[];save();render();break}
   /* Calendário / tarefas */
   case 'cal-view':S.settings.calendarView=el.dataset.view;save();render();break;
+  case 'cal-toggle':{const hid=new Set((S.settings.hiddenCalendars||[]).map(String));
+   if(hid.has(String(id)))hid.delete(String(id));else hid.add(String(id));
+   S.settings.hiddenCalendars=[...hid];save();render();break}
+  case 'cal-show-all':S.settings.hiddenCalendars=[];save();render();break;
   case 'cal-today':UI.calCursor=new Date();render();break;
   case 'cal-nav':{const d=Number(el.dataset.dir),v=S.settings.calendarView;
    UI.calCursor=v==='mes'?new Date(UI.calCursor.getFullYear(),UI.calCursor.getMonth()+d,1):addDays(UI.calCursor,d*(v==='dia'?1:v==='3dias'?3:7));render();break}
@@ -10866,7 +10875,12 @@ html[data-theme="dark"] .calpill.gcal:hover{filter:brightness(1.08)}
 .gcal-dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;margin:0 6px;vertical-align:-1px}
 .gcal-legend{display:inline-flex;align-items:center;gap:2px;color:var(--mut);margin-left:6px}
 .gcal-legend .gcal-dot{margin:0 4px 0 0}
+button.gcal-legend{cursor:pointer;padding:3px 7px;border-radius:999px;font:inherit}
+button.gcal-legend:hover{background:var(--hov);color:var(--tx)}
+button.gcal-legend.off{opacity:.5}
+button.gcal-legend .gcal-dot{box-sizing:border-box}
+button.gcal-all{text-decoration:underline;text-underline-offset:2px}
 </style>
-<script src="cloud.js?v=20261218-2355-cores-clarinhas"></script>
+<script src="cloud.js?v=20261219-0010-escolher-agenda"></script>
 </body>
 </html>
