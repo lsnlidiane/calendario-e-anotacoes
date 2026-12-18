@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-1930-recuperacao-estudos">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-1945-estudos-limpo">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1930-recuperacao-estudos',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-1945-estudos-limpo',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-1930-recuperacao-estudos"></script>
+<script src="config.js?v=20261218-1945-estudos-limpo"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -9118,6 +9118,77 @@ window.LiDesignerRecuperacaoEstudos={migrate:migrate,counts:counts};
 try{migrate()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1930-recuperacao-estudos"></script>
+<style id="lidesigner-estudos-limpo-css">
+/* Estudos limpo: uma experiência só, sem hub/explicação/contador */
+.estudos-hub,.hub-details,.base-explain,.graph-legend{display:none!important}
+#sidebar .count,#sidebar .badge,.base-count,.conn-count{display:none!important}
+body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px;margin-inline:auto}
+.doc{font-size:16px;line-height:1.5;color:var(--tx)}
+.doc[style*="font-size:14px"]{font-size:14px!important}
+.ncols{display:grid;gap:24px;margin:6px 0 14px}
+.ncol{display:flex;flex-direction:column;gap:2px;align-items:flex-start;min-width:0}
+.nmention,.notion-btn{font-size:14px}
+.notion-btn{background:rgba(55,53,47,.06);border:1px solid rgba(55,53,47,.09);border-radius:6px;padding:5px 12px}
+.inline-base,.base-inline{border:0!important;box-shadow:none!important;padding:0!important;background:transparent!important}
+table.notion-table{border-collapse:collapse;width:100%;font-size:14px}
+table.notion-table th{font-size:13px;font-weight:500;color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid rgba(55,53,47,.09)}
+table.notion-table td{padding:5px 8px;min-height:33px;border-bottom:1px solid rgba(55,53,47,.09);vertical-align:middle;background:transparent!important}
+table.notion-table tr{height:33px}
+.rel-item,.rel-link{display:inline-flex;align-items:center;gap:4px;background:rgba(55,53,47,.06);border-radius:4px;padding:1px 6px;margin:1px 2px;font-size:13px;color:var(--tx);text-decoration:none}
+.conn-sec{margin-top:32px;border-top:1px solid rgba(55,53,47,.09);padding-top:12px}
+.conn-head h3{font-size:15px;font-weight:600}
+.side-item.estudos-destaque{font-weight:600;background:rgba(55,53,47,.06)}
+@media(max-width:760px){.ncols{grid-template-columns:1fr!important;gap:8px}}
+</style>
+<script id="lidesigner-estudos-limpo">
+(function(){
+'use strict';
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
+function dedupeViews(){
+ let changed=false;
+ (S.bases||[]).forEach(function(b){
+  if(!Array.isArray(b.views))return;
+  var seen={},out=[];
+  b.views.forEach(function(v){
+   var key=norm(v.name)+'|'+norm(v.type);
+   /* Matérias: galeria e lista chamavam igual "Todas as matérias" */
+   if(norm(b.name)==='materias'&&norm(v.name)==='todas as materias'&&norm(v.type)==='list'){changed=true;return}
+   if(seen[key]){changed=true;return}
+   seen[key]=1;out.push(v);
+  });
+  if(out.length!==b.views.length)b.views=out;
+ });
+ if(changed){S.settings.updatedAt=new Date().toISOString();try{saveNow('local')}catch(e){try{save()}catch(e2){}}}
+ return changed;
+}
+function cleanDom(){
+ document.querySelectorAll('.estudos-hub,.hub-details,.base-explain').forEach(function(el){el.remove()});
+ /* bases de estudos: sem abas genéricas duplicando as salvas */
+ var base=(typeof baseById==='function'&&UI.baseId)?baseById(UI.baseId):null;
+ if(base&&['cursos','materias','all in one'].includes(norm(base.name))){
+  document.querySelectorAll('.base-view-tabs .view-tab[data-action7="base-view7"]').forEach(function(btn){
+   var v=btn.dataset.view;
+   if(v==='lista'||v==='galeria'||v==='quadro')btn.remove();
+  });
+  /* deduplica abas visíveis por texto */
+  var seen={};
+  document.querySelectorAll('.base-view-tabs .view-tab').forEach(function(btn){
+   var t=norm(btn.textContent||btn.title);
+   if(!t)return;
+   if(seen[t])btn.remove();else seen[t]=1;
+  });
+ }
+}
+var _renderClean=render;
+render=function(){try{dedupeViews()}catch(e){}_renderClean();try{cleanDom()}catch(e){}};
+if(window.AppState){
+ var _setClean=window.AppState.setState;
+ window.AppState.setState=function(st,opts){var r=_setClean(st,opts);try{if(dedupeViews())render();else cleanDom()}catch(e){}return r};
+}
+window.LiDesignerEstudosLimpo={dedupeViews:dedupeViews,cleanDom:cleanDom};
+try{dedupeViews();cleanDom()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-1945-estudos-limpo"></script>
 </body>
 </html>

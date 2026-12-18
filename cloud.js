@@ -2504,7 +2504,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261218-1930-recuperacao-estudos'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261218-1945-estudos-limpo'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
