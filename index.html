@@ -5686,6 +5686,79 @@ body.side-closed .breadcrumb{padding-left:44px}
  window.__cleanTaskIcons=cleanTasks;
 })();
 </script>
-<script src="cloud.js?v=20261218-1300-icons"></script>
+<style id="lidesigner-pagefoot-1315-css">
+/* Fim da página discreto, recolhido, estilo Notion */
+.doc details.page-foot{margin:1px 0;border:0!important;outline:none;padding:0}
+.doc details.page-foot:first-of-type{margin-top:20px}
+.doc details.page-foot>summary{display:flex;align-items:center;gap:6px;cursor:pointer;list-style:none;color:var(--mut);font-size:13px;font-weight:500;padding:5px 6px;border-radius:5px;user-select:none}
+.doc details.page-foot>summary::-webkit-details-marker{display:none}
+.doc details.page-foot>summary:before{content:"›";font-size:16px;line-height:1;transition:transform .16s ease;color:var(--mut)}
+.doc details.page-foot[open]>summary:before{transform:rotate(90deg)}
+.doc details.page-foot>summary:hover{background:var(--hov);color:var(--tx)}
+.doc details.page-foot .foot-count{color:var(--mut);font-weight:400;font-size:12px}
+.doc details.page-foot .foot-body{padding:2px 0 6px 18px}
+.doc details.page-foot .listrow{background:transparent!important;color:var(--tx)!important;padding:5px 6px;font-size:14px;border-radius:5px}
+.doc details.page-foot .listrow:hover{background:var(--hov)!important}
+.doc details.page-foot .listrow span{color:inherit!important;font-weight:400!important}
+.doc details.page-foot .row{padding:6px 0!important}
+.doc details.props{border:0!important;outline:none}
+.doc details.props>summary{font-size:13px;padding:5px 6px;border-radius:5px}
+.doc details.props>summary:hover{background:var(--hov)}
+</style>
+<script id="lidesigner-pagefoot-1315">
+(function(){
+ function state(){S.settings.pageFootOpen=S.settings.pageFootOpen||{};const id=String(UI.pageId||'');S.settings.pageFootOpen[id]=S.settings.pageFootOpen[id]||{};return S.settings.pageFootOpen[id]}
+ function neutralize(root){root.querySelectorAll('.listrow').forEach(r=>{r.style.removeProperty('background');r.querySelectorAll('span').forEach(sp=>{sp.style.removeProperty('color');sp.style.removeProperty('font-weight')})})}
+ function make(key,label,count,bodyNodes,anchor){
+  const det=document.createElement('details');det.className='page-foot';det.dataset.foot=key;
+  const sum=document.createElement('summary');
+  sum.innerHTML='<span>'+label+'</span>'+(count!=null?'<span class="foot-count">'+count+'</span>':'');
+  sum.setAttribute('aria-label',label+(count!=null?', '+count+' itens':''));
+  const body=document.createElement('div');body.className='foot-body';
+  bodyNodes.forEach(n=>body.appendChild(n));neutralize(body);
+  det.appendChild(sum);det.appendChild(body);
+  det.open=!!state()[key];
+  det.addEventListener('toggle',()=>{state()[key]=det.open;save()});
+  anchor.replaceWith(det);return det;
+ }
+ function cleanPageFoot(){
+  if(UI.view!=='pagina')return;
+  const doc=document.querySelector('.doc');if(!doc)return;
+  // Subpáginas: h3 + linhas seguintes
+  doc.querySelectorAll(':scope > h3').forEach(h=>{
+   if(h.textContent.trim()!=='Subpáginas')return;
+   const rows=[];let n=h.nextElementSibling;
+   while(n&&n.classList&&n.classList.contains('listrow')){const nx=n.nextElementSibling;rows.push(n);n=nx}
+   make('subpaginas','Subpáginas',rows.length,rows,h);
+  });
+  // Revisões: details.props existente
+  doc.querySelectorAll(':scope > details.props').forEach(det=>{
+   const sum=det.querySelector(':scope > summary');if(!sum)return;
+   const txt=sum.textContent.trim();if(!txt.startsWith('Revisões'))return;
+   const m=txt.match(/\((\d+)\)/);const count=m?+m[1]:det.querySelectorAll('[data-action="review-open"],.listrow').length;
+   const nodes=[...det.childNodes].filter(x=>x!==sum);
+   make('revisoes','Revisões',count,nodes,det);
+  });
+  // Propriedades: recolhida por padrão, estado salvo
+  doc.querySelectorAll(':scope > details.props').forEach(det=>{
+   const sum=det.querySelector(':scope > summary');if(!sum||sum.textContent.trim()!=='Propriedades')return;
+   if(det.dataset.footProps)return;det.dataset.footProps='1';
+   det.open=!!state().propriedades;
+   det.addEventListener('toggle',()=>{state().propriedades=det.open;save()});
+  });
+  // Mencionada em: div > h3 + linhas
+  doc.querySelectorAll(':scope > div').forEach(div=>{
+   const h=div.querySelector(':scope > h3');if(!h||h.textContent.trim()!=='Mencionada em')return;
+   const rows=[...div.querySelectorAll(':scope > .listrow')];
+   make('mencionada','Mencionada em',rows.length,rows,div);
+  });
+ }
+ const _renderFoot=render;
+ render=function(){_renderFoot();cleanPageFoot()};
+ cleanPageFoot();
+ window.__cleanPageFoot=cleanPageFoot;
+})();
+</script>
+<script src="cloud.js?v=20261218-1315-pagefoot"></script>
 </body>
 </html>
