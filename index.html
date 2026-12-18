@@ -100,6 +100,8 @@ h1,h2,h3,h4{font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;font-weight:
 .btools button:hover{background:var(--hov)}.btools svg{width:15px;height:15px}
 .bcontent{flex:1;min-width:0;outline:none;padding:3px 6px;border-radius:4px;word-break:break-word}
 .bcontent:empty:before{content:attr(data-ph);color:var(--bd2);pointer-events:none}
+.page-tail{min-height:min(38vh,320px);cursor:text;border-radius:6px;padding:3px 7px}
+.page-tail-ph{color:var(--bd2);pointer-events:none}
 .b-h1 .bcontent{font-size:30px;font-weight:700;line-height:1.25;margin-top:16px}
 .b-h2 .bcontent{font-size:23px;font-weight:700;line-height:1.3;margin-top:13px}
 .b-h3 .bcontent{font-size:18px;font-weight:700;margin-top:10px}
@@ -2061,7 +2063,7 @@ function viewPage(){
   propsHtml(it)+
   (it.body&&!it.blocks.length?'<div class="block"><div class="bcontent">'+rich(it.body)+'</div></div>':'')+
   '<div id="blocks">'+it.blocks.map((b,i)=>blockHtml(it,b,i)).join('')+'</div>'+
-  '<button class="btn sm" style="margin:14px 0 0 6px" data-action="block-append" data-item="'+it.id+'">'+icon('plus')+'Novo bloco</button>'+
+  '<div class="page-tail" data-action="block-append" data-item="'+it.id+'" role="button" aria-label="Escrever nesta página" title="Clique para escrever">'+(!it.blocks.length&&!it.body?'<span class="page-tail-ph">Escreva, ou digite / para blocos</span>':'')+'</div>'+
   (children.length?'<h3 style="margin:30px 6px 8px;font-size:16px">Subpáginas</h3>'+children.map(noteRow).join(''):'')+
   '<details class="props" style="margin-top:34px"><summary>Revisões'+(sets.length?' ('+sets.length+')':'')+'</summary>'+
    (sets.length?sets.map(s=>reviewSetRow(s)).join(''):'<p class="small mut" style="padding:4px 6px">Nenhum conjunto de revisão ligado a esta página.</p>')+
@@ -2768,7 +2770,9 @@ document.addEventListener('click',e=>{
   case 'icon-pick':itemById(id).icon=el.dataset.icon||null;save();closeModal();render();break;
   case 'icon-custom-save':{const v=$('#icon-custom').value.trim();if(v){itemById(id).icon=v;save();closeModal();render()}break}
   /* Blocos */
-  case 'block-append':{const it=itemById(el.dataset.item);const b={id:uid(),type:'text',text:''};it.blocks.push(b);save();render();focusBlock(b.id);break}
+  case 'block-append':{const it=itemById(el.dataset.item);if(!it)break;const last=it.blocks[it.blocks.length-1];
+   if(last&&['text','bullet','numbered','todo','quote'].includes(last.type)&&!(last.text||'').trim()){focusBlock(last.id);break}
+   const b={id:uid(),type:'text',text:''};it.blocks.push(b);save();render();focusBlock(b.id);break}
   case 'block-add':{const it=itemById(el.dataset.item);const i=it.blocks.findIndex(b=>b.id===el.dataset.block);
    const b={id:uid(),type:'text',text:''};it.blocks.splice(i+1,0,b);save();render();focusBlock(b.id);break}
   case 'block-menu':blockMenu(el.dataset.item,el.dataset.block,rect.left,rect.bottom+4);break;
@@ -3148,7 +3152,7 @@ document.addEventListener('keydown',e=>{
  const el=e.target;
  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='c'||e.key==='C')){e.preventDefault();captureModal();return}
  if(el.dataset&&el.dataset.titleEdit&&e.key==='Enter'){e.preventDefault();
-  const it=itemById(el.dataset.titleEdit);if(it.blocks[0])focusBlock(it.blocks[0].id);return}
+  const it=itemById(el.dataset.titleEdit);if(!it.blocks[0]){it.blocks.push({id:uid(),type:'text',text:''});save();render()}focusBlock(it.blocks[0].id);return}
  if(!(el.dataset&&el.dataset.blockEdit))return;
  const it=itemById(el.dataset.item);const idx=it.blocks.findIndex(x=>x.id===el.dataset.blockEdit);const b=it.blocks[idx];
  if(e.key==='Enter'&&!e.shiftKey){
@@ -4998,6 +5002,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-0915"></script>
+<script src="cloud.js?v=20261218-0930"></script>
 </body>
 </html>
