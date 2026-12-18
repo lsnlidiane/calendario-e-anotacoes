@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-2155-estudos-tela">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-2215-protecao-card">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-2155-estudos-tela',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-2215-protecao-card',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-2155-estudos-tela"></script>
+<script src="config.js?v=20261218-2215-protecao-card"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -1543,10 +1543,8 @@ function normalize(st){
  st.inbox.forEach(c=>{c.text=c.text||'';if(!Array.isArray(c.tags))c.tags=[]});
  st.bases.forEach(b=>{b.properties=Array.isArray(b.properties)?b.properties:[];b.views=b.views||[];b.templates=b.templates||[]});
  st.boards.forEach(b=>{b.elements=Array.isArray(b.elements)?b.elements:[]});
- /* contas criadas com o padrão antigo (estrutura pessoal vazia) são limpas;
-    quem tem itens nessas bases não perde nada */
- if(!st.items.length){const legacySeedBases={4:'Cursos',5:'Matérias',6:'All In One',7:'Nova fonte de dados',8:'Nova base'};
-  st.bases=st.bases.filter(b=>legacySeedBases[b.id]!==b.name)}
+ /* Nunca remover bases por itens zerados: isso apagava a evidência e
+    impedia restaurar Cursos/Matérias/All In One após sync vazio. */
  if(!st.calendars.length)st.calendars=e.calendars;
  if(!st.taskLists.length)st.taskLists=e.taskLists;
  return st;
@@ -5258,7 +5256,8 @@ window.LiDesigner7={createBase7,addRow7,eventsForTasks,taskFilterChips,baseItems
   {g:'Texto',type:'divider',label:'Divisor',icon:'x',sub:'Linha para separar',kw:['divisor','linha','separador']},
   {g:'Conteúdo',type:'table',label:'Tabela',icon:'base',sub:'Tabela simples de linhas e colunas',kw:['tabela','table','planilha']},
   {g:'Conteúdo',type:'columns',label:'Colunas',icon:'board',sub:'Divida em colunas',kw:['colunas','columns']},
-  {g:'Conteúdo',type:'page',label:'Subpágina',icon:'page',sub:'Nova página dentro desta',kw:['subpagina','pagina','page']},
+  {g:'Conteúdo',type:'page-card',label:'Página em card',icon:'page',sub:'Nova página como cardzinho aqui',kw:['subpagina','pagina','page','card','cardzinho']},
+  {g:'Conteúdo',type:'page-from-block',label:'Transformar em página',icon:'page',sub:'Este bloco vira uma página em card',kw:['transformar pagina','criar pagina','pagina']},
   {g:'Conteúdo',type:'link-card',label:'Link em card',icon:'link',sub:'Cartão com prévia do link',kw:['link','card','url']},
   {g:'Conteúdo',type:'link-mention',label:'Link como menção',icon:'link',sub:'Link discreto com ícone',kw:['link','mencao','url']},
   {g:'Conteúdo',type:'link-embed',label:'Embedar link',icon:'link',sub:'Mostre o site aqui dentro',kw:['embedar','embed','link','incorporar']},
@@ -10008,6 +10007,181 @@ window.LiDesignerEstudosTela={migrate:migrate,apply:apply};
 try{migrate();apply()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-2155-estudos-tela"></script>
+
+<style id="lidesigner-protecao-card-toggle-css">
+.page-card{display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0;padding:10px 12px;border:1px solid var(--bd);border-radius:6px;background:var(--bg);cursor:pointer}
+.page-card:hover{background:var(--hov)}
+.page-card .picon{flex:none;font-size:18px;line-height:1.2}
+.page-card-main{min-width:0;flex:1}.page-card-title{font-weight:600;font-size:15px;overflow-wrap:anywhere}
+.page-card-sub{color:var(--mut);font-size:13px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toggle-base-slot{margin-top:8px}.toggle-add-base{margin-top:6px;color:var(--mut)}
+</style>
+<script id="lidesigner-protecao-card-toggle">
+(function(){
+'use strict';
+function plain(t){return String(t||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim()}
+function live(){return (S.items||[]).filter(function(i){return !isDeleted(i)})}
+function baseByName(n){return (S.bases||[]).find(function(b){return normTxt(b.name)===normTxt(n)})||null}
+function countIn(b){return b?live().filter(function(i){return String(i.baseId)===String(b.id)}).length:0}
+/* Restaura Estudos/bases se sync vazio zerou itens. Evidência: as três
+   bases juntas vazias, ou flags da conta + falta de itens/Estudos.
+   Recria só faltantes por título (idempotente), sem Acesso. */
+function restoreEstudos(){
+ if(!S||!Array.isArray(S.bases)||!Array.isArray(S.items))return false;
+ var cursos=baseByName('Cursos'),materias=baseByName('Matérias'),all=baseByName('All In One');
+ if(!cursos||!materias||!all)return false;
+ var counts=[countIn(cursos),countIn(materias),countIn(all)];
+ var estudos=live().some(function(i){return normTxt(i.title)==='estudos'&&!i.baseId});
+ var flags=!!(S.settings&&(S.settings.basesCompleteV1||S.settings.estudosReplicaV2||S.settings.estudosRecuperacaoV1));
+ var allEmpty=counts.every(function(n){return n===0});
+ var missing=counts[0]<4||counts[1]<19||counts[2]<7||!estudos;
+ if(!missing||(!allEmpty&&!flags))return false;
+ if(S.settings){delete S.settings.basesCompleteV1;delete S.settings.estudosRecuperacaoV1;
+  if(!estudos)delete S.settings.estudosReplicaV2;}
+ var changed=false;
+ try{if(window.LiDesignerBasesComplete&&LiDesignerBasesComplete.migrate())changed=true}catch(e){}
+ try{if(window.LiDesignerRecuperacaoEstudos&&LiDesignerRecuperacaoEstudos.migrate())changed=true}catch(e){}
+ try{if(!estudos&&window.LiDesignerEstudosReplica&&LiDesignerEstudosReplica.migrate())changed=true}catch(e){}
+ if(changed){S.settings.updatedAt=new Date().toISOString();try{saveNow('local')}catch(e){}}
+ return changed;
+}
+function createPageCard(it,b,fromBlock){
+ var title=plain(b.text)||'Nova página';
+ var blocks=[{id:uid(),type:'text',text:''}];
+ if(fromBlock&&plain(b.text2))blocks=[{id:uid(),type:'text',text:b.text2}];
+ var sub=newItem({parentId:it.id,title:title,blocks:blocks});
+ b.type='page';b.display='card';b.refId=sub.id;b.text='';
+ saveNow('local');render();toast('Página criada em card.');
+ return sub;
+}
+function createToggleBase(it,b){
+ if(b.childBaseId&&baseById(b.childBaseId)){b.open=true;saveNow('local');render();return baseById(b.childBaseId)}
+ var base={id:uid(),name:plain(b.text)||'Nova base',icon:'line:database',color:'#787774',parentPageId:it.id,
+  properties:[{id:'nome',key:'nome',name:'Nome',type:'title',visible:true},
+   {id:'status',key:'status',name:'Status',type:'status',options:[{value:'Não iniciada'},{value:'Em andamento'},{value:'Concluído'}],visible:true},
+   {id:'data',key:'data',name:'Data',type:'date',visible:true}],
+  views:[{id:uid(),name:'Tabela',type:'table',showProps:['status','data']}],templates:[]};
+ S.bases.push(base);b.childBaseId=base.id;b.open=true;
+ saveNow('local');render();
+ setTimeout(function(){var n=document.querySelector('[data-inline-base-title="'+base.id+'"]');if(n){n.focus();n.select()}},60);
+ toast('Banco de dados criado dentro do tópico.');
+ return base;
+}
+var _transform=transformBlock;
+transformBlock=function(itemId,blockId,type){
+ var it=itemById(itemId),b=it&&(it.blocks||[]).find(function(x){return String(x.id)===String(blockId)});
+ if(it&&b&&(type==='page-card'||type==='page')){closeMenu();createPageCard(it,b,false);return}
+ if(it&&b&&type==='page-from-block'){closeMenu();createPageCard(it,b,true);return}
+ if(it&&b&&type==='toggle-base'){
+  closeMenu();
+  if(b.type!=='toggle'){b.type='toggle';b.open=true;b.text2=b.text2||''}
+  createToggleBase(it,b);return;
+ }
+ return _transform(itemId,blockId,type);
+};
+var _blockMenu=blockMenu;
+blockMenu=function(itemId,blockId,x,y){
+ var it=itemById(itemId),b=it&&(it.blocks||[]).find(function(v){return String(v.id)===String(blockId)});
+ var extra=mi('slash-type','Criar página em card','page','data-item="'+itemId+'" data-block="'+blockId+'" data-type="page-card"')+
+  mi('slash-type','Transformar em página','page','data-item="'+itemId+'" data-block="'+blockId+'" data-type="page-from-block"')+
+  (b&&b.type==='toggle'?mi('slash-type','Criar banco de dados aqui','base','data-item="'+itemId+'" data-block="'+blockId+'" data-type="toggle-base"'):'');
+ showMenu(x,y,'<div class="mhead">Cor do bloco</div>'+colorMenuHtml('block',itemId+':'+blockId)+
+  '<div class="msep"></div><div class="mhead">Página</div>'+extra+
+  '<div class="msep"></div><div class="mhead">Transformar em</div>'+
+  BLOCK_TYPES.slice(0,10).map(function(t){return mi('slash-type',t[1],t[2],'data-item="'+itemId+'" data-block="'+blockId+'" data-type="'+t[0]+'"')}).join('')+
+  '<div class="msep"></div>'+
+  mi('block-duplicate','Duplicar','copy','data-item="'+itemId+'" data-block="'+blockId+'"')+
+  mi('block-delete','Excluir','trash','data-item="'+itemId+'" data-block="'+blockId+'"',true));
+};
+var _blockHtml=blockHtml;
+blockHtml=function(it,b,idx){
+ if(b&&b.type==='page'){
+  var sub=itemById(b.refId);
+  var tools='<span class="btools"><button data-action="block-add" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" title="Adicionar bloco abaixo">'+icon('plus')+'</button><button data-action="block-menu" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" title="Ações do bloco">'+icon('grip')+'</button></span>';
+  if(!sub||isDeleted(sub))return '<div class="block b-page" data-block-row="'+esc(b.id)+'">'+tools+'<div class="page-card mut">Página removida</div></div>';
+  var preview=plain(sub.body)||plain(((sub.blocks||[]).find(function(x){return plain(x.text)})||{}).text)||'Página dentro desta';
+  return '<div class="block b-page" data-block-row="'+esc(b.id)+'">'+tools+
+   '<div class="page-card" data-action="open-page" data-id="'+esc(sub.id)+'" role="button" tabindex="0" title="Abrir página">'+
+   '<span class="picon">'+pageIcon(sub.icon)+'</span><span class="page-card-main"><span class="page-card-title">'+esc(sub.title||'Sem título')+'</span>'+
+   '<span class="page-card-sub">'+esc(preview)+'</span></span>'+icon('chevR')+'</div></div>';
+ }
+ if(b&&b.type==='toggle'&&b.open){
+  var html=_blockHtml(it,b,idx);
+  var slot='';
+  if(b.childBaseId&&baseById(b.childBaseId)){
+   var baseHtml=_blockHtml(it,{id:b.id+'-child-base',type:'base',refId:b.childBaseId,view:b.childBaseView||'tabela'},idx);
+   baseHtml=baseHtml.replace(/<span class="btools">[\s\S]*?<\/span>/,'');
+   slot='<div class="toggle-base-slot">'+baseHtml+'</div>';
+  }else{
+   slot='<button type="button" class="btn sm toggle-add-base" data-action-card="toggle-base" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'">'+icon('plus')+' Banco de dados</button>';
+  }
+  return html.replace(/<\/div><\/div>$/,slot+'</div></div>');
+ }
+ return _blockHtml(it,b,idx);
+};
+document.addEventListener('click',function(e){
+ var el=e.target.closest&&e.target.closest('[data-action-card="toggle-base"]');
+ if(!el)return;
+ e.preventDefault();e.stopPropagation();
+ var it=itemById(el.dataset.item),b=it&&(it.blocks||[]).find(function(x){return String(x.id)===String(el.dataset.block)});
+ if(it&&b)createToggleBase(it,b);
+},true);
+var _render=render;
+render=function(){try{restoreEstudos()}catch(e){}_render()};
+if(window.AppState){
+ var _set=window.AppState.setState;
+ window.AppState.setState=function(st,opts){var r=_set(st,opts);try{if(restoreEstudos())render()}catch(e){}return r};
+}
+
+/* Delete/Backspace com bloco selecionado pela alça ⋮⋮ */
+var selectedBlock=null;
+document.addEventListener('click',function(e){
+ var grip=e.target.closest&&e.target.closest('[data-action="block-menu"]');
+ if(grip){selectedBlock={itemId:grip.dataset.item,blockId:grip.dataset.block,at:Date.now()};return}
+ var confirm=e.target.closest&&e.target.closest('[data-action-card="confirm-page-delete"]');
+ if(confirm){
+  e.preventDefault();e.stopPropagation();
+  var it=itemById(confirm.dataset.item),sub=itemById(confirm.dataset.page);
+  if(it)it.blocks=(it.blocks||[]).filter(function(b){return String(b.id)!==String(confirm.dataset.block)});
+  if(sub){sub.deletedAt=new Date().toISOString();sub.updatedAt=sub.deletedAt}
+  selectedBlock=null;closeModal();saveNow('local');render();toast('Página movida para a lixeira.');return;
+ }
+},true);
+function deleteSelectedBlock(){
+ if(!selectedBlock)return false;
+ var it=itemById(selectedBlock.itemId);if(!it)return false;
+ var idx=(it.blocks||[]).findIndex(function(b){return String(b.id)===String(selectedBlock.blockId)});
+ if(idx<0){selectedBlock=null;return false}
+ var b=it.blocks[idx];
+ if(b.type==='page'&&b.refId){
+  var sub=itemById(b.refId);
+  confirmModal('Mover página para a lixeira','Mover "'+((sub&&sub.title)||'Sem título')+'" para a lixeira? Você pode restaurar depois.',
+   'card-delete','data-action-card="confirm-page-delete" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" data-page="'+esc(b.refId)+'"');
+  return true;
+ }
+ it.blocks.splice(idx,1);
+ if(!it.blocks.length)it.blocks.push({id:uid(),type:'text',text:''});
+ var next=it.blocks[Math.min(idx,it.blocks.length-1)];
+ selectedBlock=null;closeMenu();saveNow('local');render();
+ if(next)focusBlock(next.id);
+ toast('Bloco apagado.');
+ return true;
+}
+document.addEventListener('keydown',function(e){
+ if(e.key!=='Delete'&&e.key!=='Backspace')return;
+ var ae=document.activeElement;
+ var typing=ae&&(ae.isContentEditable||/INPUT|TEXTAREA|SELECT/.test(ae.tagName||''));
+ if(typing)return;
+ var menu=document.getElementById('menu');
+ var menuOpen=menu&&!menu.hidden;
+ if(!selectedBlock||(!menuOpen&&Date.now()-selectedBlock.at>30000))return;
+ e.preventDefault();e.stopPropagation();
+ deleteSelectedBlock();
+},true);
+window.LiDesignerProtecaoCardToggle={restoreEstudos:restoreEstudos,createPageCard:createPageCard,createToggleBase:createToggleBase,counts:function(){return{cursos:countIn(baseByName('Cursos')),materias:countIn(baseByName('Matérias')),all:countIn(baseByName('All In One'))}}};
+try{restoreEstudos()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-2215-protecao-card"></script>
 </body>
 </html>

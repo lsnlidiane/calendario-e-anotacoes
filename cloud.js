@@ -21,7 +21,7 @@
   var CFG = window.APP_CONFIG || {};
   var hasSupabase = !!(CFG.SUPABASE_URL && CFG.SUPABASE_ANON_KEY);
   var hasGoogle = !!CFG.GOOGLE_CLIENT_ID;
-  var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, googleTokenExpiresAt = 0, googleRenewTimer = null, userIsGoogle = false, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pushRetryTimer = null, pushRetryAttempt = 0, pendingSeq = 0, pulling = null, pullingOwnerId = null, googleSyncing = null, lastLocalChangeAt = 0, confirmedHashByOwner = {};
+  var sb = null, user = null, activeOwnerId = null, googleToken = null, googleTokenSource = null, googleNeedsReconnect = false, googleScopeBlocked = false, googleScopeWarned = false, rejectedProviderToken = null, validatingProviderToken = null, googleSyncQueued = false, gisPromise = null, googleTokenExpiresAt = 0, googleRenewTimer = null, userIsGoogle = false, pushing = false, lastPush = 0, pushQueued = false, pushWaiters = [], pushTimer = null, pushRetryTimer = null, pushRetryAttempt = 0, pendingSeq = 0, pulling = null, pullingOwnerId = null, googleSyncing = null, lastLocalChangeAt = 0, confirmedHashByOwner = {}, pulledOwners = {}, emptyPushVerified = {};
   var lastCloudError = null, lastKnownRevision = null, lastPushBytes = 0, lastPushAt = 0, mirrorInFlight = false, mirrorQueued = null;
   var googleRequestChain = Promise.resolve(), lastGoogleRequestAt = 0, googleRetryTimer = null;
   var serverSync = { checked: false, available: false, connected: false, pending: 0,
@@ -367,8 +367,19 @@
     targetState.settings.quickLinks = next;
     return true;
   }
+  function liveCount(rows){return (rows||[]).filter(function(r){return r&&!r.deletedAt}).length}
+  function isRichState(st){return !!(st&&(liveCount(st.items)>0||liveCount(st.boards)>0||liveCount(st.inbox)>0||((st.reviews&&st.reviews.sets)||[]).length>0))}
+  function isNearEmptyState(st){return !isRichState(st)}
+  function protectRichState(merged,rich,weak){
+    if(!isRichState(rich)||!isNearEmptyState(weak))return merged;
+    var out=clone(rich);mergeGoogleRows(out,weak);mergeQuickLinksInto(out,weak);return out;
+  }
   function mergePendingInto(remote, pendingState, fullSnapshot) {
     if (!remote || !pendingState) return false;
+    /* Estado vazio/seed nunca sobrescreve conta com dados (login novo,
+       pull antigo ou fila velha). Só acessos/Google são unidos. */
+    if (fullSnapshot && isNearEmptyState(pendingState) && isRichState(remote))
+      return mergeQuickLinksInto(remote, pendingState);
     var changed = false;
     ['bases','items','relations','boards','inbox','calendars','taskLists','events','tasks'].forEach(function (k) {
       var rows = Array.isArray(remote[k]) ? remote[k].slice() : [];
@@ -480,7 +491,7 @@
       if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
       if (pushRetryTimer) { clearTimeout(pushRetryTimer); pushRetryTimer = null; }
       pushRetryAttempt = 0;
-      activeOwnerId = nextId;
+      activeOwnerId = nextId; pulledOwners = {}; emptyPushVerified = {};
       if (window.AppState && window.AppState.setOwner) window.AppState.setOwner(nextId);
     }
     user = nextUser;
@@ -884,14 +895,19 @@
            durável (ou linhas pending do estado atual) é reaplicada por cima. */
         var merged = clone(remote);
         stripStaleSyncMeta(merged); stripStaleSyncMeta(remote);
+        if (isNearEmptyState(remote) && isRichState(local)) {
+          merged = protectRichState(merged, local, remote);
+          if (pending && isRichState(pending.state)) mergePendingInto(merged, pending.state, true);
+        } else {
         mergeGoogleRows(merged, local);
         if (pending) mergePendingInto(merged, pending.state, true);
         else if (local) mergePendingInto(merged, local, false);
         if (local) mergeQuickLinksInto(merged, local);
+        }
         merged._cloudUpdatedAt = savedAt || merged._cloudUpdatedAt || 0;
         /* Pull sem alteração real NÃO chama push: o remoto vira o hash
            confirmado e só diferença de conteúdo do merge reenvia (1x). */
-        setConfirmedHash(ownerId, stateHash(remote));
+        setConfirmedHash(ownerId, stateHash(remote)); pulledOwners[ownerId]=true;
         window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
         var mergedNow = state() || merged;
         if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
@@ -903,6 +919,7 @@
         syncLog('dados da nuvem atualizados');
         if (!pendingGoogleRows()) setSyncIndicator('ok', 'Sincronizado');
       } else if (local) {
+        pulledOwners[ownerId]=true;
         clearConfirmedHash(ownerId); /* servidor vazio: primeiro envio */
         if (!pending) writePending(ownerId, local);
         return pushState(true);
@@ -923,6 +940,13 @@
     if (!sb || !user) return Promise.resolve(false);
     var ownerId = String(user.id);
     if (!isCurrentOwner(ownerId)) return Promise.resolve(false);
+    /* Nunca empurrar seed/local antes do primeiro pull desta conta:
+       era a janela que apagava a conta ao abrir em navegador novo. */
+    if (!pulledOwners[ownerId]) {
+      if (pulling && pullingOwnerId === ownerId)
+        return pulling.then(function(){return pulledOwners[ownerId]?pushState(force):false});
+      return pullState().then(function(){return pulledOwners[ownerId]?pushState(force):false});
+    }
     var now = Date.now();
     /* Dedupe ANTES de enviar: fila antiga duplicada nunca sobe de novo. */
     try { if (window.LiDesignerBasesDedupe) window.LiDesignerBasesDedupe.migrate(); } catch (e) {}
@@ -968,6 +992,20 @@
     }
     var S = pending ? clone(pending.state) : cur0;
     if (!S) return Promise.resolve(false);
+    if (isNearEmptyState(S) && getConfirmedHash(ownerId) && !emptyPushVerified[ownerId]) {
+      return queryWithTimeout(sb.from('settings').select('data,state_revision').eq('owner_id', ownerId).maybeSingle(),20000,'conferir servidor antes de estado vazio').then(function(r){
+        var remote=r&&r.data&&r.data.data&&r.data.data.appState;
+        if (isRichState(remote)) {
+          var merged=protectRichState(clone(remote),remote,S);
+          setConfirmedHash(ownerId,stateHash(remote));
+          window.AppState.setState(merged,{source:'cloud',ownerId:ownerId});
+          var nowState=state()||merged;
+          if(stateHash(nowState)!==getConfirmedHash(ownerId))writePending(ownerId,nowState);
+          return pushState(true);
+        }
+        emptyPushVerified[ownerId]=true;return pushState(force);
+      });
+    }
     var seq = pending ? pending.seq : null;
     pushing = true; lastPush = now;
     setSyncIndicator('syncing', 'Salvando…');
@@ -1442,7 +1480,7 @@
       if (!(localNow && localNow._importedAt &&
           localNow._importedAt !== (localAtStart && localAtStart._importedAt) &&
           Number(localNow._googleSyncPausedUntil || 0) > Date.now())) {
-        var merged = mergeServerState(localAtStart, localNow, result.appState);
+        var merged = (isNearEmptyState(result.appState)&&isRichState(localNow)) ? protectRichState(clone(localNow),localNow,result.appState) : mergeServerState(localAtStart, localNow, result.appState);
         if (merged) {
           var pendingRec = readPending(ownerId);
           if (pendingRec) mergePendingInto(merged, pendingRec.state, true);
@@ -2554,7 +2592,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261218-2155-estudos-tela'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261218-2215-protecao-card'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -2950,7 +2988,7 @@
         applyCompletedToState: applyCompletedToState,
         confirmCompletedLocally: confirmCompletedLocally,
         pendingGoogleRows: pendingGoogleRows, pendingGoogleList: pendingGoogleList,
-        mergePendingInto: mergePendingInto, reconcileServerDeletes: reconcileServerDeletes,
+        mergePendingInto: mergePendingInto, isRichState:isRichState, isNearEmptyState:isNearEmptyState, protectRichState:protectRichState, reconcileServerDeletes: reconcileServerDeletes,
         stripStaleSyncMeta: stripStaleSyncMeta,
         isDeleteConfirmed: isDeleteConfirmed, googleHash: googleHash } };
     registerServiceWorker();
