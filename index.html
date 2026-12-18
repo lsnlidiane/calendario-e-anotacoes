@@ -6723,6 +6723,98 @@ document.addEventListener('change',function(e){
 window.__baseCal10={openBaseCalCreate:openBaseCalCreate,saveBaseCalCreate:saveBaseCalCreate,parentPageOf:parentPageOf,breadcrumbHtml:breadcrumbHtml};
 })();
 </script>
-<script src="cloud.js?v=20261218-1500-basecal"></script>
+<style id="lidesigner-cell-open-edit-1515-css">
+/* Tabela: nome abre a página; propriedade edita ali mesmo */
+table.notion-table .name-link{flex:1;min-width:0;background:none;border:0;padding:2px 2px;font:inherit;font-size:14px;font-weight:500;color:var(--tx);cursor:pointer;text-align:left;line-height:1.45;border-radius:4px}
+table.notion-table .name-link .name-text{overflow-wrap:anywhere}
+table.notion-table .name-link:hover .name-text{text-decoration:underline;text-decoration-color:rgba(55,53,47,.35);text-underline-offset:3px}
+table.notion-table .row-rename,table.notion-table .row-open{opacity:0;flex:none;width:26px;height:26px;padding:0}
+table.notion-table .row-rename svg,table.notion-table .row-open svg{width:14px;height:14px}
+table.notion-table tr:hover .row-rename,table.notion-table tr:hover .row-open,
+table.notion-table .row-rename:focus-visible,table.notion-table .row-open:focus-visible{opacity:.75}
+@media(hover:none){table.notion-table .row-rename,table.notion-table .row-open{opacity:.45}}
+table.notion-table td{cursor:default}
+table.notion-table td input,table.notion-table td textarea,table.notion-table td select,
+table.notion-table td .csel-btn,table.notion-table td .cdate-btn{cursor:pointer}
+table.notion-table td input:focus,table.notion-table td textarea:focus{cursor:text}
+table.notion-table .cell-url{position:relative}
+table.notion-table .cell-url .url-ext{position:absolute;right:0;top:0;opacity:0;width:24px;height:24px;padding:0}
+table.notion-table tr:hover .cell-url .url-ext{opacity:.7}
+</style>
+<script id="lidesigner-cell-open-edit-1515">
+(function(){
+'use strict';
+function startRename(id,anchor){
+ const it=itemById(id);if(!it||!anchor)return;
+ const row=anchor.closest('.td-name-row');if(!row||row.querySelector('.title-input'))return;
+ const link=row.querySelector('.name-link');
+ const input=document.createElement('input');
+ input.className='title-input';input.value=it.title||'';input.placeholder='Sem título';
+ input.setAttribute('aria-label','Nome do item');
+ input.dataset.change7='item-title';input.dataset.item=id;
+ input.dataset.orig=input.value;
+ if(link)link.replaceWith(input);else row.appendChild(input);
+ input.focus();input.select();
+}
+document.addEventListener('click',function(e){
+ const rn=e.target.closest&&e.target.closest('[data-action11="rename-item"]');
+ if(rn){e.preventDefault();e.stopPropagation();startRename(rn.dataset.id,rn);return}
+ /* URL na tabela: clique edita ali mesmo; Ctrl/Cmd+clique abre o link */
+ const a=e.target.closest&&e.target.closest('table.notion-table .cell-url .urllink');
+ if(a&&!e.ctrlKey&&!e.metaKey){
+  e.preventDefault();e.stopPropagation();
+  const wrap=a.closest('.cell-url');
+  const input=wrap&&wrap.querySelector('.cell-url-input');
+  if(input){wrap.classList.add('editing');a.style.display='none';input.style.display='block';input.focus();input.select()}
+ }
+},true);
+document.addEventListener('dblclick',function(e){
+ const link=e.target.closest&&e.target.closest('table.notion-table .name-link');
+ if(link){e.preventDefault();e.stopPropagation();startRename(link.dataset.id,link)}
+},true);
+/* Enter salva (blur -> change), Esc cancela, em qualquer célula da tabela */
+document.addEventListener('focusin',function(e){
+ const el=e.target;
+ if(el&&el.closest&&el.closest('table.notion-table')&&('value' in el)&&el.dataset.orig==null)
+  el.dataset.orig=el.type==='checkbox'?String(el.checked):el.value;
+},true);
+document.addEventListener('keydown',function(e){
+ const el=e.target;
+ if(!el||!el.closest||!el.closest('table.notion-table'))return;
+ const field=el.closest('input,textarea,select');
+ if(!field)return;
+ if(e.key==='Escape'){
+  e.preventDefault();e.stopPropagation();
+  if(field.dataset.orig!=null){
+   if(field.type==='checkbox')field.checked=field.dataset.orig==='true';
+   else field.value=field.dataset.orig;
+  }
+  field.dataset.cancelled='1';
+  field.blur();
+  if(field.classList.contains('title-input'))render();
+ }else if(e.key==='Enter'&&!(field.tagName==='TEXTAREA'&&e.shiftKey)){
+  e.preventDefault();e.stopPropagation();
+  field.blur(); /* blur dispara change = salva */
+ }
+},true);
+document.addEventListener('change',function(e){
+ const el=e.target;
+ if(el&&el.dataset&&el.dataset.cancelled){
+  delete el.dataset.cancelled;
+  e.stopPropagation();e.preventDefault();
+ }
+},true);
+document.addEventListener('focusout',function(e){
+ const el=e.target;
+ if(el&&el.dataset)delete el.dataset.orig;
+ const wrap=el&&el.closest&&el.closest('.cell-url');
+ if(wrap&&el.classList&&el.classList.contains('cell-url-input')){
+  setTimeout(function(){if(!wrap.contains(document.activeElement))render()},80);
+ }
+},true);
+window.__cellEdit11={startRename:startRename};
+})();
+</script>
+<script src="cloud.js?v=20261218-1515-cellopen"></script>
 </body>
 </html>
