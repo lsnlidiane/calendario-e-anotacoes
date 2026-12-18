@@ -1113,6 +1113,63 @@ body[data-view="pagina"] #main{left:240px}
 .tf-bar select{max-width:170px}
 .tf-count{font-size:13px;color:var(--mut);margin-left:2px}
 .tf-clear{color:var(--mut)}
+/* Rodada 7: filtros escondidos, eventos em tarefas, cascata tocável, base Notion */
+.side-chev{width:28px;height:28px;min-width:28px;opacity:.75;cursor:pointer;position:relative;z-index:2}
+.side-chev svg{width:13px;height:13px}
+.side-chev-spacer{width:28px;min-width:28px}
+.side-add{flex:none;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;color:var(--mut);border-radius:4px;opacity:0;padding:0}
+.side-row:hover .side-add,.side-add:focus-visible{opacity:.85}
+.side-add:hover{background:rgba(55,53,47,.08);color:var(--tx)}
+.side-add svg{width:13px;height:13px}
+@media(hover:none){.side-add{opacity:.45}}
+.side-empty-kid{padding:2px 8px 5px;font-size:12.5px;color:var(--mut)}
+.tf-toolbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 14px}
+.tf-toolbar .btn.on{background:var(--hov)}
+.tf-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--hov);color:var(--mut)}
+.tf-panel{margin-top:-6px;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg2,var(--bg))}
+.ev-toggle{color:var(--mut)}
+.evcard{cursor:pointer;margin-bottom:8px}
+.ev-ic{display:inline-flex}.ev-ic svg{width:15px;height:15px}
+.base-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.base-head-icon{font-size:22px;width:30px}
+.base-title-input{font-size:30px;font-weight:700;border:0;background:transparent;padding:2px 4px;min-width:140px;max-width:420px;color:var(--tx)}
+.base-title-input:focus{outline:none;background:var(--hov);border-radius:6px}
+.base-view-tabs{margin-bottom:8px}
+.base-toolbar{margin-bottom:12px;gap:6px}
+.base-toolbar .btn.on{background:var(--hov)}
+.base-switch{max-width:180px}
+.base-table-wrap{overflow-x:auto;border-top:1px solid var(--bd)}
+table.notion-table{border-collapse:collapse;width:100%}
+table.notion-table th{font-size:13px;font-weight:500;color:var(--mut);text-align:left;padding:7px 10px;border-bottom:1px solid var(--bd);white-space:nowrap}
+table.notion-table td{padding:5px 10px;border-bottom:1px solid var(--bd);vertical-align:middle}
+.th-add{width:38px}.th-addbtn{color:var(--mut);padding:4px 8px;border-radius:4px}.th-addbtn:hover{background:var(--hov);color:var(--tx)}
+.title-input{border:0;background:transparent;font:inherit;font-weight:600;padding:5px 4px;min-width:150px;flex:1;color:inherit}
+.title-input:focus{outline:none;background:rgba(255,255,255,.55);border-radius:4px}
+html[data-theme="dark"] .title-input:focus{background:rgba(255,255,255,.08)}
+.row-open{opacity:0}.notion-table tr:hover .row-open{opacity:.8}
+.new-row-btn{display:flex;align-items:center;gap:6px;width:100%;text-align:left;padding:9px 10px;color:var(--mut);font-size:14px;border-radius:6px}
+.new-row-btn:hover{background:var(--hov);color:var(--tx)}
+.group-row td,.group-head{font-weight:600;font-size:14px;padding-top:16px}
+.rel-cell{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:150px}
+.rel-chip{display:inline-flex;align-items:center;gap:2px;padding:2px 4px 2px 9px}
+.rel-chip button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0}
+.rel-x{opacity:.55;display:inline-flex}.rel-x svg{width:11px;height:11px}.rel-x:hover{opacity:1}
+.rel-cell select{max-width:130px;font-size:13px}
+.rollup-val{font-weight:600}
+.base-empty{padding:34px 18px;text-align:center}
+.base-empty p{margin:0 0 10px}
+.bcal-head{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;font-size:12px;color:var(--mut);text-transform:capitalize;margin-bottom:4px}
+.bcal-head span{padding-left:6px}
+.bcal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.bcal-day{min-height:92px;border:1px solid var(--bd);border-radius:6px;padding:5px;display:flex;flex-direction:column;gap:3px;align-items:stretch}
+.bcal-day.out{opacity:.45}
+.bcal-day.today{border-color:var(--tx)}
+.bcal-num{font-size:12.5px;color:var(--mut);font-weight:600}
+.bcal-day .calpill{width:100%;text-align:left}
+.bcal-add{margin-top:auto;align-self:flex-start;color:var(--mut);opacity:0;padding:2px 6px;border-radius:4px}
+.bcal-day:hover .bcal-add{opacity:.8}
+.bcal-add:hover{background:var(--hov)}
+@media(max-width:700px){.bcal-day{min-height:64px}.base-title-input{font-size:24px;max-width:200px}.title-input{min-width:110px}}
 /* Kanban semanal */
 .week-nav{display:flex;align-items:center;gap:6px;margin:0 0 12px;flex-wrap:wrap}
 .week-nav strong{font-size:15px}
@@ -4289,6 +4346,632 @@ render=function(){_render6();enhance6()};
 window.LiDesigner6={filteredTasks,moveTaskToDate,moveEventToDate,weekDays,graphVisible,pageChildren,performDrop};
 })();
 
+
+/* ===== Rodada 7: eventos em Tarefas, filtros escondidos, cascatas que
+   funcionam, base igual Notion (editor, visualizações, relações) ===== */
+(function(){
+'use strict';
+UI.tfOpen=!!UI.tfOpen;
+S.settings.sideOpen=S.settings.sideOpen||{};
+S.settings.sideCollapsed=S.settings.sideCollapsed||{};
+if(S.settings.tasksShowEvents===undefined)S.settings.tasksShowEvents=false;
+UI.basePanel=UI.basePanel||'';
+UI.baseGroup=UI.baseGroup||'';
+UI.baseSort=UI.baseSort||'';
+UI.baseSortDir=UI.baseSortDir||1;
+UI.baseFilterProp=UI.baseFilterProp||'';
+UI.baseFilterValue=UI.baseFilterValue||'';
+UI.baseCalCursor=UI.baseCalCursor||new Date();
+function syncSoon7(){try{if(window.GoogleAPI&&window.GoogleAPI.syncNow)window.GoogleAPI.syncNow()}catch(e){}}
+
+/* ---------- 3) Cascatas da sidebar: clique garantido + sempre visível ---------- */
+function sideOpen7(key,def){const v=(S.settings.sideOpen||{})[key];return v===undefined?!!def:!!v}
+function pageKids7(it){try{return (window.LiDesigner6&&window.LiDesigner6.pageChildren)?window.LiDesigner6.pageChildren(it):[]}catch(e){return[]}}
+function sideRow7(it,depth,visited){
+ visited=visited||new Set();
+ const kids=visited.has(String(it.id))?[]:pageKids7(it);
+ const key='pg:'+it.id;
+ const open=sideOpen7(key,normTxt(it.title)==='estudos');
+ const on=String(UI.pageId)===String(it.id)&&UI.view==='pagina';
+ let html='<div class="side-row" style="padding-left:'+(depth*14)+'px">'+
+  '<button type="button" class="side-chev'+(open?' open':'')+'" data-action7="side-chev" data-key="'+esc(key)+'" data-def="'+(normTxt(it.title)==='estudos'?'1':'0')+'" aria-expanded="'+!!open+'" aria-label="'+(open?'Recolher':'Expandir')+' '+esc(it.title||'página')+'" title="'+(open?'Recolher':'Expandir')+'">'+icon('chevR')+'</button>'+
+  '<button class="side-item side-page'+(on?' on':'')+'" data-action="open-page" data-id="'+esc(it.id)+'"><span class="picon">'+pageIcon(it.icon)+'</span><span>'+esc(it.title||'Sem título')+'</span></button>'+
+  '<button type="button" class="side-add" data-action7="side-add-sub" data-id="'+esc(it.id)+'" title="Nova subpágina" aria-label="Nova subpágina em '+esc(it.title||'página')+'">'+icon('plus')+'</button></div>';
+ if(open){
+  const next=new Set(visited);next.add(String(it.id));
+  if(!kids.length){
+   html+='<div class="side-empty-kid" style="padding-left:'+((depth+1)*14+30)+'px">Nenhuma subpágina</div>';
+  }else{
+   const shown=kids.slice(0,16);
+   html+=shown.map(k=>{
+    if(k.kind==='page')return depth<3?sideRow7(k.item,depth+1,next):
+     '<div class="side-row" style="padding-left:'+((depth+1)*14)+'px"><span class="side-chev-spacer"></span><button class="side-item side-page" data-action="open-page" data-id="'+esc(k.item.id)+'"><span class="picon">'+pageIcon(k.item.icon)+'</span><span>'+esc(k.item.title||'Sem título')+'</span></button></div>';
+    if(k.kind==='base')return sideBaseRow7(k.base,depth+1);
+    const t=k.task;const done=t.status==='completed';
+    return '<div class="side-row" style="padding-left:'+((depth+1)*14)+'px"><span class="side-chev-spacer"></span>'+
+     '<button class="side-item side-page side-kid-task" data-action="edit-task" data-id="'+esc(t.id)+'"><span class="picon">'+icon(done?'check':'task')+'</span><span'+(done?' style="text-decoration:line-through;opacity:.6"':'')+'>'+esc(t.title||'Tarefa')+'</span></button></div>';
+   }).join('');
+   if(kids.length>shown.length)html+='<div class="side-more" style="padding-left:'+((depth+1)*14+30)+'px">+'+(kids.length-shown.length)+' itens ligados</div>';
+  }
+ }
+ return html;
+}
+function sideBaseRow7(base,depth){
+ const items=liveItems().filter(i=>String(i.baseId)===String(base.id));
+ const key='base:'+base.id;
+ const open=sideOpen7(key,false);
+ const on=UI.view==='bases'&&String(UI.baseId)===String(base.id);
+ let html='<div class="side-row" style="padding-left:'+(depth*14)+'px">'+
+  '<button type="button" class="side-chev'+(open?' open':'')+'" data-action7="side-chev" data-key="'+esc(key)+'" data-def="0" aria-expanded="'+!!open+'" aria-label="'+(open?'Recolher':'Expandir')+' '+esc(base.name)+'" title="'+(open?'Recolher':'Expandir')+'">'+icon('chevR')+'</button>'+
+  '<button class="side-item'+(on?' on':'')+'" data-action="open-base" data-id="'+esc(base.id)+'">'+icon('base')+'<span>'+esc(base.name)+'</span></button>'+
+  '<button type="button" class="side-add" data-action7="side-base-add" data-id="'+esc(base.id)+'" title="Novo item nesta base" aria-label="Novo item em '+esc(base.name)+'">'+icon('plus')+'</button></div>';
+ if(open){
+  if(!items.length)html+='<div class="side-empty-kid" style="padding-left:'+((depth+1)*14+30)+'px">Nenhum item ainda</div>';
+  else{
+   html+=items.slice(0,15).map(i=>sideRow7(i,depth+1,new Set())).join('');
+   if(items.length>15)html+='<div class="side-more" style="padding-left:'+((depth+1)*14+30)+'px">+'+(items.length-15)+' itens</div>';
+  }
+ }
+ return html;
+}
+renderSidebar=function(){
+ const el=$('#sidebar');if(!el)return;
+ const cur=UI.view==='pagina'?'notas':UI.view==='quadro'?'quadros':UI.view==='tema'?'temas':UI.view==='sessao'?'revisoes':UI.view;
+ const nav=(id,label,ic)=>'<button class="side-item'+(cur===id?' on':'')+'" data-action="nav" data-view="'+id+'">'+icon(ic||NAV_ICON[id])+'<span>'+label+'</span></button>';
+ const favs=liveItems().filter(i=>i.pinned).slice(0,12);
+ const tops=liveItems().filter(i=>!i.parentId&&!i.baseId);
+ el.innerHTML=
+  '<button class="side-brand" data-action="nav" data-view="inicio"><span class="brand-mark" aria-hidden="true">Li</span><span>LiDesigner</span></button>'+
+  '<label class="side-search">'+icon('search')+'<input id="side-search" type="search" placeholder="Buscar" value="'+esc(UI.pagesSearch||'')+'" aria-label="Buscar páginas"></label>'+
+  '<div class="side-scroll">'+
+  nav('inicio','Início','home')+
+  '<button class="side-item" data-action="inbox-open">'+icon('inbox')+'<span>Caixa de entrada</span>'+(liveInbox().length?'<span class="badge">'+liveInbox().length+'</span>':'')+'</button>'+
+  nav('calendario','Calendário','cal')+nav('tarefas','Tarefas','task')+nav('revisoes','Revisões','refresh')+nav('notas','Páginas','page')+
+  (favs.length?sideSection('favoritas','Favoritas',favs.map(i=>sideRow7(i,0)).join(''),favs.length,false):'')+
+  sideSection('geral','Geral',tops.length?tops.map(i=>sideRow7(i,0)).join(''):'<div class="side-empty">Nenhuma página ainda</div>',tops.length,false)+
+  (S.bases.length?sideSection('bases','Bases',S.bases.map(b=>sideBaseRow7(b,0)).join(''),S.bases.length,false):'')+
+  sideSection('mais','Mais',nav('quadros','Quadros','board')+nav('grafo','Grafo','graph')+nav('temas','Temas','tag')+
+  '<button class="side-item" data-action="nav" data-view="config">'+icon('gear')+'<span>Configurações</span></button>',null,false)+
+  '</div>'+
+  '<button class="side-new" data-action="new-page-menu">'+icon('plus')+'<span>Nova página</span></button>';
+ const sc=$('#side-scrim');if(sc&&!sc._bound){sc._bound=1;sc.addEventListener('click',()=>{document.body.classList.remove('side-open');sc.hidden=true})}
+ const ss=$('#side-search');if(ss)ss.addEventListener('input',e=>{UI.pagesSearch=e.target.value;if(UI.view!=='notas'){UI.view='notas'}render();const n=$('#side-search');if(n){n.focus();try{n.setSelectionRange(n.value.length,n.value.length)}catch(_){}}});
+};
+/* captura: a setinha e o cabeçalho de seção nunca navegam nem são
+   engolidos por outro handler; o padrão bate com o que é desenhado */
+document.addEventListener('click',e=>{
+ const chev=e.target.closest&&e.target.closest('.side-chev[data-action7="side-chev"],.side-chev[data-action6="side-chev"]');
+ if(chev){
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  const k=chev.dataset.key;
+  const def=chev.dataset.def==='1'||(k.indexOf('pg:')===0&&normTxt((itemById(k.slice(3))||{}).title)==='estudos');
+  S.settings.sideOpen=S.settings.sideOpen||{};
+  S.settings.sideOpen[k]=!sideOpen7(k,def);
+  save();renderSidebar();return;
+ }
+ const head=e.target.closest&&e.target.closest('.side-sec-head[data-action="side-section-toggle"]');
+ if(head){
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  const k=head.dataset.id;
+  S.settings.sideCollapsed=S.settings.sideCollapsed||{};
+  const cur=S.settings.sideCollapsed[k]===undefined?false:!!S.settings.sideCollapsed[k];
+  S.settings.sideCollapsed[k]=!cur;
+  save();renderSidebar();return;
+ }
+},true);
+
+/* ---------- 1+2) Tarefas: filtros escondidos + mostrar eventos ---------- */
+function taskFilterChips(){
+ const f=UI.taskFilter||{};const chips=[];
+ if(f.q)chips.push('Busca: '+f.q);
+ if(f.status)chips.push(f.status);
+ if(f.period)chips.push({hoje:'Hoje',amanha:'Amanhã',semana:'Esta semana',atrasadas:'Atrasadas','sem-data':'Sem data'}[f.period]||f.period);
+ if(f.date)chips.push(fmtDate(f.date));
+ if(f.list){const l=S.taskLists.find(x=>String(x.id)===String(f.list));if(l)chips.push(l.title||'Lista')}
+ if(f.materia){const m=itemById(f.materia);if(m)chips.push(m.title||'Matéria')}
+ if(f.tema)chips.push('@'+f.tema);
+ return chips;
+}
+function eventsForTasks(from,to){
+ const f=UI.taskFilter||{};const q=normTxt(f.q||'');
+ let evs=[];
+ dedupeEventsForDisplay(liveEvents()).forEach(ev=>expandEvent(ev,from,to).forEach(e=>evs.push(e)));
+ evs=evs.filter(ev=>{
+  const day=todayStr(ev._start);
+  if(f.date&&day!==f.date)return false;
+  if(f.period==='hoje'&&day!==todayStr())return false;
+  if(f.period==='amanha'&&day!==todayStr(addDays(new Date(),1)))return false;
+  if(f.period==='semana'){const wk=(window.LiDesigner6?window.LiDesigner6.weekDays(new Date()):[]).map(d=>todayStr(d));if(!wk.includes(day))return false}
+  if(f.period==='atrasadas'&&!(day<todayStr()))return false;
+  if(f.period==='sem-data')return false;
+  if(q&&!normTxt((ev.title||'')+' '+(ev.location||'')+' '+(ev.description||'')).includes(q))return false;
+  return true;
+ });
+ return evs.sort((a,b)=>a._start-b._start);
+}
+function eventCard7(ev){
+ const p=pastel('azul');
+ const hora=ev.allDay?'dia todo':fmtTime(ev._start.toISOString());
+ return '<div class="kcard evcard ev-inject" data-action7="open-event" data-id="'+esc(ev.id)+'" title="Evento — clique para abrir" style="background:'+p[1]+'">'+
+  '<div class="row"><span class="ev-ic" style="color:'+p[0]+'">'+icon('cal')+'</span>'+
+  '<span style="flex:1;min-width:0;color:'+p[0]+';font-weight:600">'+esc(ev.title||'Evento')+'</span></div>'+
+  '<div class="small" style="margin-top:6px;color:'+p[0]+'">'+esc(fmtDate(todayStr(ev._start))+(hora?' · '+hora:''))+'</div>'+
+  '<div class="kmeta"><span class="kstatus" style="color:'+p[0]+'">Evento</span></div></div>';
+}
+function eventRow7(ev){
+ const p=pastel('azul');
+ const hora=ev.allDay?'dia todo':fmtTime(ev._start.toISOString());
+ return '<div class="listrow ev-inject" data-action7="open-event" data-id="'+esc(ev.id)+'" style="cursor:pointer;background:'+p[1]+'">'+
+  '<span class="picon" style="color:'+p[0]+'">'+icon('cal')+'</span>'+
+  '<span style="flex:1;font-weight:600;color:'+p[0]+'">'+esc(ev.title||'Evento')+'</span>'+
+  '<span class="small" style="color:'+p[0]+'">'+esc(fmtDate(todayStr(ev._start))+(hora?' · '+hora:''))+'</span>'+
+  '<span class="chip" style="background:rgba(255,255,255,.55);color:'+p[0]+'">Evento</span></div>';
+}
+function enhanceTasks7(){
+ if(UI.view!=='tarefas')return;
+ const main=$('#main');if(!main)return;
+ const bar=main.querySelector('.tf-bar');
+ if(bar&&!main.querySelector('.tf-toolbar')){
+  const chips=taskFilterChips();
+  const showEv=!!S.settings.tasksShowEvents;
+  const tb=document.createElement('div');
+  tb.className='tf-toolbar';
+  tb.innerHTML='<button type="button" class="btn sm'+(UI.tfOpen?' on':'')+'" data-action7="tf-toggle" aria-expanded="'+!!UI.tfOpen+'">'+icon('filter')+'Filtrar'+(chips.length?' · '+chips.length:'')+'</button>'+
+   chips.map(c=>'<span class="chip tf-chip">'+esc(c)+'</span>').join('')+
+   (chips.length?'<button type="button" class="btn sm tf-clear" data-action6="tf-clear">'+icon('x')+'Limpar</button>':'')+
+   '<span class="spacer"></span>'+
+   '<label class="row small ev-toggle" style="gap:6px;cursor:pointer"><input type="checkbox" data-change7="tasks-show-events" '+(showEv?'checked':'')+'>Mostrar eventos</label>';
+  bar.parentNode.insertBefore(tb,bar);
+  bar.style.display=UI.tfOpen?'':'none';
+  bar.classList.add('tf-panel');
+ }
+ if(!S.settings.tasksShowEvents)return;
+ main.querySelectorAll('.ev-inject').forEach(x=>x.remove());
+ const mode=UI.tasksMode||S.settings.tasksMode||'lista';
+ if(mode==='semana'){
+  const cols=main.querySelectorAll('[data-wcol]');
+  if(!cols.length)return;
+  const days=[...cols].map(c=>c.dataset.wcol).sort();
+  const from=new Date(days[0]+'T00:00:00'),to=addDays(new Date(days[days.length-1]+'T00:00:00'),1);
+  const evs=eventsForTasks(from,to);
+  cols.forEach(col=>{
+   const day=col.dataset.wcol;
+   const list=evs.filter(ev=>todayStr(ev._start)===day);
+   if(!list.length)return;
+   const empty=col.querySelector('.wempty');if(empty)empty.remove();
+   const wrap=document.createElement('div');wrap.innerHTML=list.map(eventCard7).join('');
+   while(wrap.firstChild)col.appendChild(wrap.firstChild);
+  });
+ }else if(mode==='kanban'){
+  const kb=main.querySelector('.kanban-lists');if(!kb)return;
+  const now=new Date();const from=addDays(new Date(now.getFullYear(),now.getMonth(),now.getDate()),-1);
+  const evs=eventsForTasks(from,addDays(from,62)).slice(0,30);
+  const col=document.createElement('div');
+  col.className='kcol ev-col ev-inject';
+  col.innerHTML='<h3>'+icon('cal')+' Eventos <span class="chip">'+evs.length+'</span></h3>'+
+   (evs.length?evs.map(eventCard7).join(''):'<p class="small mut">Nenhum evento no período.</p>');
+  kb.appendChild(col);
+ }else{
+  const now=new Date();const from=addDays(new Date(now.getFullYear(),now.getMonth(),now.getDate()),-1);
+  const evs=eventsForTasks(from,addDays(from,62)).slice(0,40);
+  const sec=document.createElement('div');
+  sec.className='ev-inject';
+  sec.innerHTML='<h2 style="font-size:16px;margin:26px 0 8px">Eventos <span class="chip">'+evs.length+'</span></h2>'+
+   (evs.length?evs.map(eventRow7).join(''):'<p class="mut" style="padding:8px 4px">Nenhum evento no período.</p>');
+  main.appendChild(sec);
+ }
+}
+
+/* ---------- 4+5) Base igual Notion ---------- */
+const PROP_TYPES7=[['text','Texto'],['number','Número'],['date','Data'],['select','Seleção'],['status','Status'],['multi_select','Seleção múltipla'],['url','URL'],['email','E-mail'],['phone','Telefone'],['checkbox','Caixa de seleção'],['person','Pessoa'],['relation','Relação'],['rollup','Rollup'],['formula','Fórmula'],['created_time','Criado em'],['last_edited_time','Editado em']];
+function defaultBaseProps(){return[
+ {id:'nome',key:'nome',name:'Nome',type:'title',visible:true},
+ {id:'status',key:'status',name:'Status',type:'status',options:[{value:'Não iniciada'},{value:'Em andamento'},{value:'Concluído'}],visible:true},
+ {id:'data',key:'data',name:'Data',type:'date',visible:true}]}
+function createBase7(name){
+ const base={id:uid(),name:name||'Nova base',icon:'line:database',color:'#787774',
+  properties:defaultBaseProps(),
+  views:[{id:uid(),name:'Tabela',type:'table',showProps:['status','data']}],
+  templates:[]};
+ S.bases.push(base);UI.baseId=base.id;UI.baseView='tabela';UI.baseSavedView='';
+ save();go('bases');
+ setTimeout(()=>{const n=$('#base-title-input');if(n){n.focus();n.select()}},60);
+ toast('Base criada. Adicione linhas e propriedades como no Notion.');
+ return base;
+}
+function baseItems7(base){
+ let items=liveItems().filter(i=>String(i.baseId)===String(base.id));
+ const saved=(base.views||[]).find(v=>String(v.id)===String(UI.baseSavedView));
+ if(saved&&saved.filterProp&&saved.filterValue)
+  items=items.filter(i=>String(Array.isArray(i.props[saved.filterProp])?i.props[saved.filterProp][0]:i.props[saved.filterProp]||'')===String(saved.filterValue));
+ if(UI.baseStatus)items=items.filter(i=>itemStatusText(i)===UI.baseStatus);
+ if(UI.baseFilterProp&&UI.baseFilterValue){
+  const p=base.properties.find(x=>x.key===UI.baseFilterProp);
+  items=items.filter(i=>{
+   const txt=p?propText(i,p):String(i.title||'');
+   return normTxt(txt).includes(normTxt(UI.baseFilterValue));
+  });
+ }
+ const q=(UI.baseSearch||'').toLowerCase();
+ if(q)items=items.filter(i=>(i.title+' '+JSON.stringify(i.props)).toLowerCase().includes(q));
+ const sortKey=UI.baseSort||(saved&&saved.sortProp)||'';
+ if(sortKey){
+  items=items.slice().sort((a,b)=>{
+   const pa=base.properties.find(x=>x.key===sortKey);
+   const va=sortKey==='nome'?a.title:(pa?propText(a,pa):a.props[sortKey]);
+   const vb=sortKey==='nome'?b.title:(pa?propText(b,pa):b.props[sortKey]);
+   return String(va||'').localeCompare(String(vb||''),'pt-BR')*(UI.baseSortDir||1);
+  });
+ }
+ return items;
+}
+function visibleProps7(base){
+ const saved=(base.views||[]).find(v=>String(v.id)===String(UI.baseSavedView));
+ const all=base.properties.filter(p=>!['title','titulo','nome'].includes(String(p.key).toLowerCase()));
+ if(saved&&Array.isArray(saved.showProps)&&saved.showProps.length)
+  return all.filter(p=>saved.showProps.includes(p.key));
+ return all.filter(p=>p.visible!==false);
+}
+function relationCell7(it,p){
+ const v=it.props[p.key];
+ const ids=Array.isArray(v)?v:(v?[v]:[]);
+ const linked=ids.map(id=>itemById(id)).filter(x=>x&&!isDeleted(x));
+ const opts=liveItems().filter(i=>String(i.id)!==String(it.id)&&(!p.relationBaseId||String(i.baseId)===String(p.relationBaseId))&&!ids.map(String).includes(String(i.id)));
+ return '<div class="rel-cell">'+
+  linked.map(li=>'<span class="chip rel-chip"><button type="button" data-action="open-page" data-id="'+esc(li.id)+'" title="Abrir '+esc(li.title||'página')+'">'+esc(li.title||'Sem título')+'</button>'+
+   '<button type="button" class="rel-x" data-action7="rel-remove" data-item="'+esc(it.id)+'" data-key="'+esc(p.key)+'" data-to="'+esc(li.id)+'" title="Desligar" aria-label="Desligar '+esc(li.title||'página')+'">'+icon('x')+'</button></span>').join('')+
+  '<select data-change="prop-relation-add" data-item="'+esc(it.id)+'" data-key="'+esc(p.key)+'" aria-label="Ligar a outra página"><option value="">+ Ligar...</option>'+
+  opts.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.title||'Sem título')+'</option>').join('')+'</select></div>';
+}
+function cell7(it,p){
+ if(p.type==='relation')return relationCell7(it,p);
+ if(p.type==='rollup')return '<span class="rollup-val">'+esc(computeRollup(it,p))+'</span>';
+ if(p.type==='created_time')return '<span class="small mut">'+esc(fmtDate(it.createdAt))+'</span>';
+ if(p.type==='last_edited_time')return '<span class="small mut">'+esc(fmtDate(it.updatedAt))+'</span>';
+ return baseCell(it,p);
+}
+function groupValue7(it,base,key){
+ if(!key)return'';
+ const p=base.properties.find(x=>x.key===key);
+ const txt=p?propText(it,p):'';
+ return txt||'Sem valor';
+}
+function baseTable7(base,items,props){
+ const head='<thead><tr><th class="th-name">'+icon('page')+' Nome</th>'+
+  props.map(p=>'<th><span class="th-prop" title="'+esc(p.type)+'">'+esc(p.name||p.key)+'</span></th>').join('')+
+  '<th class="th-add"><button type="button" class="th-addbtn" data-action7="base-add-prop" data-id="'+esc(base.id)+'" title="Nova propriedade">'+icon('plus')+'</button></th></tr></thead>';
+ const row=it=>{
+  const p=statusPastel(itemStatusText(it));
+  return '<tr'+(p?' style="background:'+p[1]+'"':'')+'>'+
+   '<td class="td-name"><span class="row" style="gap:4px"><span class="picon" style="font-size:15px;width:20px">'+pageIcon(it.icon)+'</span>'+
+   '<input class="title-input" data-change7="item-title" data-item="'+esc(it.id)+'" value="'+esc(it.title||'')+'" placeholder="Sem título" aria-label="Nome do item"'+(p?' style="color:'+p[0]+';font-weight:600"':'')+'>'+
+   '<button type="button" class="iconbtn row-open" data-action="open-page" data-id="'+esc(it.id)+'" title="Abrir página">'+icon('ext')+'</button></span></td>'+
+   props.map(pr=>'<td>'+cell7(it,pr)+'</td>').join('')+
+   '<td><button class="iconbtn" data-action="page-menu" data-id="'+esc(it.id)+'" title="Ações">'+icon('dots')+'</button></td></tr>';
+ };
+ let rows='';
+ if(UI.baseGroup){
+  const groups={};
+  items.forEach(it=>{const g=groupValue7(it,base,UI.baseGroup);(groups[g]=groups[g]||[]).push(it)});
+  rows=Object.keys(groups).sort().map(g=>
+   '<tr class="group-row"><td colspan="'+(props.length+2)+'">'+esc(g)+' <span class="chip">'+groups[g].length+'</span></td></tr>'+
+   groups[g].map(row).join('')).join('');
+ }else rows=items.map(row).join('');
+ return '<div class="base-table-wrap"><table class="base notion-table">'+head+'<tbody>'+rows+
+  '<tr class="new-row"><td colspan="'+(props.length+2)+'"><button type="button" class="new-row-btn" data-action7="base-add-row" data-id="'+esc(base.id)+'">'+icon('plus')+' Novo item</button></td></tr>'+
+  '</tbody></table></div>';
+}
+function baseCalendar7(base,items){
+ const cursor=UI.baseCalCursor||new Date();
+ const first=new Date(cursor.getFullYear(),cursor.getMonth(),1);
+ const start=addDays(first,-((first.getDay()+6)%7));
+ const dateProp=base.properties.find(p=>p.type==='date');
+ const dayOf=it=>{
+  const v=dateProp?it.props[dateProp.key]:null;
+  return String(v||itemDate(it)||'').slice(0,10);
+ };
+ const title=first.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+ let cells='';
+ for(let i=0;i<42;i++){
+  const d=addDays(start,i);const k=todayStr(d);
+  const list=items.filter(it=>dayOf(it)===k);
+  cells+='<div class="bcal-day'+(d.getMonth()!==first.getMonth()?' out':'')+(k===todayStr()?' today':'')+'">'+
+   '<span class="bcal-num">'+d.getDate()+'</span>'+
+   list.map(it=>{const p=statusPastel(itemStatusText(it));
+    return '<button type="button" class="calpill" data-action="open-page" data-id="'+esc(it.id)+'"'+(p?' style="background:'+p[1]+';color:'+p[0]+'"':'')+' title="'+esc(it.title||'Sem título')+'"><span class="caltitle">'+esc(it.title||'Sem título')+'</span></button>'}).join('')+
+   '<button type="button" class="bcal-add" data-action7="base-add-row" data-id="'+esc(base.id)+'" data-date="'+k+'" title="Novo item neste dia">'+icon('plus')+'</button></div>';
+ }
+ const semData=items.filter(it=>!dayOf(it));
+ return '<div class="row" style="margin-bottom:10px"><button class="iconbtn" data-action7="base-cal-nav" data-dir="-1" title="Mês anterior">'+icon('chevL')+'</button>'+
+  '<strong class="capfirst">'+esc(title)+'</strong>'+
+  '<button class="iconbtn" data-action7="base-cal-nav" data-dir="1" title="Próximo mês">'+icon('chevR')+'</button>'+
+  '<button class="btn sm" data-action7="base-cal-today">Hoje</button>'+
+  (dateProp?'<span class="small mut">pela propriedade '+esc(dateProp.name||dateProp.key)+'</span>':'<span class="small mut">sem propriedade de data: usando a data do item</span>')+'</div>'+
+  '<div class="bcal-head">'+['seg','ter','qua','qui','sex','sáb','dom'].map(d=>'<span>'+d+'</span>').join('')+'</div>'+
+  '<div class="bcal-grid">'+cells+'</div>'+
+  (semData.length?'<p class="small mut" style="margin-top:10px">'+semData.length+' item(ns) sem data: '+semData.slice(0,8).map(it=>esc(it.title||'Sem título')).join(', ')+'</p>':'');
+}
+function basePanel7(base,props){
+ const panel=UI.basePanel;
+ if(!panel)return'';
+ if(panel==='filtrar'){
+  return '<div class="filter-panel"><div class="filter-grid">'+
+   '<div><label>Propriedade</label><select data-change7="base-filter-prop"><option value="">Escolher...</option>'+
+   base.properties.map(p=>'<option value="'+esc(p.key)+'" '+(UI.baseFilterProp===p.key?'selected':'')+'>'+esc(p.name||p.key)+'</option>').join('')+'</select></div>'+
+   '<div><label>Contém</label><input data-change7="base-filter-value" value="'+esc(UI.baseFilterValue)+'" placeholder="Valor do filtro"></div>'+
+   '<div><label>Status</label><select data-change="base-status"><option value="">Todos</option>'+
+   [...new Set(liveItems().filter(i=>String(i.baseId)===String(base.id)).map(itemStatusText).filter(Boolean))].map(x=>'<option value="'+esc(x)+'" '+(UI.baseStatus===x?'selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>'+
+   '</div><div class="row wrap" style="margin-top:12px"><span class="spacer"></span>'+
+   '<button class="btn sm" data-action7="base-filter-clear7">Limpar filtros</button></div></div>';
+ }
+ if(panel==='ordenar'){
+  return '<div class="filter-panel"><div class="filter-grid">'+
+   '<div><label>Ordenar por</label><select data-change7="base-sort"><option value="">Sem ordenação</option>'+
+   base.properties.map(p=>'<option value="'+esc(p.key)+'" '+(UI.baseSort===p.key?'selected':'')+'>'+esc(p.name||p.key)+'</option>').join('')+'</select></div>'+
+   '<div><label>Direção</label><select data-change7="base-sort-dir">'+
+   '<option value="1" '+((UI.baseSortDir||1)>0?'selected':'')+'>Crescente</option>'+
+   '<option value="-1" '+((UI.baseSortDir||1)<0?'selected':'')+'>Decrescente</option></select></div>'+
+   '</div></div>';
+ }
+ if(panel==='agrupar'){
+  return '<div class="filter-panel"><div class="filter-grid">'+
+   '<div><label>Agrupar por</label><select data-change7="base-group"><option value="">Sem agrupamento</option>'+
+   base.properties.filter(p=>!['title'].includes(p.type)).map(p=>'<option value="'+esc(p.key)+'" '+(UI.baseGroup===p.key?'selected':'')+'>'+esc(p.name||p.key)+'</option>').join('')+'</select></div>'+
+   '</div><p class="small mut" style="margin-top:8px">Vale na tabela, na lista e no quadro.</p></div>';
+ }
+ if(panel==='propriedades'){
+  return '<div class="filter-panel">'+
+   base.properties.map(p=>'<label class="row" style="gap:8px;padding:5px 0;cursor:pointer"><input type="checkbox" data-change="base-prop-visible" data-base="'+esc(base.id)+'" data-key="'+esc(p.key)+'" '+(p.visible===false?'':'checked')+'>'+
+    '<span style="flex:1">'+esc(p.name||p.key)+'</span><span class="small mut">'+esc(p.type)+'</span></label>').join('')+
+   '<button class="btn sm" style="margin-top:10px" data-action7="base-add-prop" data-id="'+esc(base.id)+'">'+icon('plus')+'Nova propriedade</button>'+
+   '<button class="btn sm" style="margin-top:10px;margin-left:6px" data-action="base-config" data-id="'+esc(base.id)+'">'+icon('gear')+'Editar tudo</button></div>';
+ }
+ return'';
+}
+viewBases=function(){
+ if(!S.bases.length){
+  return '<div class="pagehead"><h1>Bases</h1><span class="spacer"></span>'+
+   '<button class="btn primary" data-action7="base-create">'+icon('plus')+'Nova base</button></div>'+
+   '<div class="empty base-empty"><p>Nenhuma base ainda.</p>'+
+   '<button class="btn primary" data-action7="base-create">'+icon('plus')+'Criar primeira base</button></div>';
+ }
+ if(!UI.baseId||!baseById(UI.baseId))UI.baseId=S.bases[0].id;
+ const base=baseById(UI.baseId);
+ const items=baseItems7(base);
+ const props=visibleProps7(base);
+ const view=UI.baseView||'tabela';
+ let body='';
+ if(view==='tabela'){
+  body=baseTable7(base,items,props);
+ }else if(view==='lista'){
+  const row=it=>{const st=itemStatusText(it);const p=statusPastel(st);
+   return '<div class="listrow status-row" data-action="open-page" data-id="'+esc(it.id)+'" style="cursor:pointer'+(p?';background:'+p[1]:'')+'"><span class="picon" style="font-size:16px;width:22px">'+pageIcon(it.icon)+'</span><span style="flex:1;font-weight:600'+(p?';color:'+p[0]:'')+'">'+esc(it.title||'Sem título')+'</span>'+
+   statusChipHtml(st)+props.slice(0,3).map(pr=>'<span class="small mut">'+esc(propText(it,pr))+'</span>').join('')+'</div>'};
+  if(UI.baseGroup){
+   const groups={};items.forEach(it=>{const g=groupValue7(it,base,UI.baseGroup);(groups[g]=groups[g]||[]).push(it)});
+   body=Object.keys(groups).sort().map(g=>'<h3 class="group-head">'+esc(g)+' <span class="chip">'+groups[g].length+'</span></h3>'+groups[g].map(row).join('')).join('');
+  }else body=items.map(row).join('');
+  body+='<button type="button" class="new-row-btn" data-action7="base-add-row" data-id="'+esc(base.id)+'">'+icon('plus')+' Novo item</button>';
+ }else if(view==='quadro'){
+  const groupKey=UI.baseGroup||(props.find(p=>p.type==='status'||p.type==='select')||{}).key;
+  const gp=base.properties.find(p=>p.key===groupKey);
+  let cols=gp&&(gp.options||[]).length?(gp.options||[]).map(o=>typeof o==='string'?o:o.value):
+   [...new Set(items.map(it=>groupValue7(it,base,groupKey)))];
+  if(!cols.length)cols=['Sem valor'];
+  body='<div class="kanban" style="grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))">'+cols.map(c=>{
+   const ts=items.filter(it=>groupValue7(it,base,groupKey)===c);
+   const pc=pastel(statusColor(c));
+   return '<div class="kcol"><h3><span class="chip" '+(pc?'style="background:'+pc[1]+';color:'+pc[0]+'"':'')+'>'+esc(c)+'</span><span class="mut small">'+ts.length+'</span><span class="spacer"></span>'+
+    '<button class="iconbtn" data-action7="base-add-row" data-id="'+esc(base.id)+'" data-group-key="'+esc(groupKey||'')+'" data-group-value="'+esc(c)+'" title="Novo item aqui">'+icon('plus')+'</button></h3>'+
+    ts.map(it=>{const p=statusPastel(itemStatusText(it))||pc;
+     return '<div class="kcard" data-action="open-page" data-id="'+esc(it.id)+'"'+(p?' style="background:'+p[1]+'"':'')+'><strong'+(p?' style="color:'+p[0]+'"':'')+'>'+esc(it.title||'Sem título')+'</strong>'+
+     props.filter(pr=>pr.key!==groupKey).slice(0,3).map(pr=>{const t=propText(it,pr);return t?'<div class="small mut" style="margin-top:4px">'+esc(pr.name||pr.key)+': '+esc(t)+'</div>':''}).join('')+'</div>'}).join('')+
+    (ts.length?'':'<p class="small mut">Nada aqui.</p>')+'</div>'}).join('')+'</div>';
+ }else if(view==='calendario'){
+  body=baseCalendar7(base,items);
+ }else{
+  body='<div class="gallery">'+items.map(it=>{
+   const st=itemStatusText(it);const sp=statusPastel(st);
+   const p=pastel(it.cover&&!String(it.cover).startsWith('url:')?it.cover:(it.bgColor||it.color));
+   return '<div class="gcard" data-action="open-page" data-id="'+esc(it.id)+'"><div class="gcover" style="background:'+((sp||p)?(sp||p)[1]:'var(--bg3)')+'">'+(it.cover&&String(it.cover).startsWith('url:')?'<img src="'+esc(it.cover.slice(4))+'" style="width:100%;height:100%;object-fit:cover" alt="">':'')+'</div>'+
+    '<div class="gbody"'+(sp?' style="background:'+sp[1]+'"':'')+'><strong'+(sp?' style="color:'+sp[0]+'"':'')+'>'+esc(it.title||'Sem título')+'</strong> '+statusChipHtml(st)+
+    props.slice(0,3).map(pr=>'<div class="small mut">'+esc(pr.name||pr.key)+': '+esc(propText(it,pr))+'</div>').join('')+'</div></div>'}).join('')+'</div>'+
+   '<button type="button" class="new-row-btn" data-action7="base-add-row" data-id="'+esc(base.id)+'">'+icon('plus')+' Novo item</button>';
+ }
+ const total=liveItems().filter(i=>String(i.baseId)===String(base.id)).length;
+ const emptyState=total===0?
+  '<div class="empty base-empty"><p><strong>'+esc(base.name)+'</strong> ainda não tem nenhuma linha.</p>'+
+  '<p class="small mut">Crie o primeiro item e adicione propriedades (status, data, relação com outra base...) como no Notion.</p>'+
+  '<div class="row wrap" style="justify-content:center;gap:8px"><button class="btn primary" data-action7="base-add-row" data-id="'+esc(base.id)+'">'+icon('plus')+'Novo item</button>'+
+  '<button class="btn" data-action7="base-add-prop" data-id="'+esc(base.id)+'">'+icon('plus')+'Adicionar propriedade</button></div></div>':'';
+ const savedTabs=(base.views||[]).map(v=>'<button class="view-tab'+(String(UI.baseSavedView)===String(v.id)?' on':'')+'" data-action7="base-saved-view7" data-id="'+esc(v.id)+'">'+esc(v.name||v.type)+'</button>').join('');
+ const typeTabs=[['tabela','Tabela'],['lista','Lista'],['quadro','Quadro'],['galeria','Galeria'],['calendario','Calendário']]
+  .map(v=>'<button class="view-tab'+(view===v[0]&&!UI.baseSavedView?' on':'')+'" data-action7="base-view7" data-view="'+v[0]+'">'+v[1]+'</button>').join('');
+ const panelBtn=(key,label,ic,active)=>'<button type="button" class="btn sm'+(UI.basePanel===key?' on':'')+'" data-action7="base-panel" data-panel="'+key+'" aria-expanded="'+(UI.basePanel===key)+'">'+icon(ic)+label+(active?' ·':'')+'</button>';
+ return '<div class="base-head"><span class="picon base-head-icon">'+icon('base')+'</span>'+
+  '<input id="base-title-input" class="base-title-input" data-change7="base-rename" data-id="'+esc(base.id)+'" value="'+esc(base.name)+'" aria-label="Nome da base">'+
+  '<span class="chip">'+items.length+(items.length!==total?' de '+total:'')+' itens</span><span class="spacer"></span>'+
+  '<button class="btn" data-action7="base-create">'+icon('plus')+'Nova base</button>'+
+  '<button class="btn" data-action="base-template-menu" data-id="'+esc(base.id)+'">'+icon('copy')+'Modelos</button>'+
+  '<button class="btn primary" data-action="base-new-item" data-id="'+esc(base.id)+'">'+icon('plus')+'Novo item</button></div>'+
+  '<div class="view-tabs base-view-tabs">'+savedTabs+typeTabs+
+  '<button class="view-tab" data-action="base-view-save">+ Salvar visualização</button></div>'+
+  '<div class="row wrap base-toolbar">'+
+  panelBtn('filtrar','Filtrar','filter',UI.baseFilterProp||UI.baseStatus)+
+  panelBtn('ordenar','Ordenar','back',UI.baseSort)+
+  panelBtn('agrupar','Agrupar','board',UI.baseGroup)+
+  panelBtn('propriedades','Propriedades','gear',false)+
+  '<div class="searchbox" style="flex:1;min-width:160px">'+icon('search')+'<input id="base-search" placeholder="Buscar nesta base..." value="'+esc(UI.baseSearch||'')+'"></div>'+
+  '<select class="base-switch" data-change7="base-switch" aria-label="Trocar de base">'+
+  S.bases.map(b=>'<option value="'+esc(b.id)+'" '+(String(b.id)===String(base.id)?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select>'+
+  '</div>'+
+  basePanel7(base,props)+
+  emptyState+body;
+};
+function addPropModal7(base){
+ if(!base)return;
+ const relBases=S.bases.filter(b=>String(b.id)!==String(base.id));
+ const relProps=base.properties.filter(p=>p.type==='relation');
+ showModal('<h2>Nova propriedade</h2>'+
+  field('bp7-name','Nome','<input id="bp7-name" placeholder="Ex.: Prazo, Matéria, Responsável">')+
+  field('bp7-type','Tipo','<select id="bp7-type">'+PROP_TYPES7.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select>')+
+  field('bp7-options','Opções (seleção/status, separadas por vírgula)','<input id="bp7-options" placeholder="Não iniciada, Em andamento, Concluído">')+
+  field('bp7-relbase','Relação com a base','<select id="bp7-relbase"><option value="">Qualquer página/item</option>'+
+   relBases.map(b=>'<option value="'+esc(b.id)+'">'+esc(b.name)+'</option>').join('')+'</select>')+
+  field('bp7-rollrel','Rollup: a partir da relação','<select id="bp7-rollrel"><option value="">Escolher relação...</option>'+
+   relProps.map(p=>'<option value="'+esc(p.key)+'">'+esc(p.name||p.key)+'</option>').join('')+'</select>')+
+  field('bp7-rollprop','Rollup: mostrar a propriedade (vazio = contar itens)','<input id="bp7-rollprop" placeholder="Ex.: status">')+
+  field('bp7-formula','Fórmula','<input id="bp7-formula" placeholder="Ex.: dias até o prazo, bimestre">')+
+  '<p class="small mut">Relação liga esta base a outra (ou a páginas): na tabela você escolhe os itens ligados e clica para abrir. Rollup resume os itens ligados.</p>'+
+  '<div class="factions"><button class="btn" data-action="close-modal">Cancelar</button>'+
+  '<button class="btn primary" data-action7="base-add-prop-save" data-id="'+esc(base.id)+'">Adicionar propriedade</button></div>');
+}
+function addRow7(base,opts){
+ opts=opts||{};
+ const it=newItem({baseId:base.id,icon:base.icon||null,title:''});
+ base.properties.forEach(p=>{if(p.defaultValue!=null)it.props[p.key]=p.defaultValue});
+ if(opts.date){
+  const dp=base.properties.find(p=>p.type==='date');
+  if(dp)it.props[dp.key]=opts.date;
+  it.date=opts.date;
+ }
+ if(opts.groupKey&&opts.groupValue)it.props[opts.groupKey]=opts.groupValue;
+ save();render();
+ setTimeout(()=>{const inp=document.querySelector('[data-change7="item-title"][data-item="'+it.id+'"]');if(inp)inp.focus()},60);
+ return it;
+}
+/* criar base pelo / dentro da página também abre o editor */
+if(typeof transformBlock==='function'){
+ const _transform7=transformBlock;
+ transformBlock=function(itemId,blockId,type){
+  if(type==='base-nova'){
+   const it=itemById(itemId);const b=it&&it.blocks.find(x=>x.id===blockId);
+   const base={id:uid(),name:'Nova base',icon:'line:database',color:'#787774',
+    properties:defaultBaseProps(),
+    views:[{id:uid(),name:'Tabela',type:'table',showProps:['status','data']}],templates:[]};
+   S.bases.push(base);
+   if(b){b.type='base';b.refId=base.id;b.text=''}
+   UI.baseId=base.id;UI.baseView='tabela';save();go('bases');
+   setTimeout(()=>{const n=$('#base-title-input');if(n){n.focus();n.select()}},60);
+   toast('Base criada. Adicione linhas e propriedades como no Notion.');
+   return;
+  }
+  return _transform7(itemId,blockId,type);
+ };
+}
+/* backlinks também por relação e menção @título */
+if(typeof backlinks==='function'){
+ const _backlinks7=backlinks;
+ backlinks=function(it){
+  const out=_backlinks7(it);const seen=new Set(out.map(o=>String(o.id)));
+  liveItems().forEach(o=>{
+   if(String(o.id)===String(it.id)||seen.has(String(o.id)))return;
+   const viaProp=Object.values(o.props||{}).some(v=>(Array.isArray(v)?v:[v]).map(String).includes(String(it.id)));
+   const txt=(o.body||'')+' '+(o.blocks||[]).map(b=>(b.text||'')+' '+(b.text2||'')).join(' ');
+   const viaMention=it.title&&txt.toLowerCase().includes('@'+String(it.title).toLowerCase());
+   if(viaProp||viaMention){out.push(o);seen.add(String(o.id))}
+  });
+  return out;
+ };
+}
+
+/* ---------- ações da camada 7 ---------- */
+document.addEventListener('click',e=>{
+ const el=e.target.closest&&e.target.closest('[data-action7]');
+ /* Nova base: abre o editor direto, sem prompt */
+ const nb=e.target.closest&&e.target.closest('[data-action="base-new"]');
+ if(nb&&!el){e.preventDefault();e.stopPropagation();createBase7('Nova base');return}
+ if(!el)return;
+ const a=el.dataset.action7,id=el.dataset.id;
+ if(a==='tf-toggle'){UI.tfOpen=!UI.tfOpen;render()}
+ else if(a==='open-event'){const ev=S.events.find(x=>String(x.id)===String(id));if(ev)eventModal(ev)}
+ else if(a==='side-add-sub'){
+  const parent=itemById(id);
+  const it=newItem({parentId:id,title:''});
+  S.settings.sideOpen=S.settings.sideOpen||{};S.settings.sideOpen['pg:'+id]=true;
+  save();openPage(it.id);
+  toast('Subpágina criada em '+(parent?parent.title||'página':'página')+'.');
+ }
+ else if(a==='side-base-add'){
+  const base=baseById(id);if(!base)return;
+  S.settings.sideOpen=S.settings.sideOpen||{};S.settings.sideOpen['base:'+id]=true;
+  UI.baseId=id;UI.baseView='tabela';save();go('bases');addRow7(base);
+ }
+ else if(a==='base-create'){createBase7('Nova base')}
+ else if(a==='base-add-row'){
+  const base=baseById(id);if(!base)return;
+  addRow7(base,{date:el.dataset.date||null,groupKey:el.dataset.groupKey||null,groupValue:el.dataset.groupValue||null});
+ }
+ else if(a==='base-add-prop'){addPropModal7(baseById(id))}
+ else if(a==='base-add-prop-save'){
+  const base=baseById(id);if(!base)return;
+  const name=($('#bp7-name')||{}).value?$('#bp7-name').value.trim():'';
+  if(!name){toast('Dê um nome para a propriedade.');return}
+  const type=$('#bp7-type').value;
+  let key=normTxt(name).replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'')||uid();
+  if(base.properties.some(p=>p.key===key))key=key+'_'+Math.random().toString(36).slice(2,6);
+  const opts=($('#bp7-options').value||'').split(',').map(x=>x.trim()).filter(Boolean).map(value=>({value}));
+  const prop={id:key,key,name,type,visible:true};
+  if(opts.length)prop.options=opts;
+  else if(type==='status')prop.options=[{value:'Não iniciada'},{value:'Em andamento'},{value:'Concluído'}];
+  else if(type==='select'||type==='multi_select')prop.options=[{value:'Opção 1'},{value:'Opção 2'}];
+  if(type==='relation'){const rb=$('#bp7-relbase').value;if(rb)prop.relationBaseId=rb}
+  if(type==='rollup'){
+   const rel=$('#bp7-rollrel').value;
+   if(!rel){toast('Rollup precisa de uma propriedade de relação nesta base primeiro.');return}
+   prop.rollup={relationKey:rel,property:$('#bp7-rollprop').value.trim()||null};
+  }
+  if(type==='formula')prop.formula=$('#bp7-formula').value.trim();
+  base.properties.push(prop);
+  save();closeModal();render();toast('Propriedade "'+name+'" adicionada.');
+ }
+ else if(a==='base-panel'){UI.basePanel=UI.basePanel===el.dataset.panel?'':el.dataset.panel;render()}
+ else if(a==='base-view7'){UI.baseView=el.dataset.view;UI.baseSavedView='';render()}
+ else if(a==='base-saved-view7'){
+  const base=baseById(UI.baseId);const v=base&&(base.views||[]).find(x=>String(x.id)===String(id));
+  UI.baseSavedView=id;
+  if(v&&v.type)UI.baseView={board:'quadro',gallery:'galeria',list:'lista',calendar:'calendario',table:'tabela'}[v.type]||'tabela';
+  render();
+ }
+ else if(a==='base-filter-clear7'){UI.baseFilterProp='';UI.baseFilterValue='';UI.baseStatus='';UI.baseSearch='';render()}
+ else if(a==='base-cal-nav'){const c=UI.baseCalCursor||new Date();UI.baseCalCursor=new Date(c.getFullYear(),c.getMonth()+Number(el.dataset.dir),1);render()}
+ else if(a==='base-cal-today'){UI.baseCalCursor=new Date();render()}
+ else if(a==='rel-remove'){
+  const it=itemById(el.dataset.item);if(!it)return;
+  const cur=Array.isArray(it.props[el.dataset.key])?it.props[el.dataset.key]:[];
+  it.props[el.dataset.key]=cur.filter(x=>String(x)!==String(el.dataset.to));
+  S.relations=(S.relations||[]).filter(r=>!(String(r.fromItemId)===String(it.id)&&String(r.toItemId)===String(el.dataset.to)));
+  it.updatedAt=new Date().toISOString();save();render();toast('Ligação removida.');
+ }
+});
+document.addEventListener('change',e=>{
+ const el=e.target.closest&&e.target.closest('[data-change7]');
+ /* relação criada na tabela/página também vira ligação no grafo/backlinks */
+ if(e.target&&e.target.dataset&&e.target.dataset.change==='prop-relation-add'&&e.target.value){
+  const from=e.target.dataset.item,to=e.target.value;
+  S.relations=S.relations||[];
+  if(!S.relations.some(r=>String(r.fromItemId)===String(from)&&String(r.toItemId)===String(to))){
+   S.relations.push({id:uid(),fromItemId:from,toItemId:to});save();
+  }
+ }
+ if(!el)return;
+ const c=el.dataset.change7;
+ if(c==='tasks-show-events'){S.settings.tasksShowEvents=el.checked;save();render()}
+ else if(c==='item-title'){const it=itemById(el.dataset.item);if(it){it.title=el.value.trim();it.updatedAt=new Date().toISOString();save();renderSidebar()}}
+ else if(c==='base-rename'){const base=baseById(el.dataset.id);if(base){base.name=el.value.trim()||base.name;save();renderSidebar();toast('Base renomeada para '+base.name+'.')}}
+ else if(c==='base-switch'){UI.baseId=el.value;UI.baseSavedView='';UI.basePanel='';render()}
+ else if(c==='base-filter-prop'){UI.baseFilterProp=el.value;render()}
+ else if(c==='base-filter-value'){UI.baseFilterValue=el.value;render();
+  const n=document.querySelector('[data-change7="base-filter-value"]');if(n){n.focus();try{n.setSelectionRange(n.value.length,n.value.length)}catch(_){}}}
+ else if(c==='base-sort'){UI.baseSort=el.value;render()}
+ else if(c==='base-sort-dir'){UI.baseSortDir=Number(el.value);render()}
+ else if(c==='base-group'){UI.baseGroup=el.value;render()}
+});
+const _render7=render;
+render=function(){_render7();enhanceTasks7()};
+window.LiDesigner7={createBase7,addRow7,eventsForTasks,taskFilterChips,baseItems7,sideRow7};
+})();
+
 render();
 /* Clique numa notificação: abre direto no item (?page=, ?task=, ?event=).
    Tenta de novo por alguns segundos, pois os dados da conta podem chegar
@@ -4315,6 +4998,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-0900"></script>
+<script src="cloud.js?v=20261218-0915"></script>
 </body>
 </html>
