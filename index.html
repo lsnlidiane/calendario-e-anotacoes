@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-1915-bases-limpeza">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-1930-recuperacao-estudos">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1915-bases-limpeza',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-1930-recuperacao-estudos',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-1915-bases-limpeza"></script>
+<script src="config.js?v=20261218-1930-recuperacao-estudos"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -8961,6 +8961,163 @@ try{migrate()}catch(e){}
 })();
 </script>
 
-<script src="cloud.js?v=20261218-1915-bases-limpeza"></script>
+<script id="lidesigner-recuperacao-estudos-1930">
+(function(){
+'use strict';
+/* Restaura a recuperação de Design e Sustentabilidade (All In One 6->7)
+   ligada à matéria, início 2026-12-14, sem entrega; funde páginas
+   Estudos duplicadas preservando blocos/corpo/relações/filhos.
+   Idempotente; só em conta com as bases de estudos. */
+function key(t){var x=String(t==null?'':t).replace(/<[^>]+>/g,' ');
+ x=x.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu,' ');
+ return normTxt(x).replace(/[–—]/g,'-').replace(/\s+/g,' ').trim();}
+function live(){return (S.items||[]).filter(function(i){return !isDeleted(i)})}
+function baseByName(n){return (S.bases||[]).find(function(b){return key(b.name)===key(n)})||null}
+function textOf(v){return String(v||'').replace(/<[^>]+>/g,'').trim()}
+function blockSig(b){if(!b||typeof b!=='object')return '';
+ var sig=[b.type||'',textOf(b.text),textOf(b.text2),b.url||'',b.refId||'',(b.pageIds||[]).join(','),JSON.stringify(b.cols||'')].join('|');
+ return textOf(sig.replace(/[|,\[\]{}":]/g,''))?sig:'';}
+function score(it){var s=0;(it.blocks||[]).forEach(function(b){var g=blockSig(b);if(g)s+=2+Math.min(10,g.length/80);
+  if(/elevenreader|materias|configuracoes/i.test(JSON.stringify(b||'')))s+=8;});
+ if(textOf(it.body))s+=3;
+ s+=live().filter(function(i){return String(i.parentId)===String(it.id)}).length*4;
+ if(it.pinned)s+=2;if(it.icon)s+=1;if(it.cover)s+=1;return s;}
+function mergeInto(canon,dup,now,map){
+ canon.props=canon.props||{};dup.props=dup.props||{};
+ Object.keys(dup.props).forEach(function(k){var dv=dup.props[k],cv=canon.props[k];
+  if(Array.isArray(dv)||Array.isArray(cv)){var arr=(Array.isArray(cv)?cv:(cv?[cv]:[])).slice();
+   (Array.isArray(dv)?dv:(dv?[dv]:[])).forEach(function(v){if(!arr.some(function(x){return String(x)===String(v)}))arr.push(v)});
+   if(arr.length)canon.props[k]=arr;}
+  else if((cv==null||String(cv).trim()==='')&&dv!=null&&String(dv).trim()!=='')canon.props[k]=dv;});
+ var seen={};(canon.blocks||[]).forEach(function(b){var g=blockSig(b);if(g)seen[g]=1});
+ (dup.blocks||[]).forEach(function(b){var g=blockSig(b);
+  if(g&&!seen[g]){canon.blocks=canon.blocks||[];canon.blocks.push(JSON.parse(JSON.stringify(b)));seen[g]=1}});
+ if(textOf(dup.body)&&textOf(canon.body).indexOf(textOf(dup.body))<0)
+  canon.body=(canon.body?canon.body+'\n\n':'')+dup.body;
+ canon.tags=canon.tags||[];(dup.tags||[]).forEach(function(t){if(canon.tags.indexOf(t)<0)canon.tags.push(t)});
+ ['icon','cover','color','bgColor'].forEach(function(f){if(!canon[f]&&dup[f])canon[f]=dup[f]});
+ if(dup.pinned)canon.pinned=true;
+ if(dup.width==='wide')canon.width='wide';
+ if(dup.smallText)canon.smallText=true;
+ map[String(dup.id)]=canon.id;
+ dup.deletedAt=now;dup.mergedInto=canon.id;dup.updatedAt=now;canon.updatedAt=now;}
+function repoint(map){var changed=false;function mp(id){return map[String(id)]||id}
+ S.items.forEach(function(it){
+  if(it.parentId&&map[String(it.parentId)]){it.parentId=mp(it.parentId);changed=true}
+  var props=it.props||{};
+  Object.keys(props).forEach(function(k){var v=props[k];
+   if(Array.isArray(v)){var out=[];v.forEach(function(x){var y=mp(x);
+     if(!out.some(function(z){return String(z)===String(y)}))out.push(y)});
+    if(JSON.stringify(out)!==JSON.stringify(v)){props[k]=out;changed=true}}
+   else if(v!=null&&map[String(v)]){props[k]=mp(v);changed=true}});
+  (it.blocks||[]).forEach(function(b){
+   if(b.refId&&map[String(b.refId)]){b.refId=mp(b.refId);changed=true}
+   if(Array.isArray(b.pageIds)){var np=b.pageIds.map(mp).filter(function(v,i,a){return a.map(String).indexOf(String(v))===i});
+    if(JSON.stringify(np)!==JSON.stringify(b.pageIds)){b.pageIds=np;changed=true}}
+   if(Array.isArray(b.cols))b.cols.forEach(function(col){
+    var kids=Array.isArray(col)?col:(col&&col.children)||[];
+    kids.forEach(function(c){if(c&&typeof c==='object'&&c.refId&&map[String(c.refId)]){c.refId=mp(c.refId);changed=true}})});
+   ['text','text2'].forEach(function(f){if(typeof b[f]==='string'){var t=b[f];
+    Object.keys(map).forEach(function(old){t=t.split('data-page="'+old+'"').join('data-page="'+map[old]+'"');
+     t=t.split('data-id="'+old+'"').join('data-id="'+map[old]+'"')});
+    if(t!==b[f]){b[f]=t;changed=true}}});
+  });});
+ if(Array.isArray(S.relations)){var seen={},rels=[];
+  S.relations.forEach(function(r){var from=mp(r.fromItemId),to=mp(r.toItemId);
+   if(String(from)===String(to)){changed=true;return}
+   var k=[String(from),String(to)].sort().join('|');
+   if(seen[k]){changed=true;return}seen[k]=1;
+   if(String(from)!==String(r.fromItemId)||String(to)!==String(r.toItemId)){r.fromItemId=from;r.toItemId=to;changed=true}
+   rels.push(r);});
+  if(rels.length!==S.relations.length)changed=true;S.relations=rels;}
+ ['tasks','events'].forEach(function(field){(S[field]||[]).forEach(function(o){
+  ['sourceItemId','itemId','pageId','materiaId'].forEach(function(k){
+   if(o[k]&&map[String(o[k])]){o[k]=mp(o[k]);changed=true}})});});
+ if(S.reviews)['sets','requests','cards'].forEach(function(field){
+  (S.reviews[field]||[]).forEach(function(o){if(o.itemId&&map[String(o.itemId)]){o.itemId=mp(o.itemId);changed=true}})});
+ (S.boards||[]).forEach(function(board){(board.elements||[]).forEach(function(el){
+  ['refId','itemId','pageId','sourceItemId'].forEach(function(k){
+   if(el[k]&&map[String(el[k])]){el[k]=mp(el[k]);changed=true}})});});
+ (S.bases||[]).forEach(function(b){
+  if(b.parentPageId&&map[String(b.parentPageId)]){b.parentPageId=mp(b.parentPageId);changed=true}});
+ try{if(UI.pageId&&map[String(UI.pageId)])UI.pageId=mp(UI.pageId)}catch(e){}
+ return changed;}
+function linkBoth(a,b,pa,pb){var changed=false;
+ [[a,pa,b],[b,pb,a]].forEach(function(t){var it=t[0],k=t[1],other=t[2];
+  it.props=it.props||{};
+  var arr=Array.isArray(it.props[k])?it.props[k].slice():(it.props[k]?[it.props[k]]:[]);
+  if(!arr.some(function(x){return String(x)===String(other.id)})){arr.push(other.id);it.props[k]=arr;changed=true}});
+ S.relations=S.relations||[];
+ if(!S.relations.some(function(r){
+  return (String(r.fromItemId)===String(a.id)&&String(r.toItemId)===String(b.id))||
+         (String(r.fromItemId)===String(b.id)&&String(r.toItemId)===String(a.id));}))
+  {S.relations.push({id:uid(),fromItemId:a.id,toItemId:b.id});changed=true}
+ return changed;}
+function isRecovery(it){var k=key(it.title);
+ return k.indexOf('design e sustentabilidade')>=0&&k.indexOf('recuperacao')>=0;}
+function migrate(){
+ if(!S||!Array.isArray(S.bases)||!Array.isArray(S.items))return false;
+ var cursos=baseByName('Cursos'),materias=baseByName('Matérias'),all=baseByName('All In One');
+ if(!cursos||!materias||!all)return false;
+ S.settings=S.settings||{};
+ var now=new Date().toISOString(),changed=false,map={};
+ var estudos=live().filter(function(i){return key(i.title)==='estudos'&&!i.baseId});
+ if(estudos.length>1){
+  estudos.sort(function(a,b){var d=score(b)-score(a);if(d)return d;
+   return String(a.createdAt||'9999').localeCompare(String(b.createdAt||'9999'));});
+  var canon=estudos[0];
+  estudos.slice(1).forEach(function(dup){mergeInto(canon,dup,now,map);changed=true});
+  if(repoint(map))changed=true;
+  var config=live().find(function(i){return key(i.title)==='configuracoes'&&!i.baseId});
+  if(config&&String(config.parentId)!==String(canon.id)){config.parentId=canon.id;config.updatedAt=now;changed=true}
+ }
+ var materia=live().find(function(i){
+  return String(i.baseId)===String(materias.id)&&key(i.title)==='design e sustentabilidade';});
+ var rec=live().find(function(i){return String(i.baseId)===String(all.id)&&isRecovery(i)});
+ if(!rec&&!S.settings.estudosRecuperacaoV1){
+  rec=(S.items||[]).find(function(i){
+   return String(i.baseId)===String(all.id)&&isRecovery(i)&&!i.mergedInto;})||null;
+  if(rec){delete rec.deletedAt;changed=true}
+  else{
+   rec={id:uid(),baseId:all.id,parentId:null,
+    title:'Design e Sustentabilidade — Prova Mista (Recuperação)',
+    icon:null,cover:null,
+    body:'Recuperação aberta desde 14/12/2026. Exige solicitação no AVA e liberação após compensação do pagamento da taxa. Prova presencial ainda sem agendamento.',
+    blocks:[{id:uid(),type:'text',text:''}],props:{},status:'sem_status',date:null,tags:[],
+    pinned:false,smallText:false,width:'normal',createdAt:now,updatedAt:now};
+   S.items.push(rec);changed=true;
+  }
+ }
+ if(rec){
+  rec.props=rec.props||{};
+  var want={nome:rec.title,status:'Em andamento',area:'Estudos',tipo:'Prova Presencial',inicio:'2026-12-14'};
+  Object.keys(want).forEach(function(k){
+   if(rec.props[k]==null||String(rec.props[k]).trim()===''){rec.props[k]=want[k];changed=true}});
+  if(rec.props.inicio!=='2026-12-14'&&!S.settings.estudosRecuperacaoV1){rec.props.inicio='2026-12-14';changed=true}
+  if(rec.props.entrega){delete rec.props.entrega;changed=true}
+  if(materia&&linkBoth(rec,materia,'conteudo','acao'))changed=true;
+  if(!S.settings.estudosRecuperacaoV1){S.settings.estudosRecuperacaoV1=now;changed=true}
+  if(changed)rec.updatedAt=now;
+ }
+ if(changed){S.settings.updatedAt=now;
+  try{saveNow('local')}catch(e){try{save()}catch(e2){}}}
+ return changed;
+}
+function counts(){function n(b){return b?live().filter(function(i){return String(i.baseId)===String(b.id)}).length:0}
+ return{cursos:n(baseByName('Cursos')),materias:n(baseByName('Matérias')),
+  all:n(baseByName('All In One')),
+  estudos:live().filter(function(i){return key(i.title)==='estudos'&&!i.baseId}).length};}
+var _renderRec=render;
+render=function(){try{migrate()}catch(e){}_renderRec()};
+if(window.AppState){
+ var _setStateRec=window.AppState.setState;
+ window.AppState.setState=function(st,opts){var r=_setStateRec(st,opts);
+  try{if(migrate())render()}catch(e){}return r;};
+}
+window.LiDesignerRecuperacaoEstudos={migrate:migrate,counts:counts};
+try{migrate()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-1930-recuperacao-estudos"></script>
 </body>
 </html>
