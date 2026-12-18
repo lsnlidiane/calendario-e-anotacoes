@@ -32,7 +32,7 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1700-sw',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-1730-estudos',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
@@ -7843,6 +7843,191 @@ window.LiDesignerInlineBase={enhance:enhance};
 try{enhance()}catch(e){}
 })();
 </script>
-<script src="cloud.js?v=20261218-1715-inlinebase"></script>
+<style id="lidesigner-estudos-replica">
+/* Réplica da página Estudos do Notion: largura total, texto pequeno, colunas */
+body[data-view="pagina"] .doc.wide{width:min(1180px,100%);max-width:1180px}
+.ncols{display:grid;gap:24px;flex:1;min-width:0;margin:2px 0}
+.ncol{display:flex;flex-direction:column;gap:2px;min-width:0;align-items:flex-start}
+.nmention{display:inline-flex;align-items:center;gap:6px;font-size:14px;line-height:1.5;color:var(--tx);text-decoration:none;background:transparent;border:0;padding:2px 4px;border-radius:4px;cursor:pointer;font:inherit;text-align:left;max-width:100%}
+.nmention:hover{background:rgba(55,53,47,.08)}
+.nmention .nm-name{text-decoration:underline;text-decoration-color:rgba(55,53,47,.35);text-underline-offset:2px;overflow-wrap:anywhere}
+.nmention svg{width:16px;height:16px;color:var(--mut);flex:0 0 auto}
+.nmention .picon{flex:0 0 auto}
+.notion-btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;font-weight:500;color:var(--tx);background:rgba(55,53,47,.06);border:1px solid rgba(55,53,47,.09);border-radius:6px;padding:5px 12px;cursor:pointer;max-width:100%}
+.notion-btn:hover{background:rgba(55,53,47,.1)}
+.ntoggle{flex:1;min-width:0}
+.ntoggle>summary{cursor:pointer;font-size:16px;font-weight:600;color:var(--tx);padding:3px 4px;border-radius:4px;list-style:none}
+.ntoggle>summary::-webkit-details-marker{display:none}
+.ntoggle>summary::before{content:"›";display:inline-block;margin-right:6px;color:var(--mut);transition:transform .15s}
+.ntoggle[open]>summary::before{transform:rotate(90deg)}
+.ntoggle .ntoggle-body{margin:2px 0 4px 22px;display:flex;flex-direction:column;gap:1px;align-items:flex-start}
+.hub-details{margin:34px 0 8px;border-top:1px solid rgba(55,53,47,.09);padding-top:10px}
+.hub-details>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--mut);padding:4px;border-radius:4px;list-style:none}
+.hub-details>summary::-webkit-details-marker{display:none}
+.hub-details>summary::before{content:"›";display:inline-block;margin-right:6px;transition:transform .15s}
+.hub-details[open]>summary::before{transform:rotate(90deg)}
+.hub-details .estudos-hub{margin-top:10px}
+.hub-details .estudos-hub h2{display:none}
+.crumb-anc{color:var(--mut)}
+@media(max-width:760px){.ncols{grid-template-columns:1fr!important;gap:8px}}
+</style>
+<script>
+/* ===== Réplica da página Estudos do Notion (migração uma vez por conta) =====
+   Estrutura lida do Notion: largura total, texto pequeno, ícone de
+   pensamento; 3 colunas (Matérias, ElevenReader, Drive); 4 colunas
+   (3 botões + subpágina Configurações); base inline Nova fonte de dados.
+   Configurações: capa, ícone de chave, 3 colunas (Cursos+1 botão,
+   Matérias+1, All In One+5), divisor, toggle Quero aprender.
+   Não apaga nada: blocos existentes ficam abaixo da réplica. */
+(function(){
+ const findBase=names=>S.bases.find(b=>names.includes(normTxt(b.name)))||null;
+ const btn=(label)=>({kind:'button',label:label});
+ const mention=base=>({kind:'base-mention',refId:base.id,label:base.name});
+ function driveUrl(){
+  const re=/https:\/\/drive\.google\.com\/drive\/folders\/[^\s"'<\\]+/;
+  const q=(S.settings.quickLinks&&S.settings.quickLinks.added)||[];
+  for(const l of q){const m=String(l.url||'').match(re);if(m)return m[0]}
+  for(const it of liveItems()){
+   for(const b of (it.blocks||[])){
+    const m=String(b.url||'').match(re)||String(b.text||'').match(re);
+    if(m)return m[0];
+   }
+   const m=String(it.body||'').match(re);if(m)return m[0];
+  }
+  return 'https://drive.google.com/drive/my-drive';
+ }
+ function ensurePage(title,parentId,extra){
+  let it=liveItems().find(i=>normTxt(i.title)===normTxt(title)&&(!parentId||String(i.parentId)===String(parentId))&&!i.baseId)
+      ||liveItems().find(i=>normTxt(i.title)===normTxt(title)&&!i.baseId);
+  if(!it){it=newItem(Object.assign({title:title,parentId:parentId||null,blocks:[]},extra||{}))}
+  else if(parentId&&!it.parentId)it.parentId=parentId;
+  return it;
+ }
+ function prependReplica(it,blocks){
+  const cur=(it.blocks||[]).filter(b=>!(b.type==='text'&&!String(b.text||'').replace(/<[^>]+>/g,'').trim()));
+  it.blocks=blocks.concat(cur);
+ }
+ function migrate(){
+  if(S.settings.estudosReplicaV1)return false;
+  const materias=findBase(['materias']),cursos=findBase(['cursos']),
+        allinone=findBase(['all in one','provas e trabalhos']),
+        novafonte=findBase(['nova fonte de dados']);
+  if(!materias||!cursos||!allinone)return false; /* espera os dados da conta */
+  const estudos=ensurePage('Estudos',null,{icon:'💭',width:'wide',smallText:true});
+  estudos.width='wide';estudos.smallText=true;estudos.notionReplica=true;
+  if(!estudos.icon)estudos.icon='💭';
+  const config=ensurePage('Configurações',estudos.id,{icon:'🔧'});
+  if(!config.icon)config.icon='🔧';
+  if(!config.cover)config.cover='url:https://images.unsplash.com/photo-1434030216411-0b793f4b4173?w=1600&q=80';
+  if(!(estudos.blocks||[]).some(b=>b.replicaKey==='estudos-v1')){
+   const blocks=[
+    {id:uid(),type:'notion-cols',replicaKey:'estudos-v1',cols:[
+      [mention(materias)],
+      [{kind:'link',label:'ElevenReader',url:'https://elevenreader.io/pt-BR/reader/library'}],
+      [{kind:'link',label:'Google Drive',url:driveUrl()}]
+    ]},
+    {id:uid(),type:'notion-cols',replicaKey:'estudos-v1',cols:[
+      [btn('Botão 1')],[btn('Botão 2')],[btn('Botão 3')],
+      [{kind:'subpage',refId:config.id,label:'Configurações'}]
+    ]}
+   ];
+   if(novafonte&&!(estudos.blocks||[]).some(b=>b.type==='base'&&String(b.refId)===String(novafonte.id)))
+    blocks.push({id:uid(),type:'base',replicaKey:'estudos-v1',refId:novafonte.id,text:'',view:'tabela'});
+   prependReplica(estudos,blocks);
+  }
+  if(!(config.blocks||[]).some(b=>b.replicaKey==='config-v1')){
+   const learn=['⭐Comunista','Matérias Faculdade','Inglês'].map(t=>{
+     const p=ensurePage(t,config.id,{});return p.id;
+   });
+   prependReplica(config,[
+    {id:uid(),type:'notion-cols',replicaKey:'config-v1',cols:[
+      [mention(cursos),btn('Botão 1')],
+      [mention(materias),btn('Botão 1')],
+      [mention(allinone),btn('Botão 1'),btn('Botão 2'),btn('Botão 3'),btn('Botão 4'),btn('Botão 5')]
+    ]},
+    {id:uid(),type:'divider',replicaKey:'config-v1'},
+    {id:uid(),type:'notion-toggle',replicaKey:'config-v1',text:'Quero aprender',open:true,pageIds:learn}
+   ]);
+  }
+  S.settings.estudosReplicaV1=new Date().toISOString();
+  save();
+  return true;
+ }
+ /* renderização dos blocos da réplica */
+ function childHtml(it,b,ci,ki,c){
+  if(!c)return '';
+  if(c.kind==='base-mention'){const base=baseById(c.refId);
+   return '<button type="button" class="nmention" data-action="open-base" data-id="'+esc(c.refId)+'" title="Abrir base '+esc(base?base.name:c.label||'')+'">'+icon('base')+'<span class="nm-name">'+esc(base?base.name:c.label||'Base')+'</span></button>'}
+  if(c.kind==='link')
+   return '<a class="nmention" href="'+esc(c.url||'#')+'" target="_blank" rel="noopener" title="'+esc(c.url||'')+'">'+faviconHtml(c.url)+'<span class="nm-name">'+esc(c.label||c.url||'Link')+'</span></a>';
+  if(c.kind==='subpage'){const sub=itemById(c.refId);
+   return '<button type="button" class="nmention" data-action="open-page" data-id="'+esc(c.refId)+'" title="Abrir página">'+(sub?'<span class="picon">'+pageIcon(sub.icon)+'</span>':icon('page'))+'<span class="nm-name">'+esc(sub?sub.title:c.label||'Página')+'</span></button>'}
+  if(c.kind==='button')
+   return '<button type="button" class="notion-btn" data-action13="btn-edit" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" data-col="'+ci+'" data-idx="'+ki+'" title="Clique para renomear este botão">'+esc(c.label||'Botão')+'</button>';
+  return '';
+ }
+ const _blockHtmlReplica=blockHtml;
+ blockHtml=function(it,b,idx){
+  if(!b||(b.type!=='notion-cols'&&b.type!=='notion-toggle'))return _blockHtmlReplica(it,b,idx);
+  const tools='<span class="btools"><button data-action="block-add" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" title="Adicionar bloco abaixo">'+icon('plus')+'</button><button data-action="block-menu" data-item="'+esc(it.id)+'" data-block="'+esc(b.id)+'" title="Ações do bloco">'+icon('grip')+'</button></span>';
+  let inner='';
+  if(b.type==='notion-cols'){
+   const cols=Array.isArray(b.cols)?b.cols:[];
+   inner='<div class="ncols" style="grid-template-columns:repeat('+Math.max(cols.length,1)+',minmax(0,1fr))">'+
+    cols.map((col,ci)=>'<div class="ncol">'+(Array.isArray(col)?col:[]).map((c,ki)=>childHtml(it,b,ci,ki,c)).join('')+'</div>').join('')+'</div>';
+  }else{
+   const pages=(b.pageIds||[]).map(id=>itemById(id)).filter(p=>p&&!isDeleted(p));
+   inner='<details class="ntoggle"'+(b.open?' open':'')+'><summary>'+esc(b.text||'Tópico')+'</summary><div class="ntoggle-body">'+
+    pages.map(p=>'<button type="button" class="nmention" data-action="open-page" data-id="'+esc(p.id)+'"><span class="picon">'+pageIcon(p.icon)+'</span><span class="nm-name">'+esc(p.title||'Sem título')+'</span></button>').join('')+
+    '</div></details>';
+  }
+  return '<div class="block b-'+esc(b.type)+'" data-block-row="'+esc(b.id)+'">'+tools+inner+'</div>';
+ };
+ /* botão editável: clique renomeia, sem ação inventada */
+ document.addEventListener('click',function(e){
+  const el=e.target.closest&&e.target.closest('[data-action13="btn-edit"]');
+  if(el){e.preventDefault();e.stopPropagation();
+   const it=itemById(el.dataset.item);const b=it&&(it.blocks||[]).find(x=>String(x.id)===String(el.dataset.block));
+   const c=b&&b.cols&&b.cols[Number(el.dataset.col)]&&b.cols[Number(el.dataset.col)][Number(el.dataset.idx)];
+   promptModal('Botão','Nome do botão',c?c.label:'','replica-btn-save',
+     'data-item="'+esc(el.dataset.item)+'" data-block="'+esc(el.dataset.block)+'" data-col="'+el.dataset.col+'" data-idx="'+el.dataset.idx+'"');
+   return}
+  const sv=e.target.closest&&e.target.closest('[data-action="replica-btn-save"]');
+  if(sv){e.preventDefault();e.stopPropagation();
+   const it=itemById(sv.dataset.item);const b=it&&(it.blocks||[]).find(x=>String(x.id)===String(sv.dataset.block));
+   const c=b&&b.cols&&b.cols[Number(sv.dataset.col)]&&b.cols[Number(sv.dataset.col)][Number(sv.dataset.idx)];
+   const inp=document.querySelector('#prompt-input');
+   if(c&&inp){c.label=inp.value.trim()||c.label;save()}
+   closeModal();render()}
+ },true);
+ /* breadcrumb My Brain / QG / Estudos + hub recolhido abaixo da réplica */
+ const _viewPageReplica=viewPage;
+ viewPage=function(){
+  let html=_viewPageReplica();
+  const it=itemById(UI.pageId);
+  if(!it||normTxt(it.title)!=='estudos')return html;
+  if(it.notionReplica)
+   html=html.replace('>Páginas</button>','>My Brain</button><span>›</span><span class="crumb-anc">QG</span>');
+  const hub=html.match(/<section class="estudos-hub"[\s\S]*?<\/section>/);
+  if(hub){
+   html=html.replace(hub[0],'');
+   const details='<details class="hub-details"><summary>Como seus estudos se organizam</summary>'+hub[0]+'</details>';
+   const marker='<div class="page-tail"';
+   html=html.includes(marker)?html.replace(marker,details+marker):html+details;
+  }
+  return html;
+ };
+ /* migração roda quando os dados da conta chegam (render/setState/troca de conta) */
+ const _renderReplica=render;
+ render=function(){try{migrate()}catch(e){}_renderReplica()};
+ if(window.AppState){
+  const _setState=window.AppState.setState;
+  window.AppState.setState=function(st,opts){const r=_setState(st,opts);try{if(migrate())render()}catch(e){}return r};
+ }
+ window.LiDesignerEstudosReplica={migrate:migrate};
+ try{migrate()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-1730-estudos"></script>
 </body>
 </html>
