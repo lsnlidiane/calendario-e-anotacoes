@@ -378,7 +378,10 @@
       checkServerSync().then(function (status) {
         if (!isCurrentOwner(ownerAtLogin)) return;
         if (status && status.connected) {
-          googleSync({ silent: true, auto: true }).catch(function () {});
+          /* Pendência já done foi confirmada pelo status: sem pendência
+             real, abrir o app não dispara sync nem push. */
+          if (pendingGoogleRows() > 0)
+            googleSync({ silent: true, auto: true }).catch(function () {});
           return;
         }
         var hasProviderToken = adoptProviderToken(session);
@@ -1011,6 +1014,83 @@
     });
     return n;
   }
+  /* Confirmações done do servidor (status/sync): limpa a pendência local
+     correspondente por local_id/mutação + hash, vinculando o google_id.
+     Sem isso a linha ficava pending para sempre com o outbox done, e cada
+     abertura/edição reenviava estado e disparava sync à toa. */
+  function applyCompletedToState(st, items) {
+    if (!st || !items || !items.length) return false;
+    var changed = false;
+    ['task', 'event'].forEach(function (kind) {
+      var key = kind === 'task' ? 'tasks' : 'events';
+      var hits = items.filter(function (c) { return c && c.kind === kind && c.googleId; });
+      if (!hits.length || !Array.isArray(st[key])) return;
+      st[key].forEach(function (row) {
+        var hit = hits.filter(function (c) {
+          return (String(row.id) === String(c.localId) ||
+            (c.clientMutationId && row._clientMutationId === c.clientMutationId)) &&
+            googleHash(row, kind) === c.payloadHash;
+        })[0];
+        if (!hit) return;
+        if (!row.googleId) { row.googleId = hit.googleId; changed = true; }
+        if (row.googleId === hit.googleId &&
+            (row._googleUpload !== 'uploaded' || row._googleHash !== hit.payloadHash)) {
+          row._googleUpload = 'uploaded'; row._googleHash = hit.payloadHash;
+          row.source = row.source || 'google'; changed = true;
+        }
+      });
+      var seen = {};
+      var before = st[key].length;
+      st[key] = st[key].filter(function (row) {
+        var dupKey = row.googleId && row._clientMutationId
+          ? 'm:' + row._clientMutationId + ':' + row.googleId
+          : (row.googleId ? 'g:' + row.googleId + ':' + String(row.id) : null);
+        if (!dupKey) return true;
+        if (seen[dupKey]) return false;
+        seen[dupKey] = 1; return true;
+      });
+      if (st[key].length !== before) changed = true;
+    });
+    return changed;
+  }
+  function confirmCompletedLocally(items, ownerId) {
+    if (!items || !items.length || !ownerId || !isCurrentOwner(ownerId)) return false;
+    var cur = state(); if (!cur) return false;
+    var beforeHash = stateHash(cur);
+    var confirmed = getConfirmedHash(ownerId);
+    var next = clone(cur);
+    if (!applyCompletedToState(next, items)) return false;
+    /* Fila durável também é confirmada, para o merge não ressuscitar a
+       cópia pending antiga por cima do vínculo. */
+    var pendingRec = readPending(ownerId);
+    var pendingChanged = false;
+    if (pendingRec) {
+      var pNext = clone(pendingRec.state);
+      if (applyCompletedToState(pNext, items)) {
+        pendingChanged = true;
+        pendingRec.state = pNext; pendingRec.hash = stateHash(pNext);
+        try { localStorage.setItem(pendingKey(ownerId), JSON.stringify(pendingRec)); } catch (e) {}
+      }
+    }
+    if (window.AppState && window.AppState.setState)
+      window.AppState.setState(next, { source: 'cloud', ownerId: ownerId });
+    var after = state() || next;
+    /* Só confirmação, sem edição real junto: avança o hash confirmado e
+       limpa a fila — NÃO reenvia estado (0 push). Com edição real junto,
+       a fila continua e o push leva só essa edição, uma vez. */
+    if (!confirmed || beforeHash === confirmed) {
+      setConfirmedHash(ownerId, stateHash(after));
+      var rec = readPending(ownerId);
+      if (rec && (rec.hash === beforeHash || rec.hash === stateHash(after) ||
+          (pendingChanged && !pendingGoogleRows(rec.state) &&
+           stateHash(rec.state) === stateHash(after))))
+        try { localStorage.removeItem(pendingKey(ownerId)); } catch (e) {}
+    }
+    if (!pendingGoogleRows() && !hasPendingLocal(ownerId))
+      setSyncIndicator('ok', 'Sincronizado');
+    renderCloudBtn();
+    return true;
+  }
   function googleWasConnected() {
     try { return localStorage.getItem(googleFlagKey()) === '1'; } catch (e) { return false; }
   }
@@ -1124,6 +1204,8 @@
       serverSync.connected = !!r.connected;
       serverSync.pending = r.pending || 0;
       serverSync.pendingItems = r.pendingItems || [];
+      serverSync.completedItems = r.completedItems || [];
+      confirmCompletedLocally(serverSync.completedItems, ownerId);
       serverSync.lastSyncAt = r.lastSyncAt || null;
       serverSync.nextAttemptAt = r.nextAttemptAt || null;
       serverSync.needsReconnect = !!r.needsReconnect;
@@ -1180,6 +1262,7 @@
     serverSync.connected = result.connected !== false;
     serverSync.pending = result.pending || 0;
     serverSync.pendingItems = result.pendingItems || serverSync.pendingItems || [];
+    serverSync.completedItems = result.completedItems || serverSync.completedItems || [];
     serverSync.lastSyncAt = result.lastSyncAt || Date.now();
     serverSync.nextAttemptAt = result.nextAttemptAt || null;
     serverSync.needsReconnect = !!result.needsReconnect;
@@ -1194,9 +1277,14 @@
           var pendingRec = readPending(ownerId);
           if (pendingRec) mergePendingInto(merged, pendingRec.state, true);
           else mergePendingInto(merged, localNow, false);
+          /* Confirmações done limpam a pendência local no merge também. */
+          applyCompletedToState(merged, serverSync.completedItems);
+          var confirmedBase = clone(result.appState);
+          applyCompletedToState(confirmedBase, serverSync.completedItems);
           /* Resposta do servidor é o confirmado. Só reenvia se sobrou
-             diferença real (edição feita durante a sincronização). */
-          setConfirmedHash(ownerId, stateHash(result.appState));
+             diferença real (edição feita durante a sincronização) —
+             diferença só de confirmação NÃO reenvia estado. */
+          setConfirmedHash(ownerId, stateHash(confirmedBase));
           window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
           var mergedNow = state() || merged;
           if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
@@ -1209,6 +1297,7 @@
         }
       }
     }
+    if (!result.appState) confirmCompletedLocally(serverSync.completedItems, ownerId);
     if (serverSync.connected) markGoogleSingleLoginOk();
     if (hasPendingLocal(ownerId)) setSyncIndicator('syncing', 'Salvando…');
     else setSyncIndicator(serverSync.pending ? 'pending' : 'ok',
@@ -1457,7 +1546,9 @@
       body.start = { dateTime: startNorm, timeZone: tz };
       body.end = { dateTime: endNorm, timeZone: tz };
     }
-    var rec = e.googleRecurrence || e.recurrence;
+    /* Ocorrência de série (recurringEventId) não recebe a RRULE de volta:
+       convertia a ocorrência em série e quebrava duração/datas. */
+    var rec = e.recurringEventId ? null : (e.googleRecurrence || e.recurrence);
     var rules = (Array.isArray(rec) ? rec : [rec]).map(function (r) {
       if (!r || typeof r !== 'string') return null;
       var v = r.trim();
@@ -2109,9 +2200,17 @@
     if (googleSyncing) { googleSyncQueued = true; return googleSyncing; }
     var run = withGoogleSyncLock(activeOwnerId, function () {
       var attempt = function () {
-        if (serverSync.connected) return serverGoogleSync(opts);
+        if (serverSync.connected) {
+          if (opts.auto && !opts.force && !pendingGoogleRows())
+            return Promise.resolve({ skipped: true, reason: 'no_pending', failures: [] });
+          return serverGoogleSync(opts);
+        }
         return checkServerSync().then(function (status) {
-          if (status && status.connected) return serverGoogleSync(opts);
+          if (status && status.connected) {
+            if (opts.auto && !opts.force && !pendingGoogleRows())
+              return { skipped: true, reason: 'no_pending', failures: [] };
+            return serverGoogleSync(opts);
+          }
           return googleSyncOnce(opts);
         });
       };
@@ -2576,7 +2675,10 @@
         indicator: syncIndicator }; },
       _test: { stateHash: stateHash, writePending: writePending, readPending: readPending,
         getConfirmedHash: getConfirmedHash, setConfirmedHash: setConfirmedHash,
-        pushState: pushState, pullState: pullState, applyServerResult: applyServerResult } };
+        pushState: pushState, pullState: pullState, applyServerResult: applyServerResult,
+        applyCompletedToState: applyCompletedToState,
+        confirmCompletedLocally: confirmCompletedLocally,
+        pendingGoogleRows: pendingGoogleRows, googleHash: googleHash } };
     registerServiceWorker();
     refreshPushState();
     mountBtn();

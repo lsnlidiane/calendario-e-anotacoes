@@ -471,7 +471,11 @@ function eventToGoogle(e) {
     body.start = { dateTime: startNorm, timeZone: tz };
     body.end = { dateTime: endNorm, timeZone: tz };
   }
-  const rec = e.googleRecurrence || e.recurrence;
+  // Ocorrência expandida (recurringEventId) NÃO recebe a RRULE da série de
+  // volta num PATCH: isso convertia a ocorrência em série nova e quebrava
+  // duração/datas (Violão virando multi-dia). Editar ocorrência mexe só nela;
+  // a regra só vai em evento-mestre/novo (sem recurringEventId).
+  const rec = e.recurringEventId ? null : (e.googleRecurrence || e.recurrence);
   const rules = (Array.isArray(rec) ? rec : [rec]).map((r) => {
     if (!r || typeof r !== "string") return null;
     let v = r.trim();
@@ -716,6 +720,37 @@ function preserveLocalExtras(mapped, old) {
   return mapped;
 }
 
+function coalesceDesired(desired) {
+  // Uma operação por item local: create+update do mesmo local_id/hash (cópia
+  // pending + cópia já vinculada no estado) viram UMA só. Vence a operação
+  // já vinculada ao Google (update/delete); create só entra se não houver
+  // vínculo — era assim que "sei la2" ganhava create E update e duplicava.
+  const byKey = new Map();
+  const rank = { delete: 3, update: 2, create: 1 };
+  for (const item of desired || []) {
+    const key = item.kind + ":" + item.local_id;
+    const cur = byKey.get(key);
+    if (!cur) { byKey.set(key, item); continue; }
+    if (cur.payload_hash === item.payload_hash) {
+      if ((rank[item.operation] || 0) > (rank[cur.operation] || 0)) byKey.set(key, item);
+      continue;
+    }
+    // Payloads diferentes do mesmo item: fica a intenção mais forte/recente
+    // (delete > update > create); a outra é a mesma mutação desatualizada.
+    if ((rank[item.operation] || 0) >= (rank[cur.operation] || 0)) byKey.set(key, item);
+  }
+  // Mesma mutação de criação em ids locais diferentes também coalesce.
+  const byMutation = new Map();
+  for (const item of byKey.values()) {
+    if (item.operation === "create" && item.client_mutation_id) {
+      if (byMutation.has(item.client_mutation_id)) continue;
+      byMutation.set(item.client_mutation_id, item);
+    }
+  }
+  const keepMutations = new Set(byMutation.values());
+  return Array.from(byKey.values()).filter((i) =>
+    i.operation !== "create" || !i.client_mutation_id || keepMutations.has(i));
+}
 function desiredOutbox(state) {
   const desired = [];
   for (const t of state.tasks || []) {
@@ -744,25 +779,93 @@ function desiredOutbox(state) {
         google_id: e.googleId, payload: clone(e), payload_hash: googleHash(e, "event") });
     }
   }
-  return desired;
+  return coalesceDesired(desired);
+}
+// Confirmações recentes da fila: o cliente usa para limpar a pendência local
+// correspondente (local_id/mutação + hash + google_id) sem reenviar estado.
+async function completedOutboxItems(ctx, ownerId) {
+  const rows = await dbRequest(ctx,
+    "google_outbox?select=kind,operation,local_id,client_mutation_id,google_id,payload_hash,completed_at" +
+    "&owner_id=eq." + q(ownerId) +
+    "&status=eq.done&order=completed_at.desc&limit=50");
+  return (Array.isArray(rows) ? rows : []).map((r) => ({
+    kind: r.kind, operation: r.operation, localId: r.local_id,
+    clientMutationId: r.client_mutation_id || null,
+    googleId: r.google_id || null, payloadHash: r.payload_hash,
+    completedAt: r.completed_at ? Date.parse(r.completed_at) : null,
+  }));
+}
+// Aplica confirmações done ao estado: linha local/mutação com o mesmo hash
+// ganha vínculo e _googleHash, e cópia duplicada (pending + vinculada do
+// mesmo item) colapsa numa só. Sem isso o estado continuava "pending" para
+// sempre mesmo com o outbox done, e cada rodada reenfileirava/reempurrava.
+function applyCompletedToState(state, completed) {
+  if (!state || !completed || !completed.length) return state;
+  for (const kind of ["task", "event"]) {
+    const key = kind === "task" ? "tasks" : "events";
+    const items = completed.filter((c) => c.kind === kind && c.googleId);
+    if (!items.length) continue;
+    const rows = Array.isArray(state[key]) ? state[key] : [];
+    for (const row of rows) {
+      const hit = items.find((c) =>
+        (String(row.id) === String(c.localId) ||
+         (c.clientMutationId && row._clientMutationId === c.clientMutationId)) &&
+        googleHash(row, kind) === c.payloadHash);
+      if (!hit) continue;
+      if (!row.googleId) row.googleId = hit.googleId;
+      if (row.googleId === hit.googleId) {
+        row._googleUpload = "uploaded";
+        row._googleHash = hit.payloadHash;
+        row.source = row.source || "google";
+      }
+    }
+    // Colapsa duplicadas do mesmo item já confirmado (mesmo local_id ou
+    // mesma mutação+googleId): fica a vinculada, sai a cópia pending.
+    const seen = new Map();
+    state[key] = rows.filter((row) => {
+      const dupKey = row.googleId && row._clientMutationId
+        ? "m:" + row._clientMutationId + ":" + row.googleId
+        : (row.googleId ? "g:" + row.googleId + ":" + String(row.id) : null);
+      if (!dupKey) return true;
+      if (seen.has(dupKey)) return false;
+      seen.set(dupKey, row);
+      return true;
+    });
+  }
+  return state;
 }
 async function enqueueDesired(ctx, ownerId, desired, force) {
   const nowIso = iso(ctx.now());
-  for (const item of desired) {
+  for (const item of coalesceDesired(desired)) {
+    // Todas as linhas deste item local: create+update do mesmo local_id/hash
+    // NÃO viram duas operações, e done de qualquer operação confirma o item.
+    const siblings = await dbRequest(ctx,
+      "google_outbox?select=*&owner_id=eq." + q(ownerId) +
+      "&kind=eq." + q(item.kind) + "&local_id=eq." + q(item.local_id) +
+      "&order=created_at.asc&limit=20");
+    const rows = Array.isArray(siblings) ? siblings : [];
+    if (rows.some((r) => r.status === "done" &&
+        r.payload_hash === item.payload_hash)) continue;
     let existing = null;
     if (item.operation === "create") {
-      existing = await dbSelectOne(ctx, "google_outbox", {
-        owner_id: ownerId, client_mutation_id: item.client_mutation_id,
-        operation: "create",
-      }, "*");
+      existing = rows.find((r) => r.operation === "create" &&
+        r.client_mutation_id === item.client_mutation_id) ||
+        rows.find((r) => r.payload_hash === item.payload_hash &&
+          ["pending", "sending", "held"].includes(r.status)) || null;
+      if (!existing && item.client_mutation_id) {
+        existing = await dbSelectOne(ctx, "google_outbox", {
+          owner_id: ownerId, client_mutation_id: item.client_mutation_id,
+          operation: "create",
+        }, "*");
+        if (existing && existing.status === "done" &&
+            existing.payload_hash === item.payload_hash) continue;
+      }
     } else {
-      existing = await dbSelectOne(ctx, "google_outbox", {
-        owner_id: ownerId, kind: item.kind, google_id: item.google_id,
-        operation: item.operation,
-      }, "*");
+      existing = rows.find((r) => r.operation === item.operation &&
+        r.google_id === item.google_id) ||
+        rows.find((r) => r.payload_hash === item.payload_hash &&
+          ["pending", "sending", "held"].includes(r.status)) || null;
     }
-    if (existing && existing.status === "done" &&
-        existing.payload_hash === item.payload_hash) continue;
     if (existing && existing.status === "sending") continue;
     // Held com mesmo payload NÃO é reenfileirado: reescrever como pending
     // a cada rodada gerava pendência eterna no painel e patch no outbox.
@@ -782,10 +885,16 @@ async function enqueueDesired(ctx, ownerId, desired, force) {
         ? clampedNextAttemptAt(existing, ctx.now(), force) : nowIso,
       updated_at: nowIso,
     });
-    if (existing) {
+    // Coalescer na linha existente mesmo se a operação mudou (create ainda
+    // não enviado + edição = continua create com payload novo; update que
+    // virou delete = delete). Nunca uma segunda linha do mesmo item/hash.
+    if (existing && existing.status !== "done") {
       await dbPatch(ctx, "google_outbox", { id: existing.id }, row);
-    } else {
+    } else if (!existing) {
       await dbRequest(ctx, "google_outbox", { method: "POST", body: row });
+    } else {
+      // Done com payload diferente: edição real depois da confirmação.
+      await dbPatch(ctx, "google_outbox", { id: existing.id }, row);
     }
   }
 }
@@ -800,10 +909,15 @@ function exactAdoptionCandidate(kind, row, snapshot, boundIds, calendars, lists)
     const status = (x) => (x.status === "completed" || x.done) ? "completed" : "needsAction";
     const notes = (x) => normKey(String(x.notes || x.description || "")
       .replace(/\n?Hora: \d{2}:\d{2}\s*$/, ""));
-    return free.find((g) => g.listId === targetList &&
+    const exact = free.filter((g) =>
       normKey(g.title) === normKey(row.title) && due(g) === due(row) &&
       status(g) === status(row) && notes(g) === notes(row) &&
-      (g.time || null) === (row.time || null)) || null;
+      (g.time || null) === (row.time || null));
+    // Na lista alvo adota direto. Em outra lista, só adota se for a ÚNICA
+    // idêntica livre (placeholder de lista local não pode duplicar a tarefa
+    // que já existe no Google); várias idênticas = ambíguo, cai no parcial.
+    return exact.find((g) => g.listId === targetList) ||
+      (exact.length === 1 ? exact[0] : null);
   }
   const startAt = row.startAt || (row.date + "T" + (row.startTime || row.time || "00:00"));
   const endAt = row.endAt || startAt;
@@ -823,7 +937,8 @@ function partialAdoptionCandidate(kind, row, snapshot, boundIds, calendars, list
   const free = snapshot.filter((g) => !boundIds.has(g.googleId));
   if (kind === "task") {
     const targetList = listIds.has(row.listId) ? row.listId : (lists[0] || {}).id;
-    return free.find((g) => g.listId === targetList &&
+    // Título+data idênticos em QUALQUER lista retém em vez de duplicar.
+    return free.find((g) =>
       normKey(g.title) === normKey(row.title) &&
       String(g.due || "").slice(0, 10) === String(row.due || row.date || "").slice(0, 10));
   }
@@ -1226,6 +1341,7 @@ async function syncOwner(ctx, ownerId, opts) {
     await enqueueDesired(ctx, ownerId, desiredOutbox(state), !!opts.force);
     const processed = await processOutbox(ctx, ownerId, accessToken, refresh, pulled, state);
     const failures = pulled.failures.concat(processed.failures);
+    const completedItems = await completedOutboxItems(ctx, ownerId);
 
     let written = false;
     let finalState = null;
@@ -1241,6 +1357,9 @@ async function syncOwner(ctx, ownerId, opts) {
       }
       finalState = applyGoogleToState(latest.appState || {}, pulled,
         processed.outcomes, ctx.now());
+      // Done de rodadas anteriores também confirma o estado (a linha local
+      // pode ter ficado pending mesmo com a fila done).
+      applyCompletedToState(finalState, completedItems);
       // Sem mudança real de conteúdo NÃO grava settings: era o motor do
       // loop (revisão subia a cada rodada, cliente via estado "novo",
       // mesclava, empurrava, servidor reescrevia...). Cursores/timestamps
@@ -1295,6 +1414,7 @@ async function syncOwner(ctx, ownerId, opts) {
       sent: processed.outcomes.filter((o) => o.ok && o.job.operation === "create").length,
       pending,
       pendingItems,
+      completedItems,
       held: (finalState.events || []).filter(isHeldRow).length +
         (finalState.tasks || []).filter(isHeldRow).length,
       failures: failures.map((f) => f.code),
@@ -1406,8 +1526,10 @@ async function statusFor(ctx, ownerId) {
   const state = await ensureSyncState(ctx, ownerId);
   const pendingItems = await pendingOutboxItems(ctx, ownerId);
   const pendingRows = pendingItems.filter((i) => i.status !== "held");
+  const completedItems = await completedOutboxItems(ctx, ownerId);
   return {
     connected: true,
+    completedItems,
     email: credential.google_email || null,
     lastSyncAt: state.last_sync_at ? Date.parse(state.last_sync_at) : null,
     lastSuccessAt: state.last_success_at ? Date.parse(state.last_success_at) : null,
@@ -1898,6 +2020,13 @@ export const __test = {
   googleHash,
   googleHashMatches,
   enqueueDesired,
+  coalesceDesired,
+  completedOutboxItems,
+  applyCompletedToState,
+  exactAdoptionCandidate,
+  partialAdoptionCandidate,
+  processOutbox,
+  statusFor,
   syncOwner,
   makeContext,
   encryptSecret,

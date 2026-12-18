@@ -1854,7 +1854,7 @@ function viewCalendar(){
 }
 function eventModal(ev,dateStr){
  ev=ev||{id:null,title:'',startAt:(dateStr||todayStr())+'T09:00',endAt:(dateStr||todayStr())+'T10:00',allDay:false,calendarId:(S.calendars[0]||{}).id,description:'',location:'',recurrence:null};
- const rec=typeof ev.recurrence==='string'?ev.recurrence:(ev.recurrence&&ev.recurrence.freq)||'';
+ const rec=(typeof ev.recurrence==='string'?ev.recurrence:(ev.recurrence&&ev.recurrence.freq)||'')||((Array.isArray(ev.googleRecurrence)?ev.googleRecurrence.join(' '):String(ev.googleRecurrence||'')).match(/FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)/i)||[])[1]?.toLowerCase()||'';
  showModal('<h2>'+(ev.id?'Editar evento':'Novo evento')+'</h2>'+
   field('ev-title','Título','<input id="ev-title" value="'+esc(ev.title||'')+'" placeholder="Título do evento">')+
   '<div class="row wrap" style="align-items:flex-end"><div style="flex:1.2;min-width:150px">'+field('ev-start-date','Início (data)','<input id="ev-start-date" type="date" value="'+esc(String(ev.startAt||'').slice(0,10))+'">')+'</div>'+
@@ -2557,6 +2557,15 @@ document.addEventListener('click',e=>{
    const sd=$('#ev-start-date').value||todayStr(),ed=$('#ev-end-date').value||sd;
    const st=allDay?'00:00':($('#ev-start-time').value||'09:00'),et=allDay?'00:00':($('#ev-end-time').value||st);
    let startAt=sd+'T'+st,endAt=ed+'T'+et;if(endAt<startAt)endAt=startAt;
+   const _orig=id?S.events.find(x=>x.id===id):null;
+   if(_orig&&_orig.recurringEventId&&!allDay&&_orig.startAt&&_orig.endAt){
+    const _dur=Date.parse(_orig.endAt)-Date.parse(_orig.startAt);
+    const _newDur=Date.parse(endAt)-Date.parse(startAt);
+    /* Ocorrência de série: editar não pode virar multi-dia por acidente.
+       Se a faixa nova estourou a duração original cruzando o dia, volta
+       para a duração original a partir do início escolhido. */
+    if(_dur>0&&_dur<86400000&&_newDur>=86400000)endAt=new Date(Date.parse(startAt)+_dur).toISOString().slice(0,16);
+   }
    const data={title:$('#ev-title').value.trim()||'Evento',startAt,endAt,
     allDay,calendarId:$('#ev-cal').value,recurrence:$('#ev-rec').value||null,
     location:$('#ev-loc').value.trim(),description:$('#ev-desc').value,reminders:readReminders()};
@@ -3548,6 +3557,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261217-2130"></script>
+<script src="cloud.js?v=20261217-2200"></script>
 </body>
 </html>
