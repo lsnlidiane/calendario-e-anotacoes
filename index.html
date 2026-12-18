@@ -7352,6 +7352,188 @@ html[data-theme="dark"] #graphwrap{background:#191919}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.kcard:hover,.gcard:hover,.bcard:hover,.listrow:hover,.pagerow:hover{transform:none}}
 </style>
-<script src="cloud.js?v=20261218-1600-notion"></script>
+<style id="lidesigner-hub-estudos">
+/* Hub Estudos: fluxo claro Cursos → Matérias → Provas/Trabalhos → Tarefas/Eventos → Revisões */
+.estudos-hub{margin:22px 0 30px}
+.estudos-hub h2{font-size:19px;font-weight:650;margin:0 0 4px;color:var(--tx)}
+.estudos-hub .hub-sub{font-size:14px;color:var(--mut);margin:0 0 16px;line-height:1.5}
+.hub-flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+.hub-card{flex:1 1 118px;min-width:118px;text-align:left;background:var(--bg,#fff);border:1px solid rgba(55,53,47,.12);border-radius:10px;padding:16px 14px;cursor:pointer;font:inherit;color:var(--tx);display:flex;flex-direction:column;gap:5px;transition:background .15s,border-color .15s}
+.hub-card:hover{background:rgba(55,53,47,.04);border-color:rgba(55,53,47,.22)}
+.hub-card .hub-ic{font-size:20px;line-height:1}
+.hub-card .hub-name{font-size:15px;font-weight:650;line-height:1.25}
+.hub-card .hub-desc{font-size:12.5px;color:var(--mut);line-height:1.45;flex:1}
+.hub-card .hub-count{font-size:12px;font-weight:600;color:var(--mut)}
+.hub-card .hub-open{font-size:13px;font-weight:600}
+.hub-arrow{align-self:center;padding:0 5px;color:var(--mut);font-size:16px;flex:0 0 auto}
+.hub-rel{margin-top:14px;font-size:13.5px;color:var(--mut);line-height:1.9}
+.hub-rel b{color:var(--tx);font-weight:600}
+.base-explain{margin:2px 0 16px;max-width:760px}
+.base-explain .be-desc{font-size:15px;line-height:1.55;color:var(--tx);margin:0}
+.base-explain .be-rel{font-size:13.5px;color:var(--mut);line-height:1.8;margin:6px 0 0}
+.base-explain .be-rel b{color:var(--tx);font-weight:600}
+.graph-legend{margin:0 0 14px;font-size:14px;line-height:1.6;color:var(--mut)}
+.graph-legend b{color:var(--tx);font-weight:600}
+.graph-legend .gl-flow{font-size:15px;color:var(--tx);font-weight:600;margin-bottom:2px}
+.graph-legend label{display:inline-flex;gap:7px;align-items:center;cursor:pointer;margin-top:6px;color:var(--tx)}
+.side-item.estudos-destaque{font-weight:650}
+.side-group-label{font-size:11px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--mut);padding:8px 10px 2px}
+@media(max-width:760px){.hub-flow{flex-direction:column}.hub-arrow{transform:rotate(90deg);padding:3px 0;align-self:flex-start;margin-left:22px}.hub-card{flex:none;width:100%}}
+</style>
+<script>
+/* ===== Hub Estudos + bases explicadas + grafo só do fluxo (sem apagar dados) ===== */
+(function(){
+ const findBase=names=>S.bases.find(b=>names.includes(normTxt(b.name)))||null;
+ const countBase=b=>b?liveItems().filter(i=>String(i.baseId)===String(b.id)).length:0;
+ const studyBases=()=>({cursos:findBase(['cursos']),materias:findBase(['materias']),provas:findBase(['all in one','provas e trabalhos','provas','trabalhos'])});
+ const isStudyBase=b=>{const s=studyBases();return [s.cursos,s.materias,s.provas].some(x=>x&&String(x.id)===String(b.id))};
+ function hubHtml(){
+  const s=studyBases();
+  const pend=liveTasks().filter(t=>t.status!=='completed').length;
+  const evs=liveEvents().length;
+  const revs=((S.reviews||{}).sets||[]).length;
+  const card=(ic,name,desc,count,attrs)=>'<button type="button" class="hub-card" '+attrs+'><span class="hub-ic" aria-hidden="true">'+ic+'</span><span class="hub-name">'+name+'</span><span class="hub-desc">'+desc+'</span><span class="hub-count">'+count+'</span><span class="hub-open">Abrir →</span></button>';
+  const baseCard=(ic,name,desc,b,unit)=>b?card(ic,name,desc,countBase(b)+' '+unit,'data-action="open-base" data-id="'+esc(b.id)+'"'):'';
+  const parts=[
+   baseCard('🎓','Cursos','Onde você estuda: faculdade, inglês e cursos livres.',s.cursos,'cursos'),
+   baseCard('📚','Matérias','As disciplinas de cada curso, com suas anotações.',s.materias,'matérias'),
+   baseCard('📝','Provas e trabalhos','Provas, trabalhos e aulas de cada matéria, com prazo.',s.provas,'itens'),
+   card('✅','Tarefas e eventos','O que você precisa fazer e quando, no calendário.',pend+' tarefas pendentes · '+evs+' eventos','data-action="nav" data-view="tarefas"'),
+   card('🔁','Revisões','Questões para revisar cada matéria e não esquecer.',revs+(revs===1?' conjunto':' conjuntos'),'data-action="nav" data-view="revisoes"')
+  ].filter(Boolean);
+  return '<section class="estudos-hub" aria-label="Como seus estudos se organizam">'+
+   '<h2>Como seus estudos se organizam</h2>'+
+   '<p class="hub-sub">É uma fila só: cada coisa leva à próxima. Toque em um cartão para abrir.</p>'+
+   '<div class="hub-flow">'+parts.join('<span class="hub-arrow" aria-hidden="true">→</span>')+'</div>'+
+   '<p class="hub-rel"><b>Matéria</b> pertence a um <b>Curso</b> · <b>Prova/trabalho</b> é de uma <b>Matéria</b> · da prova nascem <b>Tarefas e eventos</b> · das anotações da matéria nascem as <b>Revisões</b>.</p>'+
+   '</section>';
+ }
+ /* Página Estudos vira hub */
+ const _viewPageHub=viewPage;
+ viewPage=function(){
+  const html=_viewPageHub();
+  const it=itemById(UI.pageId);
+  if(!it||normTxt(it.title)!=='estudos')return html;
+  if(html.includes('estudos-hub'))return html;
+  const marker='<div id="blocks">';
+  return html.includes(marker)?html.replace(marker,hubHtml()+marker):html+hubHtml();
+ };
+ /* Cada base ganha explicação humana + como se conecta */
+ const BASE_INFO={
+  'cursos':['Seus cursos: faculdade, inglês e cursos livres.','Cada <b>matéria</b> pertence a um curso daqui. Abra um curso para ver as matérias dele.'],
+  'materias':['Suas disciplinas, com anotações, links e status de cada uma.','Cada matéria <b>pertence a um curso</b> e reúne as <b>provas e trabalhos</b> dela, além das <b>revisões</b>.'],
+  'all in one':['Provas, trabalhos e aulas — tudo que tem prazo nos seus estudos.','Cada item aqui <b>é de uma matéria</b>. Do prazo dele nascem suas <b>tarefas e eventos</b> no calendário.'],
+  'projetos':['Coisas que você está construindo ou tocando.','Itens daqui podem se ligar a páginas, tarefas e eventos.'],
+  'notas':['Suas anotações soltas, sem base específica.','Ligue uma nota a uma matéria ou tema para ela aparecer junto do assunto.'],
+  'areas e pessoas':['Áreas da sua vida e pessoas importantes.','Serve para agrupar páginas, projetos e tarefas por área ou pessoa.']
+ };
+ function baseExplainHtml(base){
+  const info=BASE_INFO[normTxt(base.name)];
+  const desc=info?info[0]:'Uma lista organizada de itens, cada um com sua própria página.';
+  let rel=info?info[1]:'Itens daqui podem se ligar a itens de outras bases, tarefas e eventos.';
+  const rels=(base.properties||[]).filter(p=>p.type==='relation').map(p=>{
+   const target=p.relationBaseId?baseById(p.relationBaseId):null;
+   const label=p.name||p.key;
+   return target?'<b>'+esc(label)+'</b>: cada item daqui se liga a <b>'+esc(target.name)+'</b>'
+                :'<b>'+esc(label)+'</b>: liga este item a outra página';
+  });
+  if(rels.length)rel+='<br>'+rels.join('<br>');
+  return '<div class="base-explain"><p class="be-desc">'+desc+'</p><p class="be-rel">'+rel+'</p></div>';
+ }
+ const _viewBasesHub=viewBases;
+ viewBases=function(){
+  const html=_viewBasesHub();
+  if(!S.bases.length)return html;
+  const base=UI.baseId?baseById(UI.baseId):null;
+  if(!base||html.includes('base-explain'))return html;
+  return baseExplainHtml(base)+html;
+ };
+ /* Grafo padrão: só o fluxo de estudos, com legenda simples */
+ const _graphDataHub=graphData;
+ graphData=function(){
+  const gs=S.settings.graph||{};
+  if(gs.flowOnly===false)return _graphDataHub();
+  const s=studyBases();
+  gs.showTasks=true;gs.showEvents=true;gs.showPages=true;gs.showBases=true;
+  const keepBases=[s.cursos,s.materias,s.provas].filter(Boolean);
+  if(!keepBases.length)return _graphDataHub();
+  const keepBaseIds=new Set(keepBases.map(b=>String(b.id)));
+  const flowItems=liveItems().filter(i=>keepBaseIds.has(String(i.baseId)));
+  const flowItemIds=new Set(flowItems.map(i=>String(i.id)));
+  const estudos=liveItems().find(i=>normTxt(i.title)==='estudos');
+  let{nodes,edges}=_graphDataHub();
+  nodes=nodes.filter(n=>{
+   if(n.kind==='base')return keepBaseIds.has(String(n.refId));
+   if(n.kind==='page')return flowItemIds.has(String(n.id))||(estudos&&String(n.id)===String(estudos.id));
+   if(n.kind==='task'){const t=S.tasks.find(x=>String(x.id)===String(n.refId));return !!t&&!isDeleted(t)&&!!materiaForTask(t)}
+   if(n.kind==='event'){const ev=S.events.find(x=>String(x.id)===String(n.refId));return !!ev&&!isDeleted(ev)&&!!materiaForEvent(ev)}
+   return false;
+  });
+  const keep=new Set(nodes.map(n=>n.id));
+  edges=edges.filter(e=>keep.has(e[0])&&keep.has(e[1]));
+  if(estudos&&keep.has(estudos.id))keepBases.forEach(b=>{if(keep.has('base:'+b.id))edges.push([estudos.id,'base:'+b.id])});
+  if(gs.local&&UI.pageId){
+   const k=new Set([UI.pageId]);
+   edges.forEach(e=>{if(e[0]===UI.pageId)k.add(e[1]);if(e[1]===UI.pageId)k.add(e[0])});
+   nodes=nodes.filter(n=>k.has(n.id));edges=edges.filter(e=>k.has(e[0])&&k.has(e[1]));
+  }
+  return{nodes,edges};
+ };
+ const _viewGraphHub=viewGraph;
+ viewGraph=function(){
+  const html=_viewGraphHub();
+  const gs=S.settings.graph||{};
+  const legend='<div class="graph-legend"><div class="gl-flow">Cursos → Matérias → Provas e trabalhos → Tarefas e eventos</div>'+
+   'Cada ponto é um item e cada linha é uma ligação: a <b>matéria</b> pertence a um <b>curso</b>, a <b>prova</b> é de uma <b>matéria</b>. Clique em um ponto para abrir.'+
+   '<br><label><input type="checkbox" data-flow-toggle '+(gs.flowOnly===false?'':'checked')+'> Mostrar só o fluxo de estudos</label></div>';
+  const marker='<div class="graph-layout">';
+  return html.includes(marker)?html.replace(marker,legend+marker):legend+html;
+ };
+ document.addEventListener('change',e=>{
+  const t=e.target&&e.target.closest&&e.target.closest('[data-flow-toggle]');
+  if(!t)return;
+  S.settings.graph=S.settings.graph||{};
+  S.settings.graph.flowOnly=!!t.checked;
+  save();render();
+ });
+ /* Sidebar: Estudos em destaque + bases agrupadas (Estudos / Outras) */
+ const _renderSidebarHub=renderSidebar;
+ renderSidebar=function(){
+  _renderSidebarHub();
+  const el=document.querySelector('#sidebar');if(!el)return;
+  const estudos=liveItems().find(i=>normTxt(i.title)==='estudos'&&!i.baseId);
+  if(estudos&&!el.querySelector('.estudos-destaque')){
+   const rev=el.querySelector('[data-action="nav"][data-view="revisoes"]');
+   if(rev){
+    const btn=document.createElement('button');
+    btn.className='side-item side-page estudos-destaque'+(String(UI.pageId)===String(estudos.id)&&UI.view==='pagina'?' on':'');
+    btn.dataset.action='open-page';btn.dataset.id=estudos.id;
+    btn.innerHTML='<span class="picon">'+pageIcon(estudos.icon||'line:grad')+'</span><span><strong>Estudos</strong></span>';
+    rev.after(btn);
+    el.querySelectorAll('[data-action="open-page"][data-id="'+CSS.escape(String(estudos.id))+'"]').forEach(b=>{
+     if(b===btn)return;
+     const row=b.closest('.side-row')||b;
+     if(!row.querySelector('[data-action="open-base"]'))row.style.display='none';
+    });
+   }
+  }
+  const baseBtns=[...el.querySelectorAll('[data-action="open-base"]')];
+  if(baseBtns.length&&!el.querySelector('.side-group-label')){
+   let labeledEstudos=false,labeledOutras=false;
+   baseBtns.forEach(btn=>{
+    const b=baseById(btn.dataset.id);if(!b)return;
+    const row=btn.closest('.side-row')||btn;
+    const study=isStudyBase(b);
+    if(study&&!labeledEstudos){labeledEstudos=true;row.before(groupLabel('Estudos'))}
+    if(!study&&!labeledOutras&&labeledEstudos){labeledOutras=true;row.before(groupLabel('Outras bases'))}
+   });
+  }
+  function groupLabel(t){const d=document.createElement('div');d.className='side-group-label';d.textContent=t;return d}
+ };
+ window.LiDesignerHub={hubHtml,baseExplainHtml};
+ try{renderSidebar()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-1630-hub"></script>
 </body>
 </html>
