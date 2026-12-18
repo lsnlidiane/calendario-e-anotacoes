@@ -1320,6 +1320,19 @@ input:focus,select:focus,textarea:focus,.searchbox:focus-within{transition:borde
  .btn:hover,.iconbtn:hover,.kcard:hover,.gcard:hover,.bcard:hover,.pagerow:hover,.listrow:hover,.qlink:hover,.pageblock:hover{transform:none}
  button:active,.kcard:active,.calpill:active{transform:none}
 }
+/* + nas seções da sidebar (Bases/Geral), igual Notion: surge no hover,
+   fica visível no toque, antes da contagem e sem recolher a seção. */
+.side-sec-wrap{display:flex;align-items:center;gap:2px;padding:16px 8px 5px;border-radius:6px}
+.side-sec-wrap:hover{background:var(--hov)}
+.side-sec-wrap .side-sec-head{flex:1;width:auto;min-width:0;padding:0}
+.side-sec-wrap .side-sec-head:hover{background:transparent;color:var(--tx)}
+.side-sec-add{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;color:var(--mut);border-radius:4px;opacity:0;padding:0;transition:opacity var(--motion-fast) var(--motion-ease),background-color var(--motion-fast) var(--motion-ease),color var(--motion-fast) var(--motion-ease),transform var(--motion-fast) var(--motion-ease)}
+.side-sec-wrap:hover .side-sec-add,.side-sec-add:focus-visible{opacity:.9}
+.side-sec-add:hover{background:var(--hov);color:var(--tx)}
+.side-sec-add:active{transform:scale(.9)}
+.side-sec-add svg{width:13px;height:13px}
+.side-sec-wrap .count{font-size:12px;font-weight:500;color:var(--mut);min-width:14px;text-align:right}
+@media(hover:none){.side-sec-add{opacity:.55}}
 </style>
 </head>
 <body>
@@ -1728,7 +1741,10 @@ function sidePage(it,depth){return '<button class="side-item side-page'+(String(
 function sideCollapsed(key,def){const v=(S.settings.sideCollapsed||{})[key];return v===undefined?!!def:!!v}
 function sideSection(key,label,body,count,defCollapsed){
  const col=sideCollapsed(key,defCollapsed);
- return '<button class="side-sec-head" data-action="side-section-toggle" data-id="'+esc(key)+'" aria-expanded="'+(!col)+'"><span class="chev">'+icon('chevR')+'</span><span>'+esc(label)+'</span>'+(count!=null?'<span class="count">'+count+'</span>':'')+'</button>'+(col?'':body);
+ const add=key==='bases'?{attrs:'data-action7="base-create"',label:'Nova base de dados'}:key==='geral'?{attrs:'data-action="new-page-menu"',label:'Nova página'}:null;
+ return '<div class="side-sec-wrap"><button class="side-sec-head" data-action="side-section-toggle" data-id="'+esc(key)+'" aria-expanded="'+(!col)+'"><span class="chev">'+icon('chevR')+'</span><span>'+esc(label)+'</span></button>'+
+  (add?'<button type="button" class="side-sec-add" '+add.attrs+' title="'+add.label+'" aria-label="'+add.label+'">'+icon('plus')+'</button>':'')+
+  (count!=null?'<span class="count">'+count+'</span>':'')+'</div>'+(col?'':body);
 }
 function estudosPage(){const c=liveItems().filter(i=>String(i.title||'').trim().toLowerCase()==='estudos');return c.find(i=>!i.baseId)||c[0]||null}
 function renderSidebar(){
@@ -4543,7 +4559,7 @@ renderSidebar=function(){
   nav('calendario','Calendário','cal')+nav('tarefas','Tarefas','task')+nav('revisoes','Revisões','refresh')+nav('notas','Páginas','page')+
   (favs.length?sideSection('favoritas','Favoritas',favs.map(i=>sideRow7(i,0)).join(''),favs.length,false):'')+
   sideSection('geral','Geral',tops.length?tops.map(i=>sideRow7(i,0)).join(''):'<div class="side-empty">Nenhuma página ainda</div>',tops.length,false)+
-  (S.bases.length?sideSection('bases','Bases',S.bases.map(b=>sideBaseRow7(b,0)).join(''),S.bases.length,false):'')+
+  sideSection('bases','Bases',S.bases.length?S.bases.map(b=>sideBaseRow7(b,0)).join(''):'<div class="side-empty">Nenhuma base ainda</div>',S.bases.length,false)+
   sideSection('mais','Mais',nav('quadros','Quadros','board')+nav('grafo','Grafo','graph')+nav('temas','Temas','tag')+
   '<button class="side-item" data-action="nav" data-view="config">'+icon('gear')+'<span>Configurações</span></button>',null,false)+
   '</div>'+
@@ -5314,6 +5330,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-1000"></script>
+<script src="cloud.js?v=20261218-1015"></script>
 </body>
 </html>
