@@ -250,6 +250,9 @@
   }
   function hasPendingLocal(ownerId) { return !!readPending(ownerId == null ? activeOwnerId : ownerId); }
   function rowKey(r) { return r && r.id != null ? String(r.id) : null; }
+  function isDeleteConfirmed(r) {
+    return !!(r && r.deletedAt && r._googleDeleteConfirmedAt);
+  }
   function isPendingLikeRow(r) {
     /* Linha já vinculada ao Google só é pendente com edição REAL
        (hash do conteúdo divergente) ou exclusão. Antes qualquer linha
@@ -257,7 +260,7 @@
        cosmética de JSON, gerando push -> servidor reescreve -> ciclo. */
     if (!r) return false;
     if (isEligibleGoogleUpload(r) || isHeldGoogleRow(r)) return true;
-    if (r.deletedAt && r.googleId) return true;
+    if (r.deletedAt && r.googleId) return !isDeleteConfirmed(r);
     if (r.googleId && r._googleHash)
       return !googleHashMatches(r, r.startAt || r.date && r.calendarId ? 'event' : 'task') &&
         !googleHashMatches(r, 'event') && !googleHashMatches(r, 'task');
@@ -1003,12 +1006,12 @@
     st = st || state() || {};
     var n = 0;
     (st.tasks || []).forEach(function (t) {
-      if (t.deletedAt) { if (t.googleId) n++; }
+      if (t.deletedAt) { if (t.googleId && !isDeleteConfirmed(t)) n++; }
       else if (isEligibleGoogleUpload(t)) n++;
       else if (t.googleId && t._googleHash && !googleHashMatches(t, 'task')) n++;
     });
     (st.events || []).forEach(function (e) {
-      if (e.deletedAt) { if (e.googleId) n++; }
+      if (e.deletedAt) { if (e.googleId && !isDeleteConfirmed(e)) n++; }
       else if (isEligibleGoogleUpload(e)) { if (e.startAt || e.date) n++; }
       else if (e.googleId && e._googleHash && !googleHashMatches(e, 'event')) n++;
     });
@@ -1028,10 +1031,24 @@
       st[key].forEach(function (row) {
         var hit = hits.filter(function (c) {
           return (String(row.id) === String(c.localId) ||
-            (c.clientMutationId && row._clientMutationId === c.clientMutationId)) &&
-            googleHash(row, kind) === c.payloadHash;
+            (c.clientMutationId && row._clientMutationId === c.clientMutationId) ||
+            (c.operation === 'delete' && row.googleId &&
+             row.googleId === c.googleId)) &&
+            (c.operation === 'delete' ||
+             googleHash(row, kind) === c.payloadHash);
         })[0];
         if (!hit) return;
+        if (hit.operation === 'delete') {
+          /* Exclusão confirmada: fica na lixeira, mas deixa de ser
+             pendência. Sem a marca, deletedAt + googleId contava como
+             "aguardando envio" para sempre com o outbox já done. */
+          if (row.deletedAt && !row._googleDeleteConfirmedAt) {
+            row._googleDeleteConfirmedAt = hit.completedAt || Date.now();
+            row._googleUpload = 'deleted'; row._googleHash = hit.payloadHash;
+            changed = true;
+          }
+          return;
+        }
         if (!row.googleId) { row.googleId = hit.googleId; changed = true; }
         if (row.googleId === hit.googleId &&
             (row._googleUpload !== 'uploaded' || row._googleHash !== hit.payloadHash)) {
@@ -1247,8 +1264,9 @@
         if (!match) {
           if (changedDuring || isEligibleGoogleUpload(row) || isHeldGoogleRow(row) ||
               row._origin === 'import' || row._origin === 'local-create') remoteRows.push(clone(row));
-        } else if (changedDuring && (row.deletedAt || !row.googleId ||
-            (row._googleHash && googleHash(row, kind === 'tasks' ? 'task' : 'event') !== row._googleHash))) {
+        } else if ((row.deletedAt && !match.deletedAt) ||
+            (changedDuring && (row.deletedAt || !row.googleId ||
+            (row._googleHash && googleHash(row, kind === 'tasks' ? 'task' : 'event') !== row._googleHash)))) {
           remoteRows[remoteRows.indexOf(match)] = clone(row);
         }
       });
@@ -1784,8 +1802,8 @@
           /* apagado no app (lixeira) apaga no Google e não ressuscita;
              editado no app (hash mudou desde o último sync) sobe via PATCH */
           var deletedEventIds = {}, deletedTaskIds = {};
-          (S.events || []).forEach(function (e) { if (e.deletedAt && e.googleId) deletedEventIds[e.googleId] = e; });
-          (S.tasks || []).forEach(function (t) { if (t.deletedAt && t.googleId) deletedTaskIds[t.googleId] = t; });
+          (S.events || []).forEach(function (e) { if (e.deletedAt && e.googleId && !isDeleteConfirmed(e)) deletedEventIds[e.googleId] = e; });
+          (S.tasks || []).forEach(function (t) { if (t.deletedAt && t.googleId && !isDeleteConfirmed(t)) deletedTaskIds[t.googleId] = t; });
           gEvents = gEvents.filter(function (e) { return !deletedEventIds[e.googleId]; });
           gTasks = gTasks.filter(function (t) { return !deletedTaskIds[t.googleId]; });
           var syncJobs = [];
@@ -2112,10 +2130,30 @@
             var failedDeletedTasks = Object.keys(deletedTaskIds)
               .filter(function (gid) { return failedDeleteIds[gid] && !doneDeleteIds[gid]; })
               .map(function (gid) { return clone(deletedTaskIds[gid]); });
-            fresh.events = gEvents.concat(sentEvents, recentEvents, keepEvents, failedDeletedEvents)
-              .filter(function (e) { return !doneDeleteIds[e.googleId]; });
-            fresh.tasks = gTasks.concat(sentTasks, recentTasks, keepTasks, failedDeletedTasks)
-              .filter(function (t) { return !doneDeleteIds[t.googleId]; });
+            /* Exclusão confirmada fica na lixeira marcada, não some nem
+               volta a contar como pendência nas próximas rodadas. */
+            var doneDeletedEvents = Object.keys(deletedEventIds)
+              .filter(function (gid) { return doneDeleteIds[gid]; })
+              .map(function (gid) { var r = clone(deletedEventIds[gid]);
+                r._googleDeleteConfirmedAt = Date.now(); r._googleUpload = 'deleted'; return r; });
+            var doneDeletedTasks = Object.keys(deletedTaskIds)
+              .filter(function (gid) { return doneDeleteIds[gid]; })
+              .map(function (gid) { var r = clone(deletedTaskIds[gid]);
+                r._googleDeleteConfirmedAt = Date.now(); r._googleUpload = 'deleted'; return r; });
+            var confirmedDeletedEvents = (fresh.events || [])
+              .filter(function (e) { return isDeleteConfirmed(e); });
+            var confirmedDeletedTasks = (fresh.tasks || [])
+              .filter(function (t) { return isDeleteConfirmed(t); });
+            fresh.events = gEvents.concat(sentEvents, recentEvents, keepEvents,
+              failedDeletedEvents, doneDeletedEvents, confirmedDeletedEvents)
+              .filter(function (e, i, arr) {
+                return arr.findIndex(function (x) { return String(x.id) === String(e.id); }) === i &&
+                  (e.deletedAt || !doneDeleteIds[e.googleId]); });
+            fresh.tasks = gTasks.concat(sentTasks, recentTasks, keepTasks,
+              failedDeletedTasks, doneDeletedTasks, confirmedDeletedTasks)
+              .filter(function (t, i, arr) {
+                return arr.findIndex(function (x) { return String(x.id) === String(t.id); }) === i &&
+                  (t.deletedAt || !doneDeleteIds[t.googleId]); });
             var usedCals = {}, usedLists = {};
             fresh.events.forEach(function (e) { if (e.calendarId) usedCals[e.calendarId] = 1; });
             fresh.tasks.forEach(function (t) { if (t.listId) usedLists[t.listId] = 1; });
@@ -2266,13 +2304,13 @@
     st = st || state() || {};
     var out = [];
     (st.tasks || []).forEach(function (t) {
-      if (t.deletedAt && t.googleId) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'excluir' });
+      if (t.deletedAt && t.googleId && !isDeleteConfirmed(t)) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'excluir' });
       else if (isEligibleGoogleUpload(t)) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'aguardando envio', error: t._googleLastError || null });
       else if (t.googleId && t._googleHash && !googleHashMatches(t, 'task')) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'edição aguardando envio' });
       else if (isHeldGoogleRow(t)) out.push({ kind: 'tarefa', title: t.title || 'Sem título', status: 'retida (sem origem confirmada)' });
     });
     (st.events || []).forEach(function (e) {
-      if (e.deletedAt && e.googleId) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'excluir' });
+      if (e.deletedAt && e.googleId && !isDeleteConfirmed(e)) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'excluir' });
       else if (isEligibleGoogleUpload(e)) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'aguardando envio', error: e._googleLastError || null });
       else if (e.googleId && e._googleHash && !googleHashMatches(e, 'event')) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'edição aguardando envio' });
       else if (isHeldGoogleRow(e)) out.push({ kind: 'evento', title: e.title || 'Sem título', status: 'retido (sem origem confirmada)' });
@@ -2678,7 +2716,8 @@
         pushState: pushState, pullState: pullState, applyServerResult: applyServerResult,
         applyCompletedToState: applyCompletedToState,
         confirmCompletedLocally: confirmCompletedLocally,
-        pendingGoogleRows: pendingGoogleRows, googleHash: googleHash } };
+        pendingGoogleRows: pendingGoogleRows, pendingGoogleList: pendingGoogleList,
+        isDeleteConfirmed: isDeleteConfirmed, googleHash: googleHash } };
     registerServiceWorker();
     refreshPushState();
     mountBtn();

@@ -106,6 +106,9 @@ function isEligibleCreate(x) {
     x._origin === "local-create" && x._clientMutationId &&
     (x._googleUpload === "pending" || x._googleUpload === "sending"));
 }
+function isDeleteConfirmed(x) {
+  return !!(x && x.deletedAt && x._googleDeleteConfirmedAt);
+}
 function isHeldRow(x) {
   return !!(x && !x.googleId && !x.deletedAt && !isMirrorRow(x) && !isEligibleCreate(x));
 }
@@ -754,27 +757,27 @@ function coalesceDesired(desired) {
 function desiredOutbox(state) {
   const desired = [];
   for (const t of state.tasks || []) {
-    if (t.deletedAt && t.googleId) {
+    if (t.deletedAt && t.googleId && !isDeleteConfirmed(t)) {
       desired.push({ kind: "task", operation: "delete", local_id: String(t.id),
         google_id: t.googleId, payload: clone(t), payload_hash: googleHash(t, "task") });
     } else if (isEligibleCreate(t)) {
       desired.push({ kind: "task", operation: "create", local_id: String(t.id),
         client_mutation_id: t._clientMutationId, payload: clone(t),
         payload_hash: googleHash(t, "task") });
-    } else if (t.googleId && t._googleHash && !googleHashMatches(t, "task")) {
+    } else if (!t.deletedAt && t.googleId && t._googleHash && !googleHashMatches(t, "task")) {
       desired.push({ kind: "task", operation: "update", local_id: String(t.id),
         google_id: t.googleId, payload: clone(t), payload_hash: googleHash(t, "task") });
     }
   }
   for (const e of state.events || []) {
-    if (e.deletedAt && e.googleId) {
+    if (e.deletedAt && e.googleId && !isDeleteConfirmed(e)) {
       desired.push({ kind: "event", operation: "delete", local_id: String(e.id),
         google_id: e.googleId, payload: clone(e), payload_hash: googleHash(e, "event") });
     } else if (isEligibleCreate(e) && (e.startAt || e.date)) {
       desired.push({ kind: "event", operation: "create", local_id: String(e.id),
         client_mutation_id: e._clientMutationId, payload: clone(e),
         payload_hash: googleHash(e, "event") });
-    } else if (e.googleId && e._googleHash && !googleHashMatches(e, "event")) {
+    } else if (!e.deletedAt && e.googleId && e._googleHash && !googleHashMatches(e, "event")) {
       desired.push({ kind: "event", operation: "update", local_id: String(e.id),
         google_id: e.googleId, payload: clone(e), payload_hash: googleHash(e, "event") });
     }
@@ -784,11 +787,22 @@ function desiredOutbox(state) {
 // Confirmações recentes da fila: o cliente usa para limpar a pendência local
 // correspondente (local_id/mutação + hash + google_id) sem reenviar estado.
 async function completedOutboxItems(ctx, ownerId) {
-  const rows = await dbRequest(ctx,
-    "google_outbox?select=kind,operation,local_id,client_mutation_id,google_id,payload_hash,completed_at" +
-    "&owner_id=eq." + q(ownerId) +
-    "&status=eq.done&order=completed_at.desc&limit=50");
-  return (Array.isArray(rows) ? rows : []).map((r) => ({
+  const select = "google_outbox?select=kind,operation,local_id,client_mutation_id,google_id,payload_hash,completed_at" +
+    "&owner_id=eq." + q(ownerId) + "&status=eq.done&order=completed_at.desc";
+  const rows = await dbRequest(ctx, select + "&limit=50");
+  // Exclusões confirmadas antigas precisam continuar confirmando a
+  // lixeira mesmo depois de 50 confirmações mais novas; sem isso a
+  // tombstone voltava a contar como pendência para sempre.
+  const deletes = await dbRequest(ctx,
+    select + "&operation=eq.delete&limit=200").catch(() => []);
+  const seen = new Set();
+  const all = [].concat(Array.isArray(rows) ? rows : [],
+    Array.isArray(deletes) ? deletes : []).filter((r) => {
+      const k = [r.kind, r.operation, r.local_id, r.google_id, r.payload_hash].join(":");
+      if (seen.has(k)) return false;
+      seen.add(k); return true;
+    });
+  return all.map((r) => ({
     kind: r.kind, operation: r.operation, localId: r.local_id,
     clientMutationId: r.client_mutation_id || null,
     googleId: r.google_id || null, payloadHash: r.payload_hash,
@@ -809,9 +823,24 @@ function applyCompletedToState(state, completed) {
     for (const row of rows) {
       const hit = items.find((c) =>
         (String(row.id) === String(c.localId) ||
-         (c.clientMutationId && row._clientMutationId === c.clientMutationId)) &&
-        googleHash(row, kind) === c.payloadHash);
+         (c.clientMutationId && row._clientMutationId === c.clientMutationId) ||
+         (c.operation === "delete" && row.googleId &&
+          row.googleId === c.googleId)) &&
+        (c.operation === "delete" ||
+         googleHash(row, kind) === c.payloadHash));
       if (!hit) continue;
+      if (hit.operation === "delete") {
+        // Exclusão confirmada: a linha fica na lixeira, mas NÃO é mais
+        // pendência nem volta para a fila. Sem esta marca, deletedAt +
+        // googleId contava como "aguardando envio" para sempre, mesmo
+        // com o outbox done e o Google já sem o item.
+        if (row.deletedAt && !row._googleDeleteConfirmedAt) {
+          row._googleDeleteConfirmedAt = hit.completedAt || Date.now();
+          row._googleUpload = "deleted";
+          row._googleHash = hit.payloadHash;
+        }
+        continue;
+      }
       if (!row.googleId) row.googleId = hit.googleId;
       if (row.googleId === hit.googleId) {
         row._googleUpload = "uploaded";
@@ -1034,14 +1063,17 @@ async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pull
         else boundEventIds.add(googleId);
       } else if (job.operation === "update") {
         if (job.kind === "task") {
-          const listId = row.listId || (pulled.taskLists[0] || {}).id;
+          const listIds = new Set(pulled.taskLists.map((l) => l.id));
+          const listId = listIds.has(row.listId) ? row.listId
+            : (pulled.taskLists[0] || {}).id;
           await googleFetch(ctx, accessToken,
             TASKS + "/lists/" + q(listId) + "/tasks/" + q(googleId),
             { method: "PATCH", body: taskToGoogle(row) }, refreshAccessToken);
           const snap = pulled.tasks.find((t) => t.googleId === googleId);
           if (snap) Object.assign(snap, clone(row), { googleId, source: "google" });
         } else {
-          const calendarId = row.calendarId || "primary";
+          const calendarId = writableCalendarId(pulled.calendars, row.calendarId) ||
+            row.calendarId || "primary";
           await googleFetch(ctx, accessToken,
             CAL + "/calendars/" + q(calendarId) + "/events/" + q(googleId),
             { method: "PATCH", body: eventToGoogle(row) }, refreshAccessToken);
@@ -1051,14 +1083,20 @@ async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pull
       } else if (job.operation === "delete") {
         try {
           if (job.kind === "task") {
-            const listId = row.listId || (pulled.taskLists[0] || {}).id;
+            // listId placeholder local geraria 404 tratado como "já
+            // apagado" sem apagar nada: só usa lista que existe no Google.
+            const listIds = new Set(pulled.taskLists.map((l) => l.id));
+            const listId = listIds.has(row.listId) ? row.listId
+              : (pulled.taskLists[0] || {}).id;
             await googleFetch(ctx, accessToken,
               TASKS + "/lists/" + q(listId) + "/tasks/" + q(googleId),
               { method: "DELETE" }, refreshAccessToken);
             pulled.tasks = pulled.tasks.filter((t) => t.googleId !== googleId);
           } else {
+            const calendarId = writableCalendarId(pulled.calendars, row.calendarId) ||
+              row.calendarId || "primary";
             await googleFetch(ctx, accessToken,
-              CAL + "/calendars/" + q(row.calendarId || "primary") +
+              CAL + "/calendars/" + q(calendarId) +
               "/events/" + q(googleId),
               { method: "DELETE" }, refreshAccessToken);
             pulled.events = pulled.events.filter((e) => e.googleId !== googleId);
@@ -1144,14 +1182,20 @@ function applyGoogleToState(state, pulled, outcomes, now) {
         keep.push(row); // local, espelho, importado e retido ficam intactos
         continue;
       }
-      if (doneDelete.has(row.googleId)) continue;
       if (row.deletedAt) {
-        if (failedDelete.has(row.googleId) || !snapshotById.has(row.googleId)) {
-          keep.push(row); // exclusão pendente não ressuscita nem some
+        if (doneDelete.has(row.googleId) && !row._googleDeleteConfirmedAt) {
+          row._googleDeleteConfirmedAt = now;
+          row._googleUpload = "deleted";
         }
+        // Lixeira preservada: confirmada não é pendência; pendente não
+        // ressuscita. O snapshot nunca contém a tombstone (pull só semeia
+        // linhas vivas), então ausência no snapshot não confirma nada —
+        // quem confirma é o outbox done / completedItems.
+        keep.push(row);
         seenGoogle.add(row.googleId);
         continue;
       }
+      if (doneDelete.has(row.googleId)) continue;
       const snap = snapshotById.get(row.googleId);
       const locallyEdited = row._googleHash && !googleHashMatches(row, kind);
       if (snap && (failedPatch.has(row.googleId) || locallyEdited)) {
