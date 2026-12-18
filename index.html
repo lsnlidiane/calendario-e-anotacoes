@@ -1333,7 +1333,51 @@ input:focus,select:focus,textarea:focus,.searchbox:focus-within{transition:borde
 .side-sec-add svg{width:13px;height:13px}
 .side-sec-wrap .count{font-size:12px;font-weight:500;color:var(--mut);min-width:14px;text-align:right}
 @media(hover:none){.side-sec-add{opacity:.55}}
+
+/* ---------- Limpeza Notion: controles escondidos, hover revela ---------- */
+.syncdot{display:none!important}
+.base-head{margin-bottom:2px}
+.base-count{font-size:13px;color:var(--mut);white-space:nowrap}
+.base-bar{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--bd);margin-bottom:0;padding-bottom:2px}
+.base-bar .base-view-tabs{margin-bottom:0;overflow-x:auto;scrollbar-width:none}
+.base-bar .base-view-tabs::-webkit-scrollbar{display:none}
+.base-tools{display:flex;align-items:center;gap:2px;flex:none}
+.base-tool{width:32px;height:32px;color:var(--mut);position:relative}
+.base-tool:hover{color:var(--tx)}
+.base-tool.on{background:var(--hov);color:var(--tx)}
+.base-tool.has-active::after{content:"";position:absolute;right:5px;top:5px;width:5px;height:5px;border-radius:50%;background:#337ea9}
+.view-add{display:inline-flex;align-items:center;padding:5px 6px}
+.view-add svg{width:14px;height:14px}
+.btn-new-blue{background:#2383e2;color:#fff;border:0;border-radius:5px;padding:5px 12px;font:inherit;font-size:14px;font-weight:500;cursor:pointer;margin-left:6px}
+.btn-new-blue:hover{background:#1b6fc4}
+.base-search-panel{display:flex;gap:8px;align-items:center}
+.base-search-panel .searchbox{flex:1}
+.filter-panel{border:0;border-bottom:1px solid var(--bd);border-radius:0;background:transparent;padding:12px 2px}
+/* células sem caixa, igual Notion */
+table.notion-table td input,table.notion-table td select,table.notion-table td .csel-btn,table.notion-table td .cdate-btn{border-color:transparent!important;background:transparent;box-shadow:none!important;min-height:30px}
+table.notion-table td .csel-btn.chip-mode{background:var(--hov)}
+table.notion-table td:hover input,table.notion-table td:hover select,table.notion-table td:hover .csel-btn,table.notion-table td:hover .cdate-btn{background:var(--hov)}
+table.notion-table td input:focus,table.notion-table td select:focus{background:var(--bg)}
+table.notion-table .cdate-btn.empty{opacity:0}
+table.notion-table tr:hover .cdate-btn.empty,table.notion-table .cdate-btn.empty:focus-visible{opacity:.55}
+table.notion-table .cdate-btn svg{display:none}
+table.notion-table .csel-chev{opacity:0}
+table.notion-table tr:hover .csel-chev{opacity:.6}
+.rel-cell select{border-color:transparent;background:transparent;opacity:0}
+tr:hover .rel-cell select,.rel-cell select:focus{opacity:1}
+.rel-x{opacity:0}.rel-chip:hover .rel-x{opacity:.7}
+.th-addbtn{opacity:0}table.notion-table:hover .th-addbtn,.th-addbtn:focus-visible{opacity:.8}
+.new-row-btn{color:var(--mut);font-size:14px;padding:8px 10px}
+.new-row-btn:hover{background:var(--hov)}
+/* ações de linha/cartão só no hover (toque: discretas) */
+.listrow .iconbtn,.pagerow .iconbtn,.kcard .kmenu,.gcard .iconbtn,.bcard .iconbtn,table.notion-table td .iconbtn{opacity:0;transition:opacity .15s ease}
+.listrow:hover .iconbtn,.pagerow:hover .iconbtn,.kcard:hover .kmenu,.gcard:hover .iconbtn,.bcard:hover .iconbtn,table.notion-table tr:hover td .iconbtn,
+.listrow .iconbtn:focus-visible,.pagerow .iconbtn:focus-visible,.kcard .kmenu:focus-visible,table.notion-table td .iconbtn:focus-visible{opacity:.85}
+@media(hover:none){.listrow .iconbtn,.pagerow .iconbtn,.kcard .kmenu,.gcard .iconbtn,.bcard .iconbtn,table.notion-table td .iconbtn{opacity:.4}
+ table.notion-table .cdate-btn.empty{opacity:.45}.rel-cell select{opacity:.6}.th-addbtn{opacity:.5}}
+@media(max-width:700px){.base-count{display:none}.btn-new-blue{padding:6px 10px}}
 </style>
+<style>.btn.icon-only{width:36px;height:36px;padding:0;justify-content:center;flex:none}.btn.icon-only svg{width:17px;height:17px}.btn.sm.icon-only{width:32px;height:32px}</style>
 </head>
 <body>
 <aside id="sidebar" aria-label="Navegação"></aside><div id="side-scrim" hidden></div>
@@ -1382,7 +1426,7 @@ const ICON_PATHS={
  leaf:'M5 19C5 10 12 4 20 4c0 9-5 15-13 15M5 19c3-6 7-10 11-12',code:'M8 6l-6 6 6 6M16 6l6 6-6 6',
  image:'M4 5h16v14H4zM4 16l5-5 3 3 4-4 4 4M9 9h.01',calendar:'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4',
  bell:'M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6M10 20a2 2 0 0 0 4 0',inbox:'M3 13l3-8h12l3 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 13h6l1 2h4l1-2h6',
- share:'M12 3v13M7 8l5-5 5 5M5 13v7h14v-7',menu:'M4 7h16M4 12h16M4 17h16',panel:'M4 4h16v16H4zM9 4v16'};
+ share:'M12 3v13M7 8l5-5 5 5M5 13v7h14v-7',menu:'M4 7h16M4 12h16M4 17h16',panel:'M4 4h16v16H4zM9 4v16',sort:'M7 4v13M4 7l3-3 3 3M17 20V7M14 17l3 3 3-3',group:'M4 6h16M4 12h10M4 18h13',sliders:'M5 7h9M18 7h1M5 12h3M12 12h7M5 17h11M20 17h-1M16 5v4M10 10v4M18 15v4'};
 const NAV_ICON={inicio:'home',notas:'page',calendario:'cal',revisoes:'refresh',tarefas:'task',bases:'base',quadros:'board',grafo:'graph',temas:'tag'};
 function icon(name,cls){const p=ICON_PATHS[name]||ICON_PATHS.page;return '<svg class="'+(cls||'')+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+p+'"/></svg>'}
 function pageIcon(ic){if(!ic)return icon('page');if(typeof ic==='string'&&ic.startsWith('line:'))return icon(ic.slice(5));return '<span>'+esc(ic)+'</span>'}
@@ -1623,7 +1667,7 @@ function viewInbox(){const list=liveInbox().slice().sort((a,b)=>String(b.created
  return '<div class="pagehead"><h1>Caixa de entrada</h1><span class="chip">'+list.length+'</span><span class="spacer"></span>'+
   '<button class="btn primary" data-action="capture-open">'+icon('plus')+'Captura rápida</button></div>'+
   '<p class="mut small" style="margin-bottom:14px">Capture agora (atalho Alt+C) e categorize depois como página/item de base, tarefa ou evento.</p>'+
-  '<div class="row" style="margin-bottom:18px"><input id="inbox-quick" placeholder="Capturar algo rápido e apertar Enter..." style="flex:1"><button class="btn" data-action="inbox-add">Adicionar</button></div>'+
+  '<div class="row" style="margin-bottom:18px"><input id="inbox-quick" placeholder="Capturar algo rápido e apertar Enter..." style="flex:1"><button class="btn icon-only" data-action="inbox-add" title="Adicionar" aria-label="Adicionar">'+icon('plus')+'</button></div>'+
   (list.length?list.map(c=>'<div class="listrow inbox-row"><span class="picon" style="font-size:16px;width:22px">'+icon('inbox')+'</span>'+
    '<span style="flex:1;min-width:0"><span style="white-space:pre-wrap">'+esc(c.text)+'</span><br><span class="small mut">'+esc(fmtDate(c.createdAt))+(fmtTime(c.createdAt)?' · '+fmtTime(c.createdAt):'')+'</span> '+
    (c.tags||[]).map(t=>'<span class="themechip" data-action="open-theme" data-name="'+esc(t)+'">@'+esc(t)+'</span>').join(' ')+'</span>'+
@@ -1786,7 +1830,7 @@ function renderTop(){
   (UI.history.length?'<button class="iconbtn" data-action="back" title="Voltar" aria-label="Voltar">'+icon('back')+'</button>':'')+
   '<span class="top-crumb"><strong>'+crumb+'</strong></span><div class="spacer"></div>'+
   '<button class="iconbtn" data-action="capture-open" title="Captura rápida (Alt+C)" aria-label="Captura rápida">'+icon('plus')+'</button>'+
-  '<span id="cloud-slot"></span><span class="syncdot" title="Sincronização"></span>'+
+  '<span id="cloud-slot"></span>'+
   '<button class="iconbtn" data-action="top-menu" title="Mais" aria-label="Mais opções">'+icon('dots')+'</button>';
   if(window.CloudAPI&&window.CloudAPI.mountBtn)window.CloudAPI.mountBtn();
   const bn=$('#bottomnav');if(bn)bn.innerHTML=pinned.map(id=>'<button class="'+(cur===id?'on':'')+'" data-action="nav" data-view="'+id+'">'+icon(NAV_ICON[id])+(id==='calendario'?'Agenda':NAVS[id])+'</button>').join('')+'<button data-action="toggle-sidebar">'+icon('menu')+'Menu</button>';
@@ -1966,7 +2010,7 @@ function viewHome(){
  const upcoming=calItems(t0,addDays(t0,30)).filter(i=>todayStr(i.date)!==todayStr()).slice(0,8);
  const prazos=upcoming.length?upcoming.map(ci=>ci.kind==='task'?taskRow(ci.task):ci.kind==='event'?eventRow(ci):noteRow(ci.item)).join(''):'<p class="mut small" style="padding:0 8px">Nenhum prazo nos próximos 30 dias.</p>';
  const acessos=(quickLinks().length?'':'<p class="mut small" style="padding:0 8px">Nenhum acesso rápido ainda. Adicione os seus.</p>')+'<div class="qlinks">'+quickLinks().map(q=>{let host='';try{host=new URL(q.url).hostname.replace(/^www\./,'')}catch(e){host=q.url}return '<div class="row" style="min-width:0"><a class="qlink" href="'+esc(q.url)+'" target="_blank" rel="noopener" style="flex:1;text-decoration:none">'+faviconHtml(q.url)+'<span style="flex:1;min-width:0"><span class="qname">'+esc(q.name)+'</span><span class="qsub">'+esc(host)+'</span></span></a><button class="iconbtn" style="width:28px;height:28px" data-action="ql-remove" data-id="'+q.id+'" title="Remover acesso">'+icon('x')+'</button></div>'}).join('')+'</div>'+
-  '<button class="btn sm" style="margin-top:8px" data-action="ql-add">'+icon('plus')+'Adicionar acesso</button>';
+  '<button class="btn sm icon-only" style="margin-top:8px" data-action="ql-add" title="Adicionar acesso" aria-label="Adicionar acesso">'+icon('plus')+'</button>';
  const dueSets=S.reviews.sets.filter(s=>!s.dueDate||s.dueDate<=todayStr());
  const revisoes=dueSets.length?dueSets.slice(0,6).map(s=>reviewSetRow(s)).join(''):'<p class="mut small" style="padding:0 8px">Nenhuma revisão vencendo hoje.</p>';
  const sugg=liveItems().filter(i=>itemStatus(i)!=='concluido').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,6);
@@ -2193,8 +2237,8 @@ function viewPage(){
   (children.length?'<h3 style="margin:30px 6px 8px;font-size:16px">Subpáginas</h3>'+children.map(noteRow).join(''):'')+
   '<details class="props" style="margin-top:34px"><summary>Revisões'+(sets.length?' ('+sets.length+')':'')+'</summary>'+
    (sets.length?sets.map(s=>reviewSetRow(s)).join(''):'<p class="small mut" style="padding:4px 6px">Nenhum conjunto de revisão ligado a esta página.</p>')+
-   '<div class="row wrap" style="padding:8px 6px"><button class="btn sm" data-action="review-create" data-item="'+it.id+'">'+icon('plus')+'Criar revisão manual</button>'+
-   '<button class="btn sm" data-action="review-import" data-item="'+it.id+'">'+icon('upload')+'Colar JSON de questões</button></div></details>'+
+   '<div class="row wrap" style="padding:8px 6px"><button class="btn sm icon-only" data-action="review-create" data-item="'+it.id+'" title="Criar revisão manual" aria-label="Criar revisão manual">'+icon('plus')+'</button>'+
+   '<button class="btn sm icon-only" data-action="review-import" data-item="'+it.id+'" title="Colar JSON de questões" aria-label="Colar JSON de questões">'+icon('upload')+'</button></div></details>'+
   (bl.length?'<div style="margin-top:26px"><h3 style="font-size:14px;color:var(--mut);margin:0 6px 6px">Mencionada em</h3>'+bl.map(noteRow).join('')+'</div>':'')+
   '</div></div>';
 }
@@ -2288,7 +2332,7 @@ function viewTasks(){
  }
  return '<div class="pagehead"><h1>Tarefas</h1><span class="spacer"></span><span class="seg"><button class="'+(mode==='lista'?'on':'')+'" data-action="tasks-mode" data-mode="lista">Lista</button><button class="'+(mode==='kanban'?'on':'')+'" data-action="tasks-mode" data-mode="kanban">Kanban</button></span>'+
   '<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button></div>'+
-  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary" data-action="task-quick-add">'+icon('plus')+'Adicionar</button></div>'+body;
+  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary icon-only" data-action="task-quick-add" title="Adicionar tarefa" aria-label="Adicionar tarefa">'+icon('plus')+'</button></div>'+body;
 }
 /* ============ Bases ============ */
 function baseCell(it,p){
@@ -2390,7 +2434,7 @@ function viewTheme(){
  const page=liveItems().find(i=>(i.title||'').toLowerCase()===String(name).toLowerCase());
  return '<div class="pagehead"><h1><span class="themechip" style="font-size:20px">@'+esc(name)+'</span></h1><span class="spacer"></span>'+
   (page?'<button class="btn" data-action="open-page" data-id="'+page.id+'">Abrir página do tema</button>':'<button class="btn" data-action="theme-create-page" data-name="'+esc(name)+'">'+icon('plus')+'Criar página do tema</button>')+
-  '<button class="btn" data-action="theme-rename" data-name="'+esc(name)+'">'+icon('edit')+'Renomear</button></div>'+
+  '<button class="btn icon-only" data-action="theme-rename" data-name="'+esc(name)+'" title="Renomear" aria-label="Renomear">'+icon('edit')+'</button></div>'+
   '<p class="mut" style="margin-bottom:16px">'+mentions.length+' menç'+(mentions.length!==1?'ões':'ão')+'</p>'+
   (mentions.length?mentions.map(m=>'<div class="listrow" style="cursor:pointer;align-items:flex-start" data-action="open-page" data-id="'+m.item.id+'"><span class="picon" style="font-size:16px;width:22px">'+pageIcon(m.item.icon)+'</span><span style="flex:1"><strong>'+esc(m.item.title||'Sem título')+'</strong><br><span class="small mut">…'+esc(m.snippet)+'…</span></span></div>').join('')
   :'<div class="empty">Nenhuma menção a este tema.</div>');
@@ -2443,7 +2487,7 @@ function viewGraph(){
   '<label class="row" style="gap:7px;cursor:pointer"><input type="checkbox" data-change="graph-setting" data-key="local" '+(g.local?'checked':'')+'>Grafo local da página atual</label>'+
   '<h3 style="margin-top:18px">Mostrar</h3>'+
   [['showPages','Páginas e itens','#8a8a8a'],['showBases','Bases','#787774'],['showThemes','Temas @','#9065B0'],['showTasks','Tarefas e listas','#448361'],['showEvents','Eventos','#337EA9'],['showCalendars','Calendários','#D9730D']].map(x=>'<label class="legend-row" style="cursor:pointer"><input type="checkbox" data-change="graph-setting" data-key="'+x[0]+'" '+(g[x[0]]!==false?'checked':'')+'><span class="legend-dot" style="background:'+x[2]+'"></span>'+x[1]+'</label>').join('')+
-  '<button class="btn sm" style="margin-top:12px" data-action="graph-settings-reset">'+icon('refresh')+'Restaurar ajustes</button></aside></div>'+
+  '<button class="btn sm icon-only" style="margin-top:12px" data-action="graph-settings-reset" title="Restaurar ajustes" aria-label="Restaurar ajustes">'+icon('refresh')+'</button></aside></div>'+
   '<p class="small mut" style="margin-top:10px">Arraste nós e o fundo, use a roda do mouse ou pinça para zoom, passe o mouse para destacar vizinhos e clique em um nó para abrir. Linhas ligam relações, [[links]], subpáginas, @temas, bases, tarefas, eventos e calendários.</p>';
 }
 function initGraph(){
@@ -2549,14 +2593,14 @@ function viewBoard(){
    '<button class="bdel" data-action="board-del-elem" data-id="'+e.id+'" title="Excluir elemento">'+icon('x')+'</button></div>'}).join('');
  const mode=UI.boardMode||'select';
  return '<div class="pagehead"><button class="btn sm" data-action="nav" data-view="quadros">‹ Quadros</button><input id="board-name" value="'+esc(b.name||'')+'" style="font-size:22px;font-weight:700;border-color:transparent;padding:2px 6px;min-width:220px" data-change="board-name" data-id="'+b.id+'"><span class="spacer"></span>'+
-  '<button class="btn sm danger" data-action="board-delete" data-id="'+b.id+'">'+icon('trash')+'Excluir quadro</button></div>'+
+  '<button class="btn sm danger icon-only" data-action="board-delete" data-id="'+b.id+'" title="Excluir quadro" aria-label="Excluir quadro">'+icon('trash')+'</button></div>'+
   '<div class="board-toolbar" role="toolbar" aria-label="Ferramentas do quadro">'+
-  [['select','Selecionar','edit'],['pan','Mão','grip'],['draw','Desenhar','edit']].map(m=>'<button class="btn sm'+(mode===m[0]?' on':'')+'" data-action="board-mode" data-mode="'+m[0]+'">'+icon(m[2])+m[1]+'</button>').join('')+
-  '<button class="btn sm" data-action="board-add" data-kind="adesivo">'+icon('plus')+'Adesivo</button><button class="btn sm" data-action="board-add" data-kind="texto">'+icon('plus')+'Texto</button>'+
-  '<button class="btn sm" data-action="board-add" data-kind="forma">'+icon('plus')+'Forma</button><button class="btn sm" data-action="board-add-card">'+icon('plus')+'Cartão vivo</button>'+
+  [['select','Selecionar','edit'],['pan','Mão','grip'],['draw','Desenhar','edit']].map(m=>'<button class="btn sm icon-only'+(mode===m[0]?' on':'')+'" data-action="board-mode" data-mode="'+m[0]+'" title="'+m[1]+'" aria-label="'+m[1]+'">'+icon(m[2])+'</button>').join('')+
+  '<button class="btn sm icon-only" data-action="board-add" data-kind="adesivo" title="Adesivo" aria-label="Adesivo">'+icon('plus')+'</button><button class="btn sm icon-only" data-action="board-add" data-kind="texto" title="Texto" aria-label="Texto">'+icon('plus')+'</button>'+
+  '<button class="btn sm icon-only" data-action="board-add" data-kind="forma" title="Forma" aria-label="Forma">'+icon('plus')+'</button><button class="btn sm icon-only" data-action="board-add-card" title="Cartão vivo" aria-label="Cartão vivo">'+icon('plus')+'</button>'+
   '<button class="btn sm'+(UI.boardConnect?' primary':'')+'" data-action="board-connect">'+icon('arrow')+(UI.boardConnect?'Clique em 2 elementos...':'Seta')+'</button>'+
   '<span class="swatches" style="padding:0">'+Object.keys(PASTEL).map(c=>'<button class="sw" title="Cor '+c+'" data-action="board-color" data-color="'+c+'" style="background:'+pastel(c)[1]+';color:'+pastel(c)[0]+';width:22px;height:22px">A</button>').join('')+'</span>'+
-  '<button class="btn sm" data-action="board-duplicate-selected">'+icon('copy')+'Duplicar</button><button class="btn sm" data-action="board-front-selected">Trazer para frente</button>'+
+  '<button class="btn sm icon-only" data-action="board-duplicate-selected" title="Duplicar" aria-label="Duplicar">'+icon('copy')+'</button><button class="btn sm" data-action="board-front-selected">Trazer para frente</button>'+
   '<span class="spacer"></span><button class="iconbtn" data-action="board-zoom" data-dir="-1" title="Afastar">−</button><span class="small mut">'+Math.round(UI.boardZoom*100)+'%</span><button class="iconbtn" data-action="board-zoom" data-dir="1" title="Aproximar">+</button><button class="btn sm" data-action="board-zoom-reset">Recentralizar</button></div>'+
   '<div id="boardwrap"><div id="boardcanvas" style="transform:translate('+(UI.boardPan.x||0)+'px,'+(UI.boardPan.y||0)+'px) scale('+UI.boardZoom+');width:2400px;height:1600px">'+
   '<svg width="2400" height="1600" style="position:absolute;inset:0;pointer-events:none"><defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0 0L7 3L0 6z" fill="var(--mut)"/></marker></defs>'+lines+'</svg>'+els+'</div></div>'+
@@ -2616,7 +2660,7 @@ function viewReviews(){
  sets.forEach(s=>{const k=s.itemTitle||(itemById(s.itemId)||{}).title||'Avulsas';(groups[k]=groups[k]||[]).push(s)});
  const attempts=S.reviews.attempts.slice(-8).reverse();
  return '<div class="pagehead"><h1>Revisões</h1><span class="spacer"></span>'+
-  '<button class="btn" data-action="review-import">'+icon('upload')+'Colar JSON</button><button class="btn primary" data-action="review-create">'+icon('plus')+'Novo conjunto</button></div>'+
+  '<button class="btn icon-only" data-action="review-import" title="Colar JSON" aria-label="Colar JSON">'+icon('upload')+'</button><button class="btn primary icon-only" data-action="review-create" title="Novo conjunto" aria-label="Novo conjunto">'+icon('plus')+'</button></div>'+
   (sets.length?Object.keys(groups).sort().map(g=>'<h2 style="font-size:17px;margin:24px 0 8px">'+esc(g)+'</h2>'+
     groups[g].sort((a,b)=>String(a.dueDate||'9999').localeCompare(String(b.dueDate||'9999'))).map(reviewSetRow).join('')).join('')
   :'<div class="empty">Nenhum conjunto de revisão ainda. Crie um manualmente ou cole um JSON de questões.</div>')+
@@ -2709,7 +2753,7 @@ function viewSettings(){
   '<div class="setrow"><span>Modelo padrão de nova página</span><select data-change="default-template"><option value="sem-modelo" '+(st.defaultTemplate==='sem-modelo'?'selected':'')+'>Sem modelo</option>'+TEMPLATES.map(t=>'<option value="'+t.id+'" '+(st.defaultTemplate===t.id?'selected':'')+'>'+esc(t.name)+'</option>').join('')+'</select></div>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Abas do menu</h2>'+navRows+
   '<h2 style="font-size:18px;margin:26px 0 6px">Seções do Início</h2>'+secRows+
-  '<h2 style="font-size:18px;margin:26px 0 6px">Acessos rápidos</h2>'+qlRows+'<button class="btn sm" style="margin-top:8px" data-action="ql-add">'+icon('plus')+'Adicionar acesso</button>'+
+  '<h2 style="font-size:18px;margin:26px 0 6px">Acessos rápidos</h2>'+qlRows+'<button class="btn sm icon-only" style="margin-top:8px" data-action="ql-add" title="Adicionar acesso" aria-label="Adicionar acesso">'+icon('plus')+'</button>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Revisões</h2>'+
   '<div class="setrow"><span>Revisão automática espaçada</span><label class="row" style="gap:7px;cursor:pointer"><input type="checkbox" data-change="auto-review" '+(st.autoReview?'checked':'')+'>ativada</label></div>'+
   '<h2 style="font-size:18px;margin:26px 0 6px">Notificações</h2>'+
@@ -3578,7 +3622,7 @@ viewTasks=function(){
  }
  return '<div class="pagehead"><h1>Tarefas</h1><span class="spacer"></span><span class="seg"><button class="'+(mode==='lista'?'on':'')+'" data-action="tasks-mode" data-mode="lista">Lista</button><button class="'+(mode==='kanban'?'on':'')+'" data-action="tasks-mode" data-mode="kanban">Kanban</button></span>'+
   '<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button></div>'+
-  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary" data-action="task-quick-add">'+icon('plus')+'Adicionar</button></div>'+body};
+  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary icon-only" data-action="task-quick-add" title="Adicionar tarefa" aria-label="Adicionar tarefa">'+icon('plus')+'</button></div>'+body};
 function enhanceKanban(){
  document.querySelectorAll('[data-ktask]').forEach(card=>{
   card.addEventListener('dragstart',e=>{card.classList.add('dragging');e.dataTransfer.setData('text/plain',card.dataset.ktask);e.dataTransfer.effectAllowed='move'});
@@ -4074,7 +4118,7 @@ viewTasks=function(){
   [['lista','Lista'],['kanban','Kanban'],['semana','Semana']].map(m=>'<button class="'+(mode===m[0]?'on':'')+'" data-action6="tasks-mode" data-mode="'+m[0]+'">'+m[1]+'</button>').join('')+'</span>'+
   '<button class="btn primary" data-action="new-task">'+icon('plus')+'Nova tarefa</button></div>'+
   taskFilterBar(all.length)+
-  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary" data-action="task-quick-add">'+icon('plus')+'Adicionar</button></div>'+body;
+  '<div class="quick-task"><input type="text" id="task-quick" placeholder="Adicionar uma tarefa e apertar Enter..." aria-label="Nova tarefa rápida"><input type="date" id="task-quick-date" aria-label="Data da tarefa"><input type="time" id="task-quick-time" aria-label="Hora da tarefa (opcional)"><button class="btn primary icon-only" data-action="task-quick-add" title="Adicionar tarefa" aria-label="Adicionar tarefa">'+icon('plus')+'</button></div>'+body;
 };
 /* ---------- calendário: pílulas arrastáveis + visão do dia por hora ---------- */
 const _pillHtml=pillHtml;
@@ -4348,7 +4392,7 @@ viewGraph=function(){
   '<details style="margin-top:14px"><summary class="small mut" style="cursor:pointer">Ajustes finos</summary>'+
   '<label>Espaçamento · '+g.distance+'</label><input type="range" min="80" max="240" step="10" value="'+g.distance+'" data-change="graph-setting" data-key="distance">'+
   '<label>Tamanho dos pontos · '+Number(g.nodeSize||1).toFixed(1)+'</label><input type="range" min="0.5" max="2" step="0.1" value="'+(g.nodeSize||1)+'" data-change="graph-setting" data-key="nodeSize"></details>'+
-  '<button class="btn sm" style="margin-top:12px" data-action6="graph-reset6">'+icon('refresh')+'Voltar ao padrão limpo</button></aside></div>'+
+  '<button class="btn sm icon-only" style="margin-top:12px" data-action6="graph-reset6" title="Voltar ao padrão limpo" aria-label="Voltar ao padrão limpo">'+icon('refresh')+'</button></aside></div>'+
   '<p class="small mut" style="margin-top:10px">Por padrão só páginas, temas e bases ligados, agrupados por área/base. Passe o mouse para destacar vizinhos, clique para abrir, arraste para mover e use a roda ou pinça para zoom.</p>';
 };
 initGraph=function(){
@@ -4824,6 +4868,11 @@ function baseCalendar7(base,items){
 function basePanel7(base,props){
  const panel=UI.basePanel;
  if(!panel)return'';
+ if(panel==='buscar'){
+  return '<div class="filter-panel base-search-panel"><div class="searchbox">'+icon('search')+
+   '<input id="base-search" placeholder="Buscar nesta base..." value="'+esc(UI.baseSearch||'')+'" aria-label="Buscar nesta base"></div>'+
+   (UI.baseSearch?'<button class="btn sm" data-action7="base-filter-clear7">Limpar</button>':'')+'</div>';
+ }
  if(panel==='filtrar'){
   return '<div class="filter-panel"><div class="filter-grid">'+
    '<div><label>Propriedade</label><select data-change7="base-filter-prop"><option value="">Escolher...</option>'+
@@ -4912,29 +4961,28 @@ viewBases=function(){
  const emptyState=total===0?
   '<div class="empty base-empty"><p><strong>'+esc(base.name)+'</strong> ainda não tem nenhuma linha.</p>'+
   '<p class="small mut">Crie o primeiro item e adicione propriedades (status, data, relação com outra base...) como no Notion.</p>'+
-  '<div class="row wrap" style="justify-content:center;gap:8px"><button class="btn primary" data-action7="base-add-row" data-id="'+esc(base.id)+'">'+icon('plus')+'Novo item</button>'+
-  '<button class="btn" data-action7="base-add-prop" data-id="'+esc(base.id)+'">'+icon('plus')+'Adicionar propriedade</button></div></div>':'';
+  '<div class="row wrap" style="justify-content:center;gap:8px"><button class="btn sm" data-action7="base-add-row" data-id="'+esc(base.id)+'">'+icon('plus')+'Novo item</button>'+
+  '<button class="btn sm" data-action7="base-add-prop" data-id="'+esc(base.id)+'">'+icon('plus')+'Adicionar propriedade</button></div></div>':'';
+ const savedNames=(base.views||[]).map(v=>String(v.name||'').toLowerCase());
  const savedTabs=(base.views||[]).map(v=>'<button class="view-tab'+(String(UI.baseSavedView)===String(v.id)?' on':'')+'" data-action7="base-saved-view7" data-id="'+esc(v.id)+'">'+esc(v.name||v.type)+'</button>').join('');
  const typeTabs=[['tabela','Tabela'],['lista','Lista'],['quadro','Quadro'],['galeria','Galeria'],['calendario','Calendário']]
+  .filter(v=>!savedNames.includes(v[1].toLowerCase()))
   .map(v=>'<button class="view-tab'+(view===v[0]&&!UI.baseSavedView?' on':'')+'" data-action7="base-view7" data-view="'+v[0]+'">'+v[1]+'</button>').join('');
- const panelBtn=(key,label,ic,active)=>'<button type="button" class="btn sm'+(UI.basePanel===key?' on':'')+'" data-action7="base-panel" data-panel="'+key+'" aria-expanded="'+(UI.basePanel===key)+'">'+icon(ic)+label+(active?' ·':'')+'</button>';
+ const panelBtn=(key,label,ic,active)=>'<button type="button" class="iconbtn base-tool'+(UI.basePanel===key?' on':'')+(active?' has-active':'')+'" data-action7="base-panel" data-panel="'+key+'" title="'+label+(active?' (ativo)':'')+'" aria-label="'+label+'" aria-expanded="'+(UI.basePanel===key)+'">'+icon(ic)+'</button>';
  return '<div class="base-head"><span class="picon base-head-icon">'+icon('base')+'</span>'+
   '<input id="base-title-input" class="base-title-input" data-change7="base-rename" data-id="'+esc(base.id)+'" value="'+esc(base.name)+'" aria-label="Nome da base">'+
-  '<span class="chip">'+items.length+(items.length!==total?' de '+total:'')+' itens</span><span class="spacer"></span>'+
-  '<button class="btn" data-action7="base-create">'+icon('plus')+'Nova base</button>'+
-  '<button class="btn" data-action="base-template-menu" data-id="'+esc(base.id)+'">'+icon('copy')+'Modelos</button>'+
-  '<button class="btn primary" data-action="base-new-item" data-id="'+esc(base.id)+'">'+icon('plus')+'Novo item</button></div>'+
-  '<div class="view-tabs base-view-tabs">'+savedTabs+typeTabs+
-  '<button class="view-tab" data-action="base-view-save">+ Salvar visualização</button></div>'+
-  '<div class="row wrap base-toolbar">'+
+  '<span class="base-count">'+items.length+(items.length!==total?' de '+total:'')+' itens</span></div>'+
+  '<div class="base-bar"><div class="view-tabs base-view-tabs">'+savedTabs+typeTabs+
+  '<button class="view-tab view-add" data-action="base-view-save" title="Salvar visualização atual" aria-label="Salvar visualização atual">'+icon('plus')+'</button></div>'+
+  '<span class="spacer"></span><div class="base-tools">'+
   panelBtn('filtrar','Filtrar','filter',UI.baseFilterProp||UI.baseStatus)+
-  panelBtn('ordenar','Ordenar','back',UI.baseSort)+
-  panelBtn('agrupar','Agrupar','board',UI.baseGroup)+
-  panelBtn('propriedades','Propriedades','gear',false)+
-  '<div class="searchbox" style="flex:1;min-width:160px">'+icon('search')+'<input id="base-search" placeholder="Buscar nesta base..." value="'+esc(UI.baseSearch||'')+'"></div>'+
-  '<select class="base-switch" data-change7="base-switch" aria-label="Trocar de base">'+
-  S.bases.map(b=>'<option value="'+esc(b.id)+'" '+(String(b.id)===String(base.id)?'selected':'')+'>'+esc(b.name)+'</option>').join('')+'</select>'+
-  '</div>'+
+  panelBtn('ordenar','Ordenar','sort',UI.baseSort)+
+  panelBtn('agrupar','Agrupar','group',UI.baseGroup)+
+  panelBtn('buscar','Buscar','search',UI.baseSearch)+
+  panelBtn('propriedades','Propriedades','sliders',false)+
+  '<button type="button" class="iconbtn base-tool" data-action8="base-more" data-id="'+esc(base.id)+'" title="Mais ações da base" aria-label="Mais ações da base">'+icon('dots')+'</button>'+
+  '<button type="button" class="btn-new-blue" data-action="base-new-item" data-id="'+esc(base.id)+'">Novo</button>'+
+  '</div></div>'+
   basePanel7(base,props)+
   emptyState+body;
 };
@@ -5304,6 +5352,27 @@ window.LiDesigner7={createBase7,addRow7,eventsForTasks,taskFilterChips,baseItems
  window.LiDesignerSlash={filter:slashFilter,state:()=>slashState};
 })();
 
+/* ---------- Base: menu ... (Nova base/Modelos/Editar/trocar) ---------- */
+document.addEventListener('click',e=>{
+ const el=e.target.closest&&e.target.closest('[data-action8="base-more"]');
+ if(!el)return;
+ e.preventDefault();e.stopPropagation();
+ const base=baseById(el.dataset.id);if(!base)return;
+ const r=el.getBoundingClientRect();
+ const others=S.bases.filter(b=>String(b.id)!==String(base.id));
+ showMenu(r.right-230,r.bottom+6,
+  '<button class="mi" data-action7="base-create">'+icon('plus')+'Nova base</button>'+
+  '<button class="mi" data-action="base-template-menu" data-id="'+esc(base.id)+'">'+icon('copy')+'Modelos</button>'+
+  '<button class="mi" data-action="base-config" data-id="'+esc(base.id)+'">'+icon('gear')+'Editar base</button>'+
+  '<button class="mi" data-action="base-view-save">'+icon('save')+'Salvar visualização</button>'+
+  (others.length?'<div class="mhead">Trocar de base</div>'+others.map(b=>'<button class="mi" data-action="open-base" data-id="'+esc(b.id)+'">'+icon('base')+esc(b.name)+'</button>').join(''):''));
+});
+/* buscar na base: foca o campo ao abrir o painel */
+document.addEventListener('click',e=>{
+ const el=e.target.closest&&e.target.closest('[data-action7="base-panel"][data-panel="buscar"]');
+ if(el)setTimeout(()=>{const n=document.getElementById('base-search');if(n)n.focus()},60);
+});
+
 render();
 /* Clique numa notificação: abre direto no item (?page=, ?task=, ?event=).
    Tenta de novo por alguns segundos, pois os dados da conta podem chegar
@@ -5330,6 +5399,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-1015"></script>
+<script src="cloud.js?v=20261218-1030"></script>
 </body>
 </html>
