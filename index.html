@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261218-1815-conexoes">
+<link rel="manifest" href="manifest.webmanifest?v=20261218-1830-dedupe">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -32,11 +32,11 @@
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261218-1815-conexoes',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261218-1830-dedupe',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
-<script src="config.js?v=20261218-1815-conexoes"></script>
+<script src="config.js?v=20261218-1830-dedupe"></script>
 <style>
 :root{--bg:#fff;--bg2:#f4f4f4;--bg3:#f4f4f4;--tx:#1a1a1a;--mut:#6f6f6f;--bd:#e6e6e6;--bd2:#d9d9d9;--hov:rgba(0,0,0,.045);--acc:#1a1a1a;--onacc:#fff;--danger:#d44c47;--shadow:0 8px 30px rgba(0,0,0,.14);--radius:5px}
 html[data-theme="dark"]{--bg:#191919;--bg2:#2a2a2a;--bg3:#2a2a2a;--tx:#e6e6e6;--mut:#9b9b9b;--bd:#2f2f2f;--bd2:#3d3d3d;--hov:rgba(255,255,255,.055);--acc:#e6e6e6;--onacc:#191919;--shadow:0 8px 30px rgba(0,0,0,.5)}
@@ -8418,6 +8418,365 @@ try{enhance()}catch(e){}
 window.LiDesignerConexoes={collect:collect,enhance:enhance};
 })();
 </script>
-<script src="cloud.js?v=20261218-1815-conexoes"></script>
+<script id="lidesigner-bases-dedupe-1830">
+(function(){
+'use strict';
+/* ===== Dedupe das bases de estudos + reparo inline/breadcrumb =====
+   A migração de completar bases duplicou a conta real (8/38/14 em vez
+   de 4/19/7): a cópia da nuvem e a local tinham ids diferentes para o
+   mesmo título. Aqui mesclamos por título normalizado dentro de cada
+   base de estudos: fica o item mais antigo, recebendo o conteúdo do mais completo,
+   propriedades/blocos/relações do duplicado são incorporados e o
+   duplicado vai para a lixeira (nada é apagado de vez). Também funde
+   bases de estudos duplicadas, repara base inline apontando para
+   "Nova base" vazia (Matérias real) e fixa o caminho
+   Estudos > Configurações > Cursos/Matérias/All In One.
+   Idempotente: roda em render/setState e só grava se algo mudou. */
+var STUDY=['cursos','materias','all in one','nova fonte de dados'];
+function live(){return (S.items||[]).filter(function(i){return !isDeleted(i)})}
+function keyTitle(t){return normTxt(t).replace(/\s+/g,' ')}
+function meaningfulText(s){return String(s||'').replace(/<[^>]+>/g,'').trim()}
+function blockSig(b){
+ if(!b||typeof b!=='object')return '';
+ var parts=[b.type||'',meaningfulText(b.text),meaningfulText(b.text2),b.url||'',b.refId||'',
+  (b.pageIds||[]).join(','),JSON.stringify(b.cols||'')];
+ var sig=parts.join('|');
+ return meaningfulText(sig.replace(/[|,\[\]{}":]/g,''))?sig:'';
+}
+function itemScore(it){
+ var score=0;
+ var props=it.props||{};
+ Object.keys(props).forEach(function(k){
+  var v=props[k];
+  if(Array.isArray(v))score+=v.length*3;
+  else if(v!==null&&v!==undefined&&String(v).trim()!=='')score+=3;
+ });
+ (it.blocks||[]).forEach(function(b){var s=blockSig(b);if(s)score+=2+Math.min(10,s.length/80)});
+ if(meaningfulText(it.body))score+=2+Math.min(10,meaningfulText(it.body).length/80);
+ if(it.icon)score+=1; if(it.cover)score+=1; if(it.pinned)score+=1;
+ score+=(it.tags||[]).length;
+ score+=(S.relations||[]).filter(function(r){return String(r.fromItemId)===String(it.id)||String(r.toItemId)===String(it.id)}).length*2;
+ score+=live().filter(function(i){return String(i.parentId)===String(it.id)}).length*2;
+ return score;
+}
+function baseScore(b){
+ return live().filter(function(i){return String(i.baseId)===String(b.id)}).length*100+
+  (b.properties||[]).length*10+(b.views||[]).length*3+(b.templates||[]).length*3+(b.parentPageId?5:0);
+}
+function mergeBaseInto(canon,dup){
+ ['properties','views','templates'].forEach(function(field){
+  canon[field]=canon[field]||[];
+  (dup[field]||[]).forEach(function(entry){
+   var k=entry&&(entry.key||entry.id||entry.name);
+   var exists=canon[field].some(function(x){return String(x&&(x.key||x.id||x.name))===String(k)});
+   if(!exists)canon[field].push(JSON.parse(JSON.stringify(entry)));
+  });
+ });
+ if(!canon.icon&&dup.icon)canon.icon=dup.icon;
+ if(!canon.parentPageId&&dup.parentPageId)canon.parentPageId=dup.parentPageId;
+}
+function mergeItemInto(canon,dup,now){
+ canon.props=canon.props||{};dup.props=dup.props||{};
+ Object.keys(dup.props).forEach(function(k){
+  var dv=dup.props[k],cv=canon.props[k];
+  if(Array.isArray(dv)||Array.isArray(cv)){
+   var arr=(Array.isArray(cv)?cv:(cv?[cv]:[])).slice();
+   (Array.isArray(dv)?dv:(dv?[dv]:[])).forEach(function(v){
+    if(!arr.some(function(x){return String(x)===String(v)}))arr.push(v);
+   });
+   if(arr.length)canon.props[k]=arr;
+  }else if((cv===null||cv===undefined||String(cv).trim()==='')&&dv!==null&&dv!==undefined&&String(dv).trim()!==''){
+   canon.props[k]=dv;
+  }
+  /* conflito de valor simples: fica o do item preservado; o duplicado
+     vai para a lixeira com o valor dele, nada se perde. */
+ });
+ var sigs={};
+ (canon.blocks||[]).forEach(function(b){var s=blockSig(b);if(s)sigs[s]=1});
+ (dup.blocks||[]).forEach(function(b){
+  var s=blockSig(b);
+  if(s&&!sigs[s]){canon.blocks=canon.blocks||[];canon.blocks.push(JSON.parse(JSON.stringify(b)));sigs[s]=1}
+ });
+ if(meaningfulText(dup.body)&&meaningfulText(canon.body).indexOf(meaningfulText(dup.body))<0){
+  canon.body=(canon.body?canon.body+'\n\n':'')+dup.body;
+ }
+ canon.tags=canon.tags||[];
+ (dup.tags||[]).forEach(function(t){if(canon.tags.indexOf(t)<0)canon.tags.push(t)});
+ ['icon','cover','date','parentId','color','bgColor'].forEach(function(f){
+  if(!canon[f]&&dup[f])canon[f]=dup[f];
+ });
+ if(dup.pinned)canon.pinned=true;
+ canon.updatedAt=now;
+}
+function hasUniqueContent(it){
+ if(meaningfulText(it.body))return true;
+ var props=it.props||{};
+ var propContent=Object.keys(props).some(function(k){
+  if(k==='nome'||k==='name')return false;
+  var v=props[k];return Array.isArray(v)?v.length>0:(v!==null&&v!==undefined&&String(v).trim()!=='');
+ });
+ if(propContent)return true;
+ return (it.blocks||[]).some(function(b){
+  if(b.type==='base')return false; /* só a base inline errada não é conteúdo */
+  return !!blockSig(b);
+ });
+}
+function migrate(){
+ if(!S||!Array.isArray(S.bases)||!Array.isArray(S.items))return false;
+ var now=new Date().toISOString();
+ var changed=false;
+ var baseMap={},itemMap={},removedNova={};
+ /* 1) fundir bases de estudos duplicadas (mesmo nome normalizado) */
+ var canonBases={};
+ STUDY.forEach(function(name){
+  var group=S.bases.filter(function(b){return normTxt(b.name)===name});
+  if(!group.length)return;
+  group.sort(function(a,b){return baseScore(b)-baseScore(a)});
+  var canon=group[0];canonBases[name]=canon;
+  group.slice(1).forEach(function(dup){
+   mergeBaseInto(canon,dup);
+   baseMap[String(dup.id)]=canon.id;
+   S.bases=S.bases.filter(function(b){return b!==dup});
+   changed=true;
+  });
+ });
+ if(!canonBases['cursos']||!canonBases['materias']||!canonBases['all in one'])return changed?finish():false;
+ /* reapontar itens/propriedades de relação das bases fundidas */
+ S.items.forEach(function(it){
+  if(it.baseId&&baseMap[String(it.baseId)]){it.baseId=baseMap[String(it.baseId)];changed=true}
+ });
+ S.bases.forEach(function(b){
+  (b.properties||[]).forEach(function(p){
+   if(p.relationBaseId&&baseMap[String(p.relationBaseId)]){p.relationBaseId=baseMap[String(p.relationBaseId)];changed=true}
+  });
+ });
+ /* páginas Estudos/Configurações */
+ var estudos=live().find(function(i){return normTxt(i.title)==='estudos'&&!i.baseId})||null;
+ var config=live().find(function(i){return normTxt(i.title)==='configuracoes'&&!i.baseId})||null;
+ if(estudos&&config&&String(config.parentId)!==String(estudos.id)){config.parentId=estudos.id;config.updatedAt=now;changed=true}
+ /* 2) "Nova base" vazia/duplicada: preservar item com conteúdo fora dela */
+ S.bases.filter(function(b){return normTxt(b.name)==='nova base'}).forEach(function(nb){
+  var items=live().filter(function(i){return String(i.baseId)===String(nb.id)});
+  var onlyJunk=items.every(function(it){
+   return ['cursos','materias','all in one','estudos','configuracoes','teste1'].indexOf(keyTitle(it.title))>=0||!hasUniqueContent(it);
+  });
+  if(!onlyJunk)return; /* base com conteúdo próprio de verdade: não mexer */
+  items.forEach(function(it){
+   var t=keyTitle(it.title);
+   if(t==='cursos'||t==='materias'||t==='all in one'){
+    it.baseId=null;if(config)it.parentId=config.id;it.updatedAt=now;
+   }else if(hasUniqueContent(it)){
+    it.baseId=null;it.parentId=null;it.updatedAt=now; /* teste1 com conteúdo fica como página */
+   }else{
+    it.deletedAt=now;it.mergedInto=null;it.updatedAt=now;
+   }
+   changed=true;
+  });
+  if(!live().some(function(i){return String(i.baseId)===String(nb.id)})){
+   removedNova[String(nb.id)]=1; /* reparo contextual abaixo, sem mapear tudo p/ Matérias */
+   S.bases=S.bases.filter(function(b){return b!==nb});
+   changed=true;
+  }
+ });
+ /* teste1 dentro de base de estudos: não conta nas 19; preservar se tem conteúdo */
+ ['cursos','materias','all in one'].forEach(function(name){
+  live().filter(function(i){return String(i.baseId)===String(canonBases[name].id)&&keyTitle(i.title)==='teste1'})
+   .forEach(function(it){
+    if(hasUniqueContent(it)){it.baseId=null;it.parentId=null}
+    else it.deletedAt=now;
+    it.updatedAt=now;changed=true;
+   });
+ });
+ /* 3) dedupe de itens por título normalizado dentro de cada base */
+ ['cursos','materias','all in one'].forEach(function(name){
+  var base=canonBases[name];
+  var groups={};
+  live().filter(function(i){return String(i.baseId)===String(base.id)}).forEach(function(it){
+   var k=keyTitle(it.title);if(!k)return;
+   (groups[k]=groups[k]||[]).push(it);
+  });
+  Object.keys(groups).forEach(function(k){
+   var group=groups[k];if(group.length<2)return;
+   /* identidade do mais antigo é preservada (links/revisões apontam
+      para ele); o conteúdo do mais completo é mesclado nele. */
+   group.sort(function(a,b){
+    var d=String(a.createdAt||'9999').localeCompare(String(b.createdAt||'9999'));if(d)return d;
+    return itemScore(b)-itemScore(a);
+   });
+   var canon=group[0];
+   group.slice(1).forEach(function(dup){
+    mergeItemInto(canon,dup,now);
+    itemMap[String(dup.id)]=canon.id;
+    dup.deletedAt=now;dup.mergedInto=canon.id;dup.updatedAt=now;
+    changed=true;
+   });
+  });
+ });
+ /* 4) reapontar todas as referências dos duplicados/bases fundidas */
+ function mapItem(id){return itemMap[String(id)]||id}
+ function mapBase(id){return baseMap[String(id)]||id}
+ function remapValue(v){
+  if(Array.isArray(v)){
+   var out=[];v.forEach(function(x){var y=mapItem(x);if(!out.some(function(z){return String(z)===String(y)}))out.push(y)});
+   return out;
+  }
+  return mapItem(v);
+ }
+ S.items.forEach(function(it){
+  if(it.parentId&&itemMap[String(it.parentId)]){it.parentId=mapItem(it.parentId);changed=true}
+  var props=it.props||{};
+  Object.keys(props).forEach(function(k){
+   var before=JSON.stringify(props[k]);
+   var after=remapValue(props[k]);
+   if(JSON.stringify(after)!==before){props[k]=after;changed=true}
+  });
+  (it.blocks||[]).forEach(function(b){
+   if(b.refId&&baseMap[String(b.refId)]){b.refId=mapBase(b.refId);changed=true}
+   else if(b.refId&&itemMap[String(b.refId)]){b.refId=mapItem(b.refId);changed=true}
+   if(Array.isArray(b.pageIds)){
+    var np=b.pageIds.map(mapItem).filter(function(v,i,a){return a.map(String).indexOf(String(v))===i});
+    if(JSON.stringify(np)!==JSON.stringify(b.pageIds)){b.pageIds=np;changed=true}
+   }
+   if(Array.isArray(b.cols))b.cols.forEach(function(col){
+    var kids=Array.isArray(col)?col:(col&&col.children)||[];
+    kids.forEach(function(c){
+     if(c&&typeof c==='object'&&c.refId){
+      if(baseMap[String(c.refId)]){c.refId=mapBase(c.refId);changed=true}
+      else if(itemMap[String(c.refId)]){c.refId=mapItem(c.refId);changed=true}
+     }
+    });
+   });
+   ['text','text2'].forEach(function(f){
+    if(typeof b[f]==='string'){
+     var t=b[f];
+     Object.keys(itemMap).forEach(function(oldId){
+      t=t.split('data-page="'+oldId+'"').join('data-page="'+itemMap[oldId]+'"');
+      t=t.split('data-id="'+oldId+'"').join('data-id="'+itemMap[oldId]+'"');
+     });
+     if(t!==b[f]){b[f]=t;changed=true}
+    }
+   });
+  });
+ });
+ if(Array.isArray(S.relations)){
+  var seenRel={},rels=[];
+  S.relations.forEach(function(r){
+   var from=mapItem(r.fromItemId),to=mapItem(r.toItemId);
+   if(String(from)===String(to)){changed=true;return}
+   var k=[String(from),String(to)].sort().join('|');
+   if(seenRel[k]){changed=true;return}
+   seenRel[k]=1;
+   if(String(from)!==String(r.fromItemId)||String(to)!==String(r.toItemId)){r.fromItemId=from;r.toItemId=to;changed=true}
+   rels.push(r);
+  });
+  if(rels.length!==S.relations.length)changed=true;
+  S.relations=rels;
+ }
+ ['tasks','events'].forEach(function(field){
+  (S[field]||[]).forEach(function(o){
+   ['sourceItemId','itemId','pageId','materiaId'].forEach(function(k){
+    if(o[k]&&itemMap[String(o[k])]){o[k]=mapItem(o[k]);changed=true}
+   });
+   if(o.sourceBaseId&&baseMap[String(o.sourceBaseId)]){o.sourceBaseId=mapBase(o.sourceBaseId);changed=true}
+  });
+ });
+ if(S.reviews){
+  ['sets','requests','cards'].forEach(function(field){
+   (S.reviews[field]||[]).forEach(function(o){
+    if(o.itemId&&itemMap[String(o.itemId)]){o.itemId=mapItem(o.itemId);changed=true}
+   });
+  });
+ }
+ (S.boards||[]).forEach(function(board){
+  (board.elements||[]).forEach(function(el){
+   if(el.refId&&baseMap[String(el.refId)]){el.refId=mapBase(el.refId);changed=true}
+   else if(el.refId&&itemMap[String(el.refId)]){el.refId=mapItem(el.refId);changed=true}
+   ['itemId','pageId','sourceItemId'].forEach(function(k){
+    if(el[k]&&itemMap[String(el[k])]){el[k]=mapItem(el[k]);changed=true}
+   });
+  });
+ });
+ if(S.settings&&S.settings.baseViews){
+  Object.keys(S.settings.baseViews).forEach(function(k){
+   if(baseMap[String(k)]&&String(baseMap[String(k)])!==String(k)){
+    if(!S.settings.baseViews[baseMap[String(k)]])S.settings.baseViews[baseMap[String(k)]]=S.settings.baseViews[k];
+    delete S.settings.baseViews[k];changed=true;
+   }
+  });
+ }
+ try{
+  if(UI.pageId&&itemMap[String(UI.pageId)])UI.pageId=mapItem(UI.pageId);
+  if(UI.baseId&&baseMap[String(UI.baseId)])UI.baseId=mapBase(UI.baseId);
+  else if(UI.baseId&&removedNova[String(UI.baseId)])UI.baseId=canonBases['materias'].id;
+ }catch(e){}
+ /* 5) caminho correto + inline apontando para a base real */
+ if(config){
+  ['cursos','materias','all in one'].forEach(function(name){
+   if(String(canonBases[name].parentPageId)!==String(config.id)){canonBases[name].parentPageId=config.id;changed=true}
+  });
+ }
+ if(estudos&&canonBases['nova fonte de dados']&&String(canonBases['nova fonte de dados'].parentPageId)!==String(estudos.id)){
+  canonBases['nova fonte de dados'].parentPageId=estudos.id;changed=true;
+ }
+ live().forEach(function(it){
+  var t=keyTitle(it.title);
+  (it.blocks||[]).forEach(function(b){
+   if(b.type==='notion-cols'&&Array.isArray(b.cols))b.cols.forEach(function(col){
+    var kids=Array.isArray(col)?col:(col&&col.children)||[];
+    kids.forEach(function(c){
+     if(c&&typeof c==='object'&&(c.kind==='base-mention'||c.kind==='base'||c.kind==='mention')){
+      var target=canonBases[normTxt(c.label||'')];
+      if(target&&String(c.refId)!==String(target.id)){c.refId=target.id;c.kind='base-mention';changed=true}
+     }
+    });
+   });
+   if(b.type==='base'){
+    var refBase=S.bases.find(function(x){return String(x.id)===String(b.refId)})||null;
+    var refItems=refBase?live().filter(function(i){return String(i.baseId)===String(refBase.id)}).length:0;
+    var labelBase=canonBases[normTxt(b.text||b.title||'')];
+    var target=null;
+    if(labelBase)target=labelBase;
+    else if(t==='cursos'&&(!refBase||removedNova[String(b.refId)]||normTxt(refBase.name)==='nova base'||refItems===0))target=canonBases['materias'];
+    else if(estudos&&String(it.id)===String(estudos.id)&&(!refBase||removedNova[String(b.refId)]||normTxt(refBase.name)==='nova base'))target=canonBases['nova fonte de dados'];
+    else if(removedNova[String(b.refId)])target=canonBases['materias'];
+    if(target&&String(b.refId)!==String(target.id)){b.refId=target.id;changed=true}
+   }
+  });
+ });
+ function finish(){
+  if(changed){
+   S.settings=S.settings||{};
+   if(!S.settings.basesDedupeV1)S.settings.basesDedupeV1=now;
+   try{saveNow('local')}catch(e){try{save()}catch(e2){}}
+  }
+  return changed;
+ }
+ return finish();
+}
+function counts(){
+ var out={};
+ STUDY.forEach(function(name){
+  var bases=S.bases.filter(function(b){return normTxt(b.name)===name});
+  out[name]=bases.reduce(function(n,b){
+   return n+live().filter(function(i){return String(i.baseId)===String(b.id)}).length;
+  },0);
+ });
+ return out;
+}
+var _renderDedupe=render;
+render=function(){try{migrate()}catch(e){}_renderDedupe()};
+if(window.AppState){
+ var _setStateDedupe=window.AppState.setState;
+ window.AppState.setState=function(st,opts){
+  var r=_setStateDedupe(st,opts);
+  try{if(migrate())render()}catch(e){}
+  return r;
+ };
+}
+window.LiDesignerBasesDedupe={migrate:migrate,counts:counts};
+try{migrate()}catch(e){}
+})();
+</script>
+<script src="cloud.js?v=20261218-1830-dedupe"></script>
 </body>
 </html>
