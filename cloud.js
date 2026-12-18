@@ -2603,9 +2603,10 @@
   function renderCloudBtn() {
     var b = document.getElementById('cloud-btn'); if (!b) return;
     var colors = { ok: '#448361', syncing: '#cb912f', pending: '#d9730d', error: '#d44c47' };
-    /* Sincronizado = sem bolinha nenhuma; ela só aparece com pendência,
-       sincronizando ou erro, e some sozinha quando resolve. */
-    b.innerHTML = CLOUD_SVG + (syncIndicator.state === 'ok' ? '' :
+    /* Só a nuvem discreta: estado vai no tooltip/clique. Bolinha só em
+       erro real que precisa da usuária; pendência/sincronizando não
+       mostram ponto nenhum (confundia). */
+    b.innerHTML = CLOUD_SVG + (syncIndicator.state !== 'error' ? '' :
       '<span aria-hidden="true" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:2px;vertical-align:top;background:' +
       (colors[syncIndicator.state] || colors.pending) + '"></span>');
     b.classList.toggle('on', !!user);

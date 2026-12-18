@@ -5373,6 +5373,92 @@ document.addEventListener('click',e=>{
  if(el)setTimeout(()=>{const n=document.getElementById('base-search');if(n)n.focus()},60);
 });
 
+
+/* ===== Menu contextual (botão direito / toque longo) em todo o app ===== */
+(function(){
+function isTextField(t){return t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"]')}
+function btn(action,label,ic,id,danger){return '<button class="mi'+(danger?' danger':'')+'" data-action9="'+action+'" data-id="'+esc(id)+'">'+(ic?icon(ic):'')+esc(label)+'</button>'}
+function btnA(action,label,ic,id){return '<button class="mi" data-action="'+action+'" data-id="'+esc(id)+'">'+(ic?icon(ic):'')+esc(label)+'</button>'}
+function identify(t){
+ if(!t||!t.closest||isTextField(t))return null;
+ let el=t.closest('[data-action="review-start"]');
+ if(el)return{kind:'review',id:el.dataset.id};
+ const row=t.closest('.listrow'); 
+ if(row){const rb=row.querySelector('[data-action="review-start"]');if(rb)return{kind:'review',id:rb.dataset.id}}
+ el=t.closest('[data-ctx="page"]');if(el)return{kind:'page',id:el.dataset.ctxid};
+ el=t.closest('[data-action="cal-item"]');if(el)return{kind:el.dataset.kind==='task'?'task':el.dataset.kind==='event'?'event':'page',id:el.dataset.id};
+ el=t.closest('[data-action="edit-task"],[data-action="toggle-task"]');if(el)return{kind:'task',id:el.dataset.id};
+ el=t.closest('[data-action7="open-event"]');if(el)return{kind:'event',id:el.dataset.id};
+ el=t.closest('[data-action="board-open"],[data-action="board-delete"]');if(el&&el.closest('.bcard'))return{kind:'board',id:el.dataset.id};
+ el=t.closest('[data-action="open-base"]');if(el)return{kind:'base',id:el.dataset.id};
+ el=t.closest('[data-action="open-page"]');if(el)return{kind:'page',id:el.dataset.id};
+ el=t.closest('[data-action="cal-day"]');if(el)return{kind:'day',id:el.dataset.date};
+ if(t.id==='graph'&&window.G&&G.nodes){return{kind:'graph'}}
+ return null;
+}
+function menuFor(info,x,y){
+ const id=info.id;
+ if(info.kind==='page'){pageMenu(id,x,y);return true}
+ if(info.kind==='review'){const s=S.reviews.sets.find(v=>String(v.id)===String(id));if(!s)return false;
+  showMenu(x,y,'<div class="mhead">'+esc(s.title||'Revisão')+'</div>'+btnA('review-start','Responder','refresh',id)+btn('review-rename','Renomear','edit',id)+btn('review-duplicate','Duplicar','copy',id)+'<div class="msep"></div>'+btn('review-delete','Apagar','trash',id,true));return true}
+ if(info.kind==='task'){const t=S.tasks.find(v=>String(v.id)===String(id));if(!t)return false;
+  showMenu(x,y,btnA('edit-task','Abrir tarefa','task',id)+btnA('toggle-task',t.status==='completed'?'Reabrir':'Concluir','check',id)+btn('task-duplicate','Duplicar','copy',id)+'<div class="msep"></div>'+btnA('delete-task','Apagar','trash',id));return true}
+ if(info.kind==='event'){const ev=S.events.find(v=>String(v.id)===String(id));if(!ev)return false;
+  showMenu(x,y,btn('event-open','Abrir evento','cal',id)+btn('event-duplicate','Duplicar','copy',id)+'<div class="msep"></div>'+btnA('delete-event','Apagar','trash',id));return true}
+ if(info.kind==='base'){const b=baseById(id);if(!b)return false;
+  showMenu(x,y,btnA('open-base','Abrir base','base',id)+btnA('base-config','Renomear / editar','edit',id)+btnA('base-duplicate','Duplicar','copy',id)+'<div class="msep"></div>'+btnA('base-delete','Apagar base','trash',id));return true}
+ if(info.kind==='board'){const b=S.boards.find(v=>String(v.id)===String(id));if(!b)return false;
+  showMenu(x,y,btnA('board-open','Abrir quadro','board',id)+btn('board-rename','Renomear','edit',id)+btn('board-duplicate','Duplicar','copy',id)+'<div class="msep"></div>'+btnA('board-delete','Apagar','trash',id));return true}
+ if(info.kind==='day'){showMenu(x,y,'<div class="mhead">'+esc(fmtDate(id))+'</div><button class="mi" data-action="new-task" data-date="'+esc(id)+'">'+icon('task')+'Nova tarefa</button><button class="mi" data-action="new-event" data-date="'+esc(id)+'">'+icon('cal')+'Novo evento</button>');return true}
+ return false;
+}
+function graphMenu(e){
+ if(!window.G||!G.nodes)return false;
+ const cv=document.getElementById('graph');if(!cv)return false;
+ const r=cv.getBoundingClientRect();const px=(e.clientX-r.left-G.ox)/G.scale,py=(e.clientY-r.top-G.oy)/G.scale;
+ const n=G.nodes.find(n=>Math.hypot(n.x-px,n.y-py)<Math.max(14,(n.r||4)+6));if(!n)return false;
+ if(n.kind==='page'||!n.kind)return menuFor({kind:'page',id:n.id},e.clientX,e.clientY);
+ if(n.kind==='task')return menuFor({kind:'task',id:n.refId},e.clientX,e.clientY);
+ if(n.kind==='event')return menuFor({kind:'event',id:n.refId},e.clientX,e.clientY);
+ if(n.kind==='base')return menuFor({kind:'base',id:n.refId},e.clientX,e.clientY);
+ return false;
+}
+document.addEventListener('contextmenu',e=>{
+ if(isTextField(e.target))return;
+ if(e.target&&e.target.id==='graph'){if(graphMenu(e)){e.preventDefault();e.stopPropagation()}return}
+ const info=identify(e.target);if(!info)return;
+ if(menuFor(info,e.clientX,e.clientY)){e.preventDefault();e.stopPropagation()}
+},true);
+let lt=null,lx=0,ly=0;
+document.addEventListener('touchstart',e=>{
+ if(isTextField(e.target))return;
+ const info=identify(e.target);if(!info||info.kind==='graph')return;
+ const t=e.touches[0];lx=t.clientX;ly=t.clientY;
+ clearTimeout(lt);lt=setTimeout(()=>{if(menuFor(info,lx,ly)&&navigator.vibrate)navigator.vibrate(10)},550);
+},{passive:true});
+['touchend','touchmove','touchcancel'].forEach(ev=>document.addEventListener(ev,()=>clearTimeout(lt),{passive:true}));
+function cloneFresh(o){const c=JSON.parse(JSON.stringify(o));c.id=uid();delete c.googleId;delete c.deletedAt;delete c._googleDeleteConfirmedAt;c._origin='local-create';c._clientMutationId=uid();c._googleUpload='pending';delete c._mirror;return c}
+document.addEventListener('click',e=>{
+ const el=e.target.closest&&e.target.closest('[data-action9]');if(!el)return;
+ e.preventDefault();e.stopPropagation();const a=el.dataset.action9,id=el.dataset.id;closeMenu();
+ if(a==='review-rename'){const s=S.reviews.sets.find(v=>String(v.id)===String(id));if(!s)return;const n=prompt('Nome do conjunto',s.title||'');if(n&&n.trim()){s.title=n.trim();save();render()}}
+ else if(a==='review-duplicate'){const s=S.reviews.sets.find(v=>String(v.id)===String(id));if(!s)return;const c=JSON.parse(JSON.stringify(s));c.id=uid();c.title=(s.title||'Revisão')+' (cópia)';S.reviews.sets.push(c);save();render();toast('Conjunto duplicado.')}
+ else if(a==='review-delete'){confirmModal('Apagar revisão','Apagar este conjunto de revisão? As questões dele somem.','review-delete-confirm9','data-id="'+esc(id)+'"')}
+ else if(a==='task-duplicate'){const t=S.tasks.find(v=>String(v.id)===String(id));if(!t)return;const c=cloneFresh(t);c.title=(t.title||'Tarefa')+' (cópia)';c.status='needsAction';S.tasks.push(c);save();render();toast('Tarefa duplicada.')}
+ else if(a==='event-open'){const ev=S.events.find(v=>String(v.id)===String(id));if(ev)eventModal(ev)}
+ else if(a==='event-duplicate'){const ev=S.events.find(v=>String(v.id)===String(id));if(!ev)return;const c=cloneFresh(ev);c.title=(ev.title||'Evento')+' (cópia)';delete c.recurrence;delete c.googleRecurrence;S.events.push(c);save();render();toast('Evento duplicado.')}
+ else if(a==='board-rename'){const b=S.boards.find(v=>String(v.id)===String(id));if(!b)return;const n=prompt('Nome do quadro',b.name||'');if(n&&n.trim()){b.name=n.trim();b.updatedAt=new Date().toISOString();save();render()}}
+ else if(a==='board-duplicate'){const b=S.boards.find(v=>String(v.id)===String(id));if(!b)return;const c=JSON.parse(JSON.stringify(b));c.id=uid();c.name=(b.name||'Quadro')+' (cópia)';c.updatedAt=new Date().toISOString();S.boards.push(c);save();render();toast('Quadro duplicado.')}
+},true);
+document.addEventListener('click',e=>{
+ const el=e.target.closest&&e.target.closest('[data-action="review-delete-confirm9"]');if(!el)return;
+ e.preventDefault();e.stopPropagation();
+ S.reviews.sets=S.reviews.sets.filter(v=>String(v.id)!==String(el.dataset.id));
+ save();closeModal();render();toast('Revisão apagada.');
+},true);
+window.LiDesignerCtx={identify,menuFor};
+})();
+
 render();
 /* Clique numa notificação: abre direto no item (?page=, ?task=, ?event=).
    Tenta de novo por alguns segundos, pois os dados da conta podem chegar
@@ -5399,6 +5485,6 @@ render();
  setTimeout(attempt,350);
 })();
 </script>
-<script src="cloud.js?v=20261218-1030"></script>
+<script src="cloud.js?v=20261218-1100"></script>
 </body>
 </html>
