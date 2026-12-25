@@ -183,7 +183,17 @@
     } catch (e) {}
     return canonicalValue(st);
   }
+  /* O mesmo conteúdo é conferido várias vezes por gravação: guarda as últimas
+     respostas para não refazer a conta inteira (travava a digitação). */
+  var hashMemo = [];
   function stateHash(snapshot) {
+    var raw = JSON.stringify(snapshot || {});
+    for (var m = 0; m < hashMemo.length; m++) if (hashMemo[m][0] === raw) return hashMemo[m][1];
+    var out = computeStateHash(snapshot);
+    hashMemo.unshift([raw, out]); if (hashMemo.length > 4) hashMemo.pop();
+    return out;
+  }
+  function computeStateHash(snapshot) {
     var str = JSON.stringify(canonicalState(snapshot));
     var h1 = 0x811c9dc5, h2 = 5381;
     for (var i = 0; i < str.length; i++) {
@@ -518,9 +528,47 @@
     return (ownerId ? String(ownerId) : null) === activeOwnerId &&
       (!window.AppState || !window.AppState.getOwner || window.AppState.getOwner() === activeOwnerId);
   }
+  function storedOwner() {
+    try {
+      var s = JSON.parse(localStorage.getItem('sb-' + new URL(CFG.SUPABASE_URL).hostname.split('.')[0] + '-auth-token') || 'null');
+      return s && s.refresh_token && s.user && s.user.id ? String(s.user.id) : null;
+    } catch (e) { return null; }
+  }
+  function serverFlag(v) {
+    var k = 'ca-google-server:' + (activeOwnerId || 'guest');
+    try { if (v === undefined) return localStorage.getItem(k) === '1'; if (v) localStorage.setItem(k, '1'); else localStorage.removeItem(k); } catch (e) {}
+    return !!v;
+  }
+  var sessionTimer = null, sessionTry = 0;
+  function recheckSession() {
+    if (user || !activeOwnerId) return;
+    if (sessionTimer) { clearTimeout(sessionTimer); sessionTimer = null; }
+    initSupabase().then(function () {
+      if (!sb || user) return;
+      return sb.auth.getSession().then(function (r) { if (!user) applyAuthSession(r.data && r.data.session, 'RETRY'); });
+    }).catch(function () { retrySession(); });
+  }
+  function retrySession() {
+    if (sessionTimer) return;
+    sessionTimer = setTimeout(function () { sessionTimer = null; recheckSession(); }, Math.min(60000, 3000 * Math.pow(2, sessionTry++)));
+  }
+  window.addEventListener('online', recheckSession);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') recheckSession(); });
+  /* Pede ao navegador para não apagar os dados do app quando faltar espaço. */
+  function keepStorage() {
+    try { if (navigator.storage && navigator.storage.persist && !/Firefox/.test(navigator.userAgent)) navigator.storage.persist().catch(function () {}); } catch (e) {}
+  }
   function applyAuthSession(session, event) {
     var nextUser = session ? session.user : null;
     var nextId = nextUser ? String(nextUser.id) : null;
+    /* Sem resposta da internet a sessão volta vazia, mas continua guardada:
+       isso não é sair da conta. Mantém tudo na tela e tenta de novo. */
+    if (!nextUser && event !== 'SIGNED_OUT' && activeOwnerId && storedOwner() === activeOwnerId) {
+      user = null; setSyncIndicator('pending', 'Reconectando à sua conta…'); retrySession();
+      return false;
+    }
+    sessionTry = 0; if (sessionTimer) { clearTimeout(sessionTimer); sessionTimer = null; }
+    var arrived = !!nextUser && !user;
     var changed = nextId !== activeOwnerId;
     if (changed) {
       clearGoogleSession();
@@ -535,6 +583,7 @@
     userIsGoogle = isGoogleIdentity(nextUser);
     refreshPushState().then(function () { renderPushUi(); syncPushSubscriptionOwner(); });
     renderCloudBtn();
+    if (arrived) { keepStorage(); setTimeout(function () { window.dispatchEvent(new CustomEvent('cloud-ready')); }, 0); }
     if (user) {
       var ownerAtLogin = activeOwnerId;
       pullState();
@@ -546,10 +595,15 @@
         if (status && status.connected) {
           /* Pendência já done foi confirmada pelo status: sem pendência
              real, abrir o app não dispara sync nem push. */
+          serverFlag(true);
           if (pendingGoogleRows() > 0)
             googleSync({ silent: true, auto: true }).catch(function () {});
           return;
         }
+        /* Já funciona pelo servidor e só não respondeu agora: não abre
+           janela do Google por causa disso. */
+        if (status && status.available) serverFlag(false);
+        else if (serverFlag()) return;
         var hasProviderToken = adoptProviderToken(session);
         if (hasGoogle && !googleToken && !hasProviderToken && userIsGoogle) autoConnectGoogleAfterLogin();
         else if (hasGoogle && !googleToken && !hasProviderToken && !googleScopeBlocked && googleWasConnected())
@@ -567,7 +621,7 @@
   function initSupabase() {
     if (!hasSupabase) return Promise.resolve(null);
     if (sb) return Promise.resolve(sb);
-    return loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2').then(function () {
+    return loadScript('supabase.js?v=' + SW_VERSION).then(function () {
       sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
       return sb.auth.getSession().then(function (r) {
         sb.auth.onAuthStateChange(function (_e, session) { applyAuthSession(session, _e); });
@@ -626,26 +680,6 @@
         setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
       });
     }, delay);
-  }
-  /* Sessão antiga (login sem escopos de Agenda/Tarefas): refaz o MESMO
-     login com Google uma única vez, já pedindo tudo. Guarda anti-loop:
-     se já autorizou com escopos antes, ou já tentou nesta sessão, não
-     redireciona de novo — fica só a reserva discreta no painel. */
-  function maybeAutoGoogleReauth() {
-    if (!hasSupabase || !hasGoogle || !user || !userIsGoogle || googleToken) return false;
-    if (googleSingleLoginOk()) return false;
-    var key = 'ca-google-single-login-reauth:' + (activeOwnerId || 'guest');
-    try {
-      if (sessionStorage.getItem(key) === '1') return false;
-      sessionStorage.setItem(key, '1');
-    } catch (e) { return false; }
-    toast('Sua conta Google já entra com Agenda e Tarefas. Só confirmar uma vez na tela do Google…');
-    setSyncIndicator('syncing', 'Conectando sua conta Google à Agenda e Tarefas…');
-    var ownerId = activeOwnerId;
-    Promise.resolve().then(function () { return pushState(true); }).catch(function () {})
-      .then(function () { if (isCurrentOwner(ownerId) && !googleToken) return signInWithGoogle(true); })
-      .catch(function () { warnGoogleScopeOnce(); });
-    return true;
   }
   /* Aviso de escopo UMA vez por episódio: nada de toast repetido a cada
      modificação/foco. O estado fica no indicador da nuvem + painel. */
@@ -736,10 +770,8 @@
           setSyncIndicator('pending', 'Sincronização aguardando conexão');
           return;
         }
-        /* silencioso não deu (ex.: sessão antiga sem escopos ou
-           navegador bloqueando): refaz o login com Google uma vez,
-           já com Agenda+Tarefas, em vez de pedir segundo botão */
-        if (maybeAutoGoogleReauth()) return;
+        /* silencioso não deu: só avisa. O app nunca abre a tela do Google
+           sozinho; a usuária confirma pela nuvem quando quiser. */
         googleNeedsReconnect = true;
         setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
         warnGoogleScopeOnce();
@@ -1384,7 +1416,6 @@
       }, 1200);
     } else if (googleScopeBlocked) {
       setSyncIndicator('pending', 'Google Agenda e Tarefas pausados — entre com Google de novo pela nuvem');
-      maybeAutoGoogleReauth();
     } else {
       /* sem token na mão: renova em silêncio e envia sozinho */
       setSyncIndicator('pending', pending + (pending === 1 ? ' pendência para o Google' : ' pendências para o Google'));
@@ -2631,11 +2662,11 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261225-conectar'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261225-sempre-conectada'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
-    if (swReloadGuard || !swHadController) return; /* 1ª instalação não recarrega */
+    if (swReloadGuard || !swHadController || swIsMine()) return; /* 1ª instalação não recarrega */
     var last = 0;
     try { last = +(sessionStorage.getItem('lidesigner-sw-reloaded-at') || 0); } catch (e) {}
     if (Date.now() - last < 30000) return; /* sem loop; nova publicação depois recarrega de novo */
@@ -2643,6 +2674,8 @@
     try { sessionStorage.setItem('lidesigner-sw-reloaded-at', String(Date.now())); } catch (e) {}
     window.location.reload();
   }
+  /* A página já aberta é da versão nova: não precisa recarregar. */
+  function swIsMine() { var c = navigator.serviceWorker.controller; return !!c && c.scriptURL.indexOf('v=' + SW_VERSION) > 0; }
   if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
     navigator.serviceWorker.addEventListener('controllerchange', reloadOnceForNewSw);
   }
@@ -2869,16 +2902,22 @@
   }
   function setStatus(t) { if (statusEl) statusEl.textContent = t; }
   var CLOUD_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.3 10 3.8 3.8 0 0 1 17.5 18z"/></svg>';
+  var cloudBtnTimer = null;
+  window.addEventListener('online', function () { renderCloudBtn(); });
+  window.addEventListener('offline', function () { renderCloudBtn(); });
   function renderCloudBtn() {
     var b = document.getElementById('cloud-btn'); if (!b) return;
-    var colors = { ok: '#448361', syncing: '#cb912f', pending: '#d9730d', error: '#d44c47' };
-    /* Só a nuvem discreta: estado vai no tooltip/clique. Bolinha só em
-       erro real que precisa da usuária; pendência/sincronizando não
-       mostram ponto nenhum (confundia). */
-    b.innerHTML = CLOUD_SVG + (syncIndicator.state !== 'error' ? '' :
-      '<span aria-hidden="true" style="display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:2px;vertical-align:top;background:' +
-      (colors[syncIndicator.state] || colors.pending) + '"></span>');
-    b.classList.toggle('on', !!user);
+    /* "Salvo" só aparece quando o servidor confirmou a última mudança. */
+    var waiting = false;
+    try { waiting = !!activeOwnerId && localStorage.getItem(pendingKey(activeOwnerId)) !== null; } catch (e) {}
+    var st = !activeOwnerId ? 'Entrar' : navigator.onLine === false ? 'Sem internet' : !user ? 'Conectando' : waiting ? 'Salvando' : 'Salvo';
+    if (syncIndicator.state === 'error') st = 'Atenção';
+    var h = (st === 'Salvo' ? CLOUD_SVG.replace('</svg>', '<path d="m9.2 13.2 2 2 3.6-3.9"/></svg>') : CLOUD_SVG) + '<span class="cst">' + st + '</span>';
+    if (b._h !== h) { b._h = h; b.innerHTML = h; }
+    b.classList.toggle('busy', st === 'Salvando' || st === 'Conectando');
+    b.classList.toggle('bad', st === 'Atenção');
+    b.classList.toggle('on', st === 'Salvo');
+    clearTimeout(cloudBtnTimer); if (st === 'Salvando') cloudBtnTimer = setTimeout(renderCloudBtn, 1500);
     b.title = syncIndicator.text + (user ? ' · ' + (user.email || 'conectado') : '');
     b.setAttribute('aria-label', b.title);
   }
@@ -2907,7 +2946,8 @@
         'para Google Agenda/Tarefas, crie o Client ID no Google Cloud. Passo a passo no <strong>README.md</strong> do repositório.</p>';
     } else {
       if (hasSupabase && !user) {
-        html += '<p>Você está <strong>sem conta</strong>, no modo local deste navegador — separado das contas. Entre para ver só os seus dados e sincronizar entre aparelhos.</p>' +
+        html += activeOwnerId ? '<p><strong>Reconectando à sua conta…</strong> Pode continuar usando: o que você fizer fica guardado neste aparelho e sobe sozinho quando a internet voltar.</p>' +
+          '<button id="cloud-google-login" style="width:100%;padding:9px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Entrar com Google de novo</button>' : '<p>Você está <strong>sem conta</strong>, no modo local deste navegador — separado das contas. Entre para ver só os seus dados e sincronizar entre aparelhos.</p>' +
           '<button id="cloud-google-login" style="width:100%;padding:11px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer;font-weight:600">Entrar com Google</button>' +
           '<p style="color:var(--mut,#777);font-size:12px;margin:6px 0 0">Uma conta só: já inclui Google Agenda e Tarefas, sem conectar de novo depois.</p>' +
           '';
@@ -2999,6 +3039,7 @@
   function closePanel() { var p = document.getElementById('cloud-panel'); if (p) p.remove(); statusEl = null; }
 
   function mount() {
+    activeOwnerId = (window.AppState && window.AppState.getOwner && window.AppState.getOwner()) || null;
     window.CloudAPI = { client: function () { return sb && user ? { sb: sb, user: user } : null; }, mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
       diagnostics: function () { return { lastError: lastCloudError, revision: lastKnownRevision,
         pushBytes: lastPushBytes, lastPushAt: lastPushAt, pendingLocal: hasPendingLocal(activeOwnerId),
@@ -3017,7 +3058,8 @@
     registerServiceWorker();
     refreshPushState();
     mountBtn();
-    if (hasSupabase) initSupabase().catch(function (e) { syncLog('supabase adiado', classifySyncError(e)); });
+    if (activeOwnerId) setSyncIndicator('syncing', 'Conectando à sua conta…');
+    if (hasSupabase) initSupabase().catch(function (e) { syncLog('supabase adiado', classifySyncError(e)); if (activeOwnerId) { setSyncIndicator('pending', 'Reconectando à sua conta…'); retrySession(); } });
     if (hasGoogle) {
       loadGis().catch(function () {}); /* popup de consentimento dentro do gesto do clique */
       var wasConnected = false;

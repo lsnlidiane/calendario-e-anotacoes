@@ -8,9 +8,9 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261225-conectar';
+var VERSION = '20261225-sempre-conectada';
 var CACHE = 'lidesigner-shell-' + VERSION;
-var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './cloud.js', './config.js', './manifest.webmanifest', './icon.svg'];
+var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg'];
 
 function freshFetch(req) {
   /* no-store: ignora o cache HTTP (max-age do GitHub Pages) e busca novo. */
@@ -18,11 +18,17 @@ function freshFetch(req) {
   catch (e) { return fetch(req); }
 }
 
+/* Internet lenta: depois do limite, abre a cópia guardada no aparelho. */
+function timed(p, ms) {
+  return new Promise(function (ok, no) { setTimeout(function () { no(new Error('lento')); }, ms); p.then(ok, no); });
+}
+
 self.addEventListener('install', function (event) {
   event.waitUntil(
     caches.open(CACHE).then(function (cache) {
       return Promise.all(SHELL.map(function (path) {
-        return freshFetch(new Request(path, { cache: 'no-store' }))
+        var code = /\.(js|css)$/.test(path); /* com a versão, a rede do GitHub não devolve cópia velha */
+        return freshFetch(new Request(code ? path + '?v=' + VERSION : path, { cache: 'no-store' }))
           .then(function (res) { if (res && res.ok) return cache.put(path, res); })
           .catch(function () {});
       }));
@@ -61,17 +67,32 @@ self.addEventListener('fetch', function (event) {
   var isAppCode = req.mode === 'navigate' ||
     /\.(?:html|js|css|webmanifest)$/.test(url.pathname) ||
     url.pathname.endsWith('/');
+  /* Arquivo com a versão atual no endereço não muda: abre do aparelho, na hora. */
+  if (url.searchParams.get('v') === VERSION) {
+    event.respondWith(
+      caches.open(CACHE).then(function (cache) {
+        return cache.match('./' + url.pathname.split('/').pop()).then(function (hit) {
+          return hit || freshFetch(req).then(function (res) {
+            if (res && res.ok) cache.put('./' + url.pathname.split('/').pop(), res.clone()).catch(function () {});
+            return res;
+          });
+        });
+      })
+    );
+    return;
+  }
   event.respondWith(
-    freshFetch(req).then(function (res) {
+    (req.mode === 'navigate' ? timed(freshFetch(req), 3500) : freshFetch(req)).then(function (res) {
       if (res && res.ok && isAppCode) {
         var copy = res.clone();
-        var key = req.mode === 'navigate' ? './index.html' : url.pathname.split('/').pop();
+        var key = req.mode === 'navigate' && !/share\.html$/.test(url.pathname) ? './index.html' : url.pathname.split('/').pop();
         caches.open(CACHE).then(function (cache) { cache.put(key, copy); }).catch(function () {});
       }
       return res;
     }).catch(function () {
       /* Offline: reserva do cache, ignorando ?v= para achar o shell. */
-      if (req.mode === 'navigate') return caches.match('./index.html', { ignoreSearch: true });
+      if (req.mode === 'navigate') return caches.match(/share\.html$/.test(url.pathname) ? req : './index.html', { ignoreSearch: true })
+        .then(function (hit) { return hit || fetch(req); });
       return caches.match(req, { ignoreSearch: true });
     })
   );

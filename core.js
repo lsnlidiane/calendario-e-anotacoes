@@ -155,7 +155,14 @@ function loadStateFor(ownerId){
  catch(err){try{const raw=localStorage.getItem(storageKey(ownerId));if(raw)localStorage.setItem(storageKey(ownerId)+':ilegivel',raw)}catch(e){}
   return normalize(SEED?JSON.parse(JSON.stringify(SEED)):emptyState())}
 }
-S=loadStateFor(null);
+/* Quem já entrou neste aparelho abre direto nos próprios dados, sem esperar a
+   internet: a sessão guardada diz só de quem é a cópia local. A leitura e a
+   gravação na nuvem continuam dependendo do login válido. */
+function storedOwner(){try{const u=(window.APP_CONFIG||{}).SUPABASE_URL;if(!u)return null;
+ const s=JSON.parse(localStorage.getItem('sb-'+new URL(u).hostname.split('.')[0]+'-auth-token')||'null');
+ return s&&s.refresh_token&&s.user&&s.user.id?String(s.user.id):null}catch(e){return null}}
+currentOwnerId=storedOwner();
+S=loadStateFor(currentOwnerId);
 let lastEmittedJson=null;
 function emitStateChanged(source){try{const json=JSON.stringify(S);
  /* save/render repetido sem mudança real não avisa a nuvem de novo
