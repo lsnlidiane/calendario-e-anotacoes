@@ -8,9 +8,9 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261219-0025-agendas-escondidas';
+var VERSION = '20261225-novo-visual';
 var CACHE = 'lidesigner-shell-' + VERSION;
-var SHELL = ['./', './index.html', './cloud.js', './config.js', './manifest.webmanifest', './icon.svg'];
+var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cloud.js', './config.js', './manifest.webmanifest', './icon.svg'];
 
 function freshFetch(req) {
   /* no-store: ignora o cache HTTP (max-age do GitHub Pages) e busca novo. */
@@ -59,7 +59,7 @@ self.addEventListener('fetch', function (event) {
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return; /* Supabase/Google: direto */
   var isAppCode = req.mode === 'navigate' ||
-    /\.(?:html|js|webmanifest)$/.test(url.pathname) ||
+    /\.(?:html|js|css|webmanifest)$/.test(url.pathname) ||
     url.pathname.endsWith('/');
   event.respondWith(
     freshFetch(req).then(function (res) {

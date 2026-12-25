@@ -2631,7 +2631,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261219-0025-agendas-escondidas'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261225-novo-visual'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -3015,7 +3015,7 @@
   function closePanel() { var p = document.getElementById('cloud-panel'); if (p) p.remove(); statusEl = null; }
 
   function mount() {
-    window.CloudAPI = { mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
+    window.CloudAPI = { client: function () { return sb && user ? { sb: sb, user: user } : null; }, mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
       diagnostics: function () { return { lastError: lastCloudError, revision: lastKnownRevision,
         pushBytes: lastPushBytes, lastPushAt: lastPushAt, pendingLocal: hasPendingLocal(activeOwnerId),
         confirmedHash: getConfirmedHash(activeOwnerId),

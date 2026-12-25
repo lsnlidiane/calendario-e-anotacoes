@@ -31,11 +31,18 @@ Ele funciona em três níveis, e você escolhe até onde quer ir:
 Arquivos do repositório:
 
 ```
-index.html            o app
+index.html            estrutura da página e início do app
+app.css               todo o visual (claro e escuro)
+core.js               dados, regras, gravação e cópias automáticas
+ui.js                 menus, janelas, navegação, busca e arrastar
+editor.js             páginas e blocos
+views.js              início, agenda, tarefas, bases, quadros, mapa, revisões
+fin.js                finanças
 share.html            página pública somente leitura de um link compartilhado
 cloud.js              login/sincronização Supabase + Google Agenda/Tarefas
 config.js             suas chaves públicas (Supabase + Google) — ver abaixo
 config.example.js     modelo comentado do config.js
+supabase/financas.sql tabela das finanças (rodar uma vez)
 supabase/schema.sql   esquema completo do banco (tabelas, RLS, função de compartilhamento)
 supabase/functions/google-sync/index.ts  sincronização Google no servidor
 supabase/google-sync-cron.sql            cron opcional de 5 em 5 minutos
@@ -202,7 +209,7 @@ window.APP_CONFIG = {
 
 1. Crie um repositório **público** no GitHub (ex.: `calendario-e-anotacoes`) e
    envie os arquivos do projeto para a branch `main`
-   (`index.html`, `share.html`, `cloud.js`, `config.js`, `config.example.js`,
+   (`index.html`, `share.html`, `app.css`, `core.js`, `ui.js`, `editor.js`, `views.js`, `fin.js`, `cloud.js`, `config.js`, `config.example.js`,
    `supabase/schema.sql`, `README.md`).
 2. No repositório, abra **Settings** > **Pages**.
 3. Em **Build and deployment** > **Source**, escolha **Deploy from a branch**;
@@ -319,6 +326,19 @@ Só vão lembretes do tipo **Notificação** (os de e-mail continuam com o
 Google Agenda). Assinatura de aparelho que some (404/410 do serviço de
 push) é apagada sozinha, e cada lembrete é enviado uma única vez por
 aparelho.
+
+---
+
+### 10. Finanças
+
+1. No Supabase, abra **SQL Editor > New query**, cole
+   [`supabase/financas.sql`](supabase/financas.sql) e clique em **Run**.
+2. Pronto: os lançamentos passam a sincronizar entre aparelhos. Sem esse
+   passo, a seção funciona, mas só no aparelho em que você lançou.
+
+Os lançamentos ficam em tabela própria (`finance_records`), com RLS por
+conta, e nunca entram nos links de compartilhamento. Extratos entram por
+arquivo OFX ou CSV exportado do banco.
 
 ---
 
