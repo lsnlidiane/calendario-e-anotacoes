@@ -3,3 +3,6 @@
 # por isso verify_jwt fica desligado (o cron não tem JWT de usuário).
 [functions.google-sync]
 verify_jwt = false
+
+[functions.pluggy-sync]
+verify_jwt = false

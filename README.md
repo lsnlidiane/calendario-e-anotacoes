@@ -37,12 +37,14 @@ core.js               dados, regras, gravação e cópias automáticas
 ui.js                 menus, janelas, navegação, busca e arrastar
 editor.js             páginas e blocos
 views.js              início, agenda, tarefas, bases, quadros, mapa, revisões
-fin.js                finanças
+fin.js                finanças e bancos (Pluggy)
+cofre.js              cofre de senhas, criptografado no aparelho
 share.html            página pública somente leitura de um link compartilhado
 cloud.js              login/sincronização Supabase + Google Agenda/Tarefas
 config.js             suas chaves públicas (Supabase + Google) — ver abaixo
 config.example.js     modelo comentado do config.js
-supabase/financas.sql tabela das finanças (rodar uma vez)
+supabase/financas.sql tabela das finanças e do cofre (rodar uma vez)
+supabase/functions/pluggy-sync/index.ts  leitura dos bancos pela Pluggy
 supabase/schema.sql   esquema completo do banco (tabelas, RLS, função de compartilhamento)
 supabase/functions/google-sync/index.ts  sincronização Google no servidor
 supabase/google-sync-cron.sql            cron opcional de 5 em 5 minutos
@@ -189,7 +191,7 @@ Necessário para o login com Google e para o Google Agenda/Tasks.
      Supabase. Nunca para o repositório, nunca para o `config.js`.
 
 > Se você pular o Google por enquanto, deixe `GOOGLE_CLIENT_ID` vazio: o app
-> continua funcionando local e com Supabase (login por e-mail/senha), só sem
+> continua funcionando local e com Supabase (sem login), só sem
 > Agenda/Tasks e sem o botão “Entrar com Google”.
 
 ### 6. Preencher o `config.js`
@@ -339,6 +341,24 @@ aparelho.
 Os lançamentos ficam em tabela própria (`finance_records`), com RLS por
 conta, e nunca entram nos links de compartilhamento. Extratos entram por
 arquivo OFX ou CSV exportado do banco.
+
+### 11. Bancos pela Pluggy (só leitura, uso pessoal)
+
+1. Em <https://passport.pluggy.ai>, autorize seus bancos e crie o acesso em
+   **Acesso via API**. Guarde Client ID, Client Secret e o itemId de cada banco.
+2. No Supabase, publique a função `pluggy-sync` com o conteúdo de
+   `supabase/functions/pluggy-sync/index.ts` e a verificação de JWT desligada
+   (a função confere o login e só responde ao e-mail da dona).
+3. Em **Secrets**: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET`,
+   `PLUGGY_ITEM_IDS` (separados por vírgula), `OWNER_EMAIL` e `APP_ORIGINS`.
+4. No app: **Finanças > Contas > Conectar**.
+
+### 12. Cofre de senhas
+
+Os itens são criptografados no aparelho (AES-GCM 256) com uma chave protegida
+pela senha-mestra (PBKDF2, 600 mil rodadas). A senha-mestra e o código de
+recuperação nunca são gravados nem enviados. Perder os dois significa perder
+o conteúdo do cofre.
 
 ---
 

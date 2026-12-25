@@ -4,7 +4,7 @@ const UI={view:'inicio',pageId:null,boardId:null,baseId:null,theme:null,cal:new 
 const VIEWS={},AFTER={},A={};
 const isMob=()=>innerWidth<=900,coarse=()=>matchMedia('(pointer:coarse)').matches;
 const NOW=()=>new Date().toISOString();
-Object.assign(ICON_PATHS,{chevD:'M6 9l6 6 6-6',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2M17 14.5h.01',undo:'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',up:'M12 19V5M5 12l7-7 7 7',down:'M12 5v14M19 12l-7 7-7-7',cloud:'M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.3 10 3.8 3.8 0 0 1 17.5 18z',shield:'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4',card:'M3 6h18v12H3zM3 10h18M7 15h3',goal:'M5 21V4M5 4h12l-2 4 2 4H5'});
+Object.assign(ICON_PATHS,{chevD:'M6 9l6 6 6-6',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2M17 14.5h.01',undo:'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',up:'M12 19V5M5 12l7-7 7 7',down:'M12 5v14M19 12l-7 7-7-7',lock:'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2',cloud:'M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.3 10 3.8 3.8 0 0 1 17.5 18z',shield:'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4',card:'M3 6h18v12H3zM3 10h18M7 15h3',goal:'M5 21V4M5 4h12l-2 4 2 4H5'});
 
 /* ---------- avisos ---------- */
 function toast(msg,undo){const t=$('#toast');if(!t)return;t.innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button>Desfazer</button>':'');
@@ -54,8 +54,8 @@ const ib=(a,ic,label,extra)=>'<button class="ib" data-a="'+a+'" title="'+esc(lab
 const empty=(ic,t,s,btn)=>'<div class="empty">'+icon(ic)+'<b>'+esc(t)+'</b>'+esc(s||'')+(btn?'<br>'+btn:'')+'</div>';
 
 /* ---------- navegação ---------- */
-const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Tarefas',financas:'Finanças',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa de conexões',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
-const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',financas:'wallet',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
+const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Tarefas',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa de conexões',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
+const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
 const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme'};
 function hashOf(){const k=IDKEY[UI.view];return '#v='+UI.view+(k&&UI[k]!=null?'&id='+encodeURIComponent(UI[k]):'')}
 function readHash(){const m=location.hash.match(/^#v=([a-z]+)(?:&id=(.*))?$/);if(!m)return false;const v=m[1]==='sessao'?'revisoes':m[1];UI.view=v;if(IDKEY[v])UI[IDKEY[v]]=m[2]?decodeURIComponent(m[2]):null;return true}
@@ -72,7 +72,7 @@ function openPage(id){const it=itemById(id);if(!it)return toast('Página não en
 const NAVKEY=()=>LS_KEY+':nav:'+(currentOwnerId?'user-'+currentOwnerId:'guest');
 function persistNav(){try{localStorage.setItem(NAVKEY(),JSON.stringify({view:UI.view==='sessao'?'revisoes':UI.view,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme,baseId:UI.baseId}))}catch(e){}}
 function restoreNav(){try{const r=JSON.parse(localStorage.getItem(NAVKEY())||'null');if(r&&(VIEWS[r.view]||r.view==='pagina'))Object.assign(UI,r)}catch(e){}}
-function onOwnerChanged(){UI.pageId=UI.boardId=UI.baseId=UI.theme=null;UI.view='inicio';UI.session=null;if(!readHash())restoreNav();closeDialog();closeMenu();if(window.Fin)Fin.load();applyTheme();render();setTimeout(()=>Backups.daily(),4000)}
+function onOwnerChanged(){UI.pageId=UI.boardId=UI.baseId=UI.theme=null;UI.view='inicio';UI.session=null;if(!readHash())restoreNav();closeDialog();closeMenu();if(window.Cofre)Cofre.lock(true);if(window.Fin)Fin.load();applyTheme();render();setTimeout(()=>Backups.daily(),4000)}
 
 /* ---------- desenhar ---------- */
 let lastKey='',cache={};
@@ -105,7 +105,7 @@ function renderSide(){const live=liveItems(),kids=new Map();live.forEach(i=>{if(
  const late=liveTasks().filter(t=>t.status!=='completed'&&t.due&&String(t.due).slice(0,10)<=t0).length;
  put('#sidebar','<div class="row" style="gap:0"><button class="brand sp" data-a="nav" data-v="inicio"><i>Li</i>LiDesigner</button>'+ib('side','panel','Recolher menu')+'</div>'+
   '<button class="si" data-a="search">'+icon('search')+'<span class="trunc">Buscar</span><kbd class="desk">Ctrl K</kbd></button>'+
-  '<div class="sscroll">'+nav('inicio')+nav('caixa',liveInbox().length)+nav('calendario')+nav('tarefas',late)+nav('financas')+nav('revisoes',S.reviews.sets.filter(s=>s.dueDate&&s.dueDate<=t0).length)+
+  '<div class="sscroll">'+nav('inicio')+nav('caixa',liveInbox().length)+nav('calendario')+nav('tarefas',late)+nav('financas')+nav('cofre')+nav('revisoes',S.reviews.sets.filter(s=>s.dueDate&&s.dueDate<=t0).length)+
   (fav.length?group('fav','Favoritas',fav.map(i=>node(i,0,kids,e0)).join('')):'')+
   group('pag','Páginas',roots.slice(0,150).map(i=>node(i,0,kids,e0)).join('')+'<button class="si" data-a="new-page" style="color:var(--mut)">'+icon('plus')+'<span class="trunc">Nova página</span></button>',ib('nav','search','Ver todas as páginas','data-v="notas"')+ib('new-page','plus','Nova página'))+
   group('bas','Bases',S.bases.map(b=>{const its=live.filter(i=>same(i.baseId,b.id)).sort(byTitle),k='b:'+b.id,o=OPEN.get(k,false);return '<div class="si node'+(cur==='bases'&&same(UI.baseId,b.id)?' on':'')+'" data-a="base" data-id="'+esc(b.id)+'"><button class="tw'+(o?' open':'')+'" data-a="side-flip" data-k="'+esc(k)+'" aria-label="Abrir itens">'+icon('chevR')+'</button><span class="pi">'+(b.icon&&!/^line:data/.test(b.icon)?pageIcon(b.icon):icon('base'))+'</span><span class="trunc">'+esc(b.name)+'</span><span class="na">'+ib('base-menu','dots','Ações','data-id="'+esc(b.id)+'"')+ib('base-new','plus','Novo item','data-id="'+esc(b.id)+'"')+'</span></div>'+(o?its.slice(0,40).map(i=>node(i,1,kids,e0)).join(''):'')}).join(''),ib('base-create','plus','Nova base'))+

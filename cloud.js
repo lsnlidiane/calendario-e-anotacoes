@@ -2631,7 +2631,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261225-novo-visual-2'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261225-cofre-bancos'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -2910,11 +2910,7 @@
         html += '<p>Você está <strong>sem conta</strong>, no modo local deste navegador — separado das contas. Entre para ver só os seus dados e sincronizar entre aparelhos.</p>' +
           '<button id="cloud-google-login" style="width:100%;padding:11px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer;font-weight:600">Entrar com Google</button>' +
           '<p style="color:var(--mut,#777);font-size:12px;margin:6px 0 0">Uma conta só: já inclui Google Agenda e Tarefas, sem conectar de novo depois.</p>' +
-          '<p style="color:var(--mut,#777);font-size:12px;margin:14px 0 0">Ou com e-mail e senha:</p>' +
-          '<input id="cloud-email" type="email" placeholder="E-mail" style="width:100%;box-sizing:border-box;padding:9px;margin:6px 0;border:1px solid var(--bd,#ccc);border-radius:7px;background:transparent;color:inherit">' +
-          '<input id="cloud-pass" type="password" placeholder="Senha" style="width:100%;box-sizing:border-box;padding:9px;margin:6px 0;border:1px solid var(--bd,#ccc);border-radius:7px;background:transparent;color:inherit">' +
-          '<div style="display:flex;gap:8px;margin-top:8px"><button id="cloud-login" style="flex:1;padding:9px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Entrar</button>' +
-          '<button id="cloud-signup" style="flex:1;padding:9px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Criar conta</button></div>';
+          '';
       }
       if (user) html += '<p>Conectado como <strong>' + esc(user.email || '') + '</strong>.</p>' +
         '<button id="cloud-sync" style="width:100%;padding:9px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Sincronizar agora</button>' +
@@ -2946,18 +2942,6 @@
     wrap.addEventListener('click', function (e) { if (e.target === wrap) closePanel(); });
     card.querySelector('#cloud-close').onclick = closePanel;
     var q = function (id) { return card.querySelector(id); };
-    if (q('#cloud-login')) q('#cloud-login').onclick = function () {
-      initSupabase().then(function () {
-        return sb.auth.signInWithPassword({ email: q('#cloud-email').value, password: q('#cloud-pass').value });
-      }).then(function (r) { if (r.error) throw r.error; toast('Bem-vinda!'); closePanel(); })
-        .catch(function () { setStatus('Não consegui entrar. Confira e-mail e senha.'); });
-    };
-    if (q('#cloud-signup')) q('#cloud-signup').onclick = function () {
-      initSupabase().then(function () {
-        return sb.auth.signUp({ email: q('#cloud-email').value, password: q('#cloud-pass').value });
-      }).then(function (r) { if (r.error) throw r.error; setStatus('Conta criada. Se pedir confirmação, confira seu e-mail.'); })
-        .catch(function () { setStatus('Não consegui criar a conta agora.'); });
-    };
     if (q('#cloud-google-login')) q('#cloud-google-login').onclick = function () {
       setStatus('Abrindo o Google… uma autorização só, já com Agenda e Tarefas.');
       signInWithGoogle(false).catch(function () { setStatus('Não consegui abrir o Google agora.'); });
