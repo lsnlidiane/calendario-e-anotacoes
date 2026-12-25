@@ -60,17 +60,30 @@ const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme'};
 function hashOf(){const k=IDKEY[UI.view];return '#v='+UI.view+(k&&UI[k]!=null?'&id='+encodeURIComponent(UI[k]):'')}
 function readHash(){const m=location.hash.match(/^#v=([a-z]+)(?:&id=(.*))?$/);if(!m)return false;const v=m[1]==='sessao'?'revisoes':m[1];UI.view=v;if(IDKEY[v])UI[IDKEY[v]]=m[2]?decodeURIComponent(m[2]):null;return true}
 let depth=0;
-function go(view,id,o){o=o||{};closeMenu();closeDialog();document.body.classList.remove('side-open');flushEditor();
+function go(view,id,o){o=o||{};closeMenu();closeDialog();document.body.classList.remove('side-open');flushEditor();markPlace();
  const before=hashOf();UI.view=view;if(IDKEY[view]&&id!==undefined)UI[IDKEY[view]]=id;const h=hashOf();
  if(h!==before||o.force){if(o.replace)history.replaceState(null,'',location.pathname+location.search+h);else{history.pushState(null,'',location.pathname+location.search+h);depth++}}
  render();$('#main').scrollTop=0}
 window.addEventListener('popstate',()=>{if(document.querySelector('.ov:not(.bye)')||!$('#menu').hidden||document.body.classList.contains('side-open')){closeMenu();closeDialog();document.body.classList.remove('side-open');history.pushState(null,'',location.pathname+location.search+hashOf());return}
- depth=Math.max(0,depth-1);flushEditor();if(readHash())render()});
+ depth=Math.max(0,depth-1);flushEditor();if(readHash()){render();toPlace()}});
 function openPage(id){const it=itemById(id);if(!it)return toast('Página não encontrada.');if(isDeleted(it))return toast('Esta página está na lixeira.');
  try{const k='ld-recent:'+(currentOwnerId||'guest'),l=[String(id),...JSON.parse(localStorage.getItem(k)||'[]').filter(x=>x!==String(id))].slice(0,14);localStorage.setItem(k,JSON.stringify(l))}catch(e){}
  go('pagina',id)}
 const NAVKEY=()=>LS_KEY+':nav:'+(currentOwnerId?'user-'+currentOwnerId:'guest');
-function persistNav(){try{localStorage.setItem(NAVKEY(),JSON.stringify({view:UI.view==='sessao'?'revisoes':UI.view,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme,baseId:UI.baseId}))}catch(e){}}
+function persistNav(){try{localStorage.setItem(NAVKEY(),JSON.stringify({view:UI.view==='sessao'?'revisoes':UI.view,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme,baseId:UI.baseId}));savePlace()}catch(e){}}
+/* Lugar exato: rolagem, mês do calendário, abas, buscas e filtros. A aba do navegador
+   lembra o seu; ao reabrir o app vale o último, por até 12 horas. */
+const PLACE={},PKEYS=['bv','bq','bqo','tq','pq','psort','showDone'];
+const placeKey=()=>hashOf()+(UI.view==='financas'&&window.Fin?'/'+Fin.place().tab:'');
+function markPlace(){const m=$('#main');if(!m)return;const k=placeKey();delete PLACE[k];PLACE[k]=[Math.round(m.scrollTop),[...m.querySelectorAll('[data-keep]')].filter(x=>x.scrollLeft||x.scrollTop).map(x=>[x.dataset.keep,x.scrollLeft,x.scrollTop])];const l=Object.keys(PLACE);if(l.length>30)delete PLACE[l[0]]}
+function savePlace(){if(!savePlace.on)return;markPlace();const o={at:Date.now(),scroll:PLACE,cal:+UI.cal,pick:UI.pick,fin:window.Fin&&Fin.place()};PKEYS.forEach(k=>o[k]=UI[k]);const s=JSON.stringify(o);try{sessionStorage.setItem(NAVKEY()+':lugar',s)}catch(e){}try{localStorage.setItem(NAVKEY()+':lugar',s)}catch(e){}}
+function toPlace(){const p=PLACE[placeKey()],m=$('#main');if(!p)return;m.scrollTop=p[0];p[1].forEach(([k,l,t])=>{const e=[...m.querySelectorAll('[data-keep]')].find(x=>x.dataset.keep===k);if(e){e.scrollLeft=l;e.scrollTop=t}})}
+function readPlace(){let o=null;try{o=JSON.parse(sessionStorage.getItem(NAVKEY()+':lugar')||localStorage.getItem(NAVKEY()+':lugar')||'null')}catch(e){}
+ if(!o||Date.now()-o.at>432e5)return;Object.assign(PLACE,o.scroll);PKEYS.forEach(k=>{if(o[k]!==undefined&&o[k]!==null)UI[k]=o[k]});if(o.cal)UI.cal=new Date(o.cal);if(o.pick)UI.pick=o.pick;if(o.fin)Fin.place(o.fin)}
+/* depois do primeiro desenho: imagens e dados da nuvem ainda mudam a altura, então confere de novo até a pessoa mexer */
+function landPlace(){const k=placeKey(),p=PLACE[k]&&JSON.parse(JSON.stringify(PLACE[k])),ev=['pointerdown','wheel','touchstart','keydown'];let mine=true;const stop=()=>{mine=false;ev.forEach(e=>removeEventListener(e,stop,true))};ev.forEach(e=>addEventListener(e,stop,true));
+ const go1=()=>{if(mine&&p&&placeKey()===k){PLACE[k]=p;toPlace()}};go1();[80,350,1200,3000].forEach(t=>setTimeout(go1,t));setTimeout(()=>{stop();savePlace.on=true},3100);ev.forEach(e=>addEventListener(e,()=>savePlace.on=true,{once:true,capture:true}))}
+{let t;document.addEventListener('scroll',()=>{clearTimeout(t);t=setTimeout(savePlace,250)},true);addEventListener('pagehide',savePlace);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')savePlace()})}
 function restoreNav(){try{const r=JSON.parse(localStorage.getItem(NAVKEY())||'null');if(r&&(VIEWS[r.view]||r.view==='pagina'))Object.assign(UI,r)}catch(e){}}
 function onOwnerChanged(){UI.pageId=UI.boardId=UI.baseId=UI.theme=null;UI.view='inicio';UI.session=null;if(!readHash())restoreNav();closeDialog();closeMenu();if(window.Cofre)Cofre.lock(true);if(window.Fin)Fin.load();applyTheme();render();setTimeout(()=>Backups.daily(),4000)}
 
