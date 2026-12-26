@@ -580,6 +580,7 @@ function mapGoogleTask(t, list) {
   };
 }
 
+function uniqById(rows) { const seen = new Set(); return (rows || []).filter((r) => { const k = String(r && r.id); if (seen.has(k)) return false; seen.add(k); return true; }); }
 async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) {
   const now = ctx.now();
   const failures = [];
@@ -587,8 +588,9 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
     CAL + "/users/me/calendarList?maxResults=250", refreshAccessToken);
   const taskLists = await googleFetchAll(ctx, accessToken,
     TASKS + "/users/@me/lists?maxResults=100", refreshAccessToken);
-  const cals = calList.items.filter((c) => !c.deleted);
-  const lists = taskLists.items;
+  // O Google pode devolver a mesma agenda assinada várias vezes: uma basta.
+  const cals = uniqById(calList.items.filter((c) => !c.deleted));
+  const lists = uniqById(taskLists.items);
   const gCals = cals.map((c) => ({
     id: c.id, googleId: c.id, name: c.summary || "Calendário",
     title: c.summary || "Calendário", color: c.backgroundColor || null,
@@ -1396,6 +1398,7 @@ function applyGoogleToState(state, pulled, outcomes, now) {
   next.taskLists = (pulled.taskLists || []).map((l) =>
     preserveLocalExtras(clone(l), oldLists.get(l.id))).concat(
     (next.taskLists || []).filter((l) => !listIds.has(l.id) && usedLists.has(l.id)));
+  next.calendars = uniqById(next.calendars); next.taskLists = uniqById(next.taskLists);
   if (!next.calendars.length) next.calendars = [{ id: "cal-padrao", name: "Pessoal", color: "azul" }];
   if (!next.taskLists.length) next.taskLists = [{ id: "lista-padrao", title: "Tarefas" }];
   next._googleSync = {

@@ -113,6 +113,7 @@ function normalize(st){
  st.reviews=Object.assign({sets:[],cards:[],attempts:[],topics:[]},st.reviews||{});
  for(const k of['sets','cards','attempts','topics'])if(!Array.isArray(st.reviews[k]))st.reviews[k]=[];
  st.items.forEach(it=>{it.blocks=Array.isArray(it.blocks)?it.blocks:[];it.props=it.props||{};it.tags=Array.isArray(it.tags)?it.tags:[];it.title=it.title||'';if(!Array.isArray(it.reminders))it.reminders=[]});
+ {const u=l=>{const s=new Set();return l.filter(x=>{const k=String(x&&x.id);if(s.has(k))return false;s.add(k);return true})};st.calendars=u(st.calendars);st.taskLists=u(st.taskLists)}
  st.calendars.forEach(c=>{c.name=c.name||c.title||'Calendário';c.title=c.title||c.name});
  st.taskLists.forEach(l=>{l.title=l.title||l.name||'Tarefas';l.name=l.name||l.title});
  st.tasks.forEach(t=>{if(!Array.isArray(t.reminders))t.reminders=[];if(!Array.isArray(t.tags))t.tags=[];
@@ -319,9 +320,21 @@ function dedupeEventsForDisplay(evs){
    out.push(ev);return}
   const espelho=isMirrorLocal(ev,'event')||ev._origin==='import'||ev.source==='import'||ev._importedAt;
   if(espelho&&boundStart.has(k))return;
+  /* mesma cópia importada duas vezes */
+  if(espelho){const full='i|'+k+'|'+endKey(ev);if(seenBoundFull.has(full))return;seenBoundFull.add(full)}
   out.push(ev)});
  return out;
 }
+/* cópias importadas usam nomes antigos de agenda (cal1, cal5…): descobre a agenda do Google
+   correspondente pelos compromissos iguais, para o filtro por agenda valer também para elas */
+let _alias=null,_aliasKey='';
+function calendarOf(ev){const id=String(ev.calendarId);if((S.calendars||[]).some(c=>String(c.id)===id))return id;
+ const key=S.events.length+'|'+S.calendars.length+'|'+(S._googleSyncedAt||0);
+ if(!_alias||_aliasKey!==key){_aliasKey=key;_alias={};const k=e=>String(e.title||'').trim().toLowerCase()+'|'+String(e.startAt||e.date||'').slice(0,16),g={},n={};S.events.forEach(e=>{if(e.googleId&&!e.deletedAt)g[k(e)]=String(e.calendarId)});
+  S.events.forEach(e=>{const t=!e.googleId&&g[k(e)];if(t){const o=String(e.calendarId);(n[o]=n[o]||{})[t]=(n[o][t]||0)+1}});Object.keys(n).forEach(o=>_alias[o]=Object.keys(n[o]).sort((a,b)=>n[o][b]-n[o][a])[0])}
+ return _alias[id]||id}
+/* agendas escolhidas na tela do calendário (null = todas) */
+let calOnly=null;
 function hiddenCalendarIds(){return new Set((S.settings.hiddenCalendars||[]).map(String))}
 function calendarVisible(id){return !hiddenCalendarIds().has(String(id))}
 function quickLinks(){
@@ -458,7 +471,7 @@ function occurrences(ev,from,to){
 /* Itens entre from (inclui) e to (não inclui), um por dia ocupado. */
 let calItems=function(from,to,show){
  show=show||S.settings.calendarShow||{};const out=[],hidden=hiddenCalendarIds();
- if(show.events!==false)dedupeEventsForDisplay(liveEvents()).forEach(ev=>{if(hidden.has(String(ev.calendarId)))return;
+ if(show.events!==false)dedupeEventsForDisplay(liveEvents().filter(ev=>calOnly?calOnly.has(calendarOf(ev)):!hidden.has(calendarOf(ev)))).forEach(ev=>{
   occurrences(ev,from,to).forEach(({s,e})=>{
    const last=!ev.allDay&&e>s&&e.getHours()===0&&e.getMinutes()===0?addDays(e,-1):e,n=Math.min(60,Math.max(0,dayDiff(s,last)));
    for(let i=0;i<=n;i++){const d=i?addDays(day0(s),i):s;if(d<from||d>=to)continue;

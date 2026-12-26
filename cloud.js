@@ -265,6 +265,7 @@
     return true;
   }
   function hasPendingLocal(ownerId) { return !!readPending(ownerId == null ? activeOwnerId : ownerId); }
+  function uniqById(rows) { var seen = {}; return (rows || []).filter(function (r) { var k = 'k' + (r && r.id); if (seen[k]) return false; seen[k] = 1; return true; }); }
   function rowKey(r) { return r && r.id != null ? String(r.id) : null; }
   function isDeleteConfirmed(r) {
     return !!(r && r.deletedAt && r._googleDeleteConfirmedAt);
@@ -459,7 +460,7 @@
         if (!fullSnapshot && !isPendingLikeRow(r) && !(r.updatedAt && (!cur.updatedAt || r.updatedAt > cur.updatedAt))) return;
         rows[idx] = clone(r); changed = true;
       });
-      remote[k] = rows;
+      remote[k] = k === 'calendars' || k === 'taskLists' ? uniqById(rows) : rows;
     });
     if (fullSnapshot) {
       var remoteSettingsBefore = clone(remote.settings || {});
@@ -908,7 +909,7 @@
           rows[idx] = r; changed = true;
         }
       });
-      remote[k] = rows;
+      remote[k] = k === 'calendars' || k === 'taskLists' ? uniqById(rows) : rows;
     });
     if (local && local._googleSyncedAt && local._googleSyncedAt > (remote._googleSyncedAt || 0)) {
       remote._googleSyncedAt = local._googleSyncedAt; changed = true;
@@ -941,7 +942,7 @@
           if (newT > curT) { rows[idx] = r; indexRow(r, idx); }
         }
       });
-      target[k] = rows;
+      target[k] = k === 'calendars' || k === 'taskLists' ? uniqById(rows) : rows;
     });
     mergeTombstonesInto(target, source); applyTombstones(target);
     return target;
@@ -1944,8 +1945,9 @@
             .then(function (listItems) { return [calItems, listItems]; });
         })
       .then(function (r) {
-        var cals = (r[0] || []).filter(function (c) { return !c.deleted; });
-        var lists = r[1] || [];
+        /* o Google pode devolver a mesma agenda assinada várias vezes: uma basta */
+        var cals = uniqById((r[0] || []).filter(function (c) { return !c.deleted; }));
+        var lists = uniqById(r[1]);
         var gCals = cals.map(function (c) {
           return { id: c.id, googleId: c.id, name: c.summary || 'Calendário', title: c.summary || 'Calendário',
             color: c.backgroundColor || null, foregroundColor: c.foregroundColor || null, primary: !!c.primary, selected: c.selected !== false, source: 'google',
@@ -2462,6 +2464,7 @@
             fresh.taskLists = gLists.concat((fresh.taskLists || []).filter(function (l) {
               return !listIds[l.id] && usedLists[l.id];
             }));
+            fresh.calendars = uniqById(fresh.calendars); fresh.taskLists = uniqById(fresh.taskLists);
             if (!fresh.calendars.length) fresh.calendars = [{ id: 'cal-padrao', name: 'Pessoal', color: 'azul' }];
             if (!fresh.taskLists.length) fresh.taskLists = [{ id: 'lista-padrao', title: 'Tarefas' }];
             fresh.settings = fresh.settings || {};
@@ -2662,7 +2665,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261225-aviso'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261225-agendas'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
