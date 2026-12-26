@@ -8,7 +8,7 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261225-dominio';
+var VERSION = '20261226-privacidade';
 var CACHE = 'lidesigner-shell-' + VERSION;
 var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg'];
 
@@ -85,13 +85,13 @@ self.addEventListener('fetch', function (event) {
     (req.mode === 'navigate' ? timed(freshFetch(req), 3500) : freshFetch(req)).then(function (res) {
       if (res && res.ok && isAppCode) {
         var copy = res.clone();
-        var key = req.mode === 'navigate' && !/share\.html$/.test(url.pathname) ? './index.html' : url.pathname.split('/').pop();
+        var key = req.mode === 'navigate' && !/(share|privacidade)\.html$/.test(url.pathname) ? './index.html' : url.pathname.split('/').pop();
         caches.open(CACHE).then(function (cache) { cache.put(key, copy); }).catch(function () {});
       }
       return res;
     }).catch(function () {
       /* Offline: reserva do cache, ignorando ?v= para achar o shell. */
-      if (req.mode === 'navigate') return caches.match(/share\.html$/.test(url.pathname) ? req : './index.html', { ignoreSearch: true })
+      if (req.mode === 'navigate') return caches.match(/(share|privacidade)\.html$/.test(url.pathname) ? req : './index.html', { ignoreSearch: true })
         .then(function (hit) { return hit || fetch(req); });
       return caches.match(req, { ignoreSearch: true });
     })
