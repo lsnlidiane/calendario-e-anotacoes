@@ -623,7 +623,8 @@
     if (!hasSupabase) return Promise.resolve(null);
     if (sb) return Promise.resolve(sb);
     return loadScript('supabase.js?v=' + SW_VERSION).then(function () {
-      sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+      sb = window.LiApp ? window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, { auth: { flowType: 'pkce' } })
+        : window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
       return sb.auth.getSession().then(function (r) {
         sb.auth.onAuthStateChange(function (_e, session) { applyAuthSession(session, _e); });
         applyAuthSession(r.data && r.data.session, 'INITIAL_SESSION');
@@ -793,9 +794,13 @@
   function signInWithGoogle(reauth) {
     return initSupabase().then(function () {
       if (!sb) throw new Error('Supabase não configurado');
-      return sb.auth.signInWithOAuth(googleOAuthOptions(reauth));
+      var o = googleOAuthOptions(reauth);
+      /* aplicativo instalado: o Google só aceita login pelo navegador; entrar.html devolve para o app */
+      if (window.LiNativo) { o.options.redirectTo = location.origin + '/entrar.html'; o.options.skipBrowserRedirect = true; }
+      return sb.auth.signInWithOAuth(o);
     }).then(function (r) {
       if (r && r.error) throw r.error;
+      if (window.LiNativo && r && r.data && r.data.url) window.LiNativo.open(r.data.url);
       return r; /* navegador redireciona para o Google e volta já conectado */
     });
   }
@@ -1610,6 +1615,7 @@
   }
   function connectServerGoogleSync() {
     if (!user) return Promise.reject(new Error('login_required'));
+    if (window.LiNativo) { window.LiNativo.open(location.origin + '/'); return Promise.reject(new Error('no_navegador')); }
     return loadGis().then(function () {
       return new Promise(function (resolve, reject) {
         var client = google.accounts.oauth2.initCodeClient({
@@ -1686,6 +1692,7 @@
   var SCOPES = 'https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/tasks';
   var GOOGLE_SCOPES = SCOPES;
   function loadGis() {
+    if (window.LiNativo) { var eg = new Error('gis_no_app'); eg.code = 'transient'; eg.quiet = true; return Promise.reject(eg); }
     if (!gisPromise) gisPromise = loadScript('https://accounts.google.com/gsi/client')
       .catch(function (e) { gisPromise = null; throw e; });
     return gisPromise;
@@ -2665,7 +2672,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261226-privacidade'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261226-ligacao'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -2835,6 +2842,13 @@
     });
   }
   function pushUiHtml() {
+    if (window.LiNativo) {
+      var i = window.LiNativo.info || {}, bt = 'width:100%;padding:11px;margin-top:8px;border-radius:7px;cursor:pointer;';
+      return '<p id="push-status" style="font-size:13px;margin:14px 0 0">' + (i.ok ? 'As ligações das tarefas estão prontas neste celular.' : 'Falta liberar: ' + esc(i.f || 'permissões') + '.') + '</p>' +
+        (i.ok ? '' : '<button data-push-action="perms" style="' + bt + 'border:0;background:var(--acc,#37352f);color:#fff">Liberar permissões</button>') +
+        '<button data-push-action="ligar" style="' + bt + 'border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit">Testar ligação</button>' +
+        '<p style="color:var(--mut,#777);font-size:12px">Depois de tocar em testar, bloqueie a tela: a ligação chega em 10 segundos.</p>';
+    }
     var canToggle = pushSupported() && !!CFG.VAPID_PUBLIC_KEY && !!user &&
       notifState.permission !== 'denied';
     var btn = '';
@@ -2865,7 +2879,9 @@
         var action = btn.getAttribute('data-push-action');
         btn.disabled = true;
         var done = function () { btn.disabled = false; };
-        if (action === 'enable') enablePush().then(done, done);
+        if (action === 'perms') { window.LiNativo.perms(); done(); }
+        else if (action === 'ligar') { window.LiNativo.test(); toast('Bloqueie a tela. A ligação chega em 10 segundos.'); done(); }
+        else if (action === 'enable') enablePush().then(done, done);
         else if (action === 'disable') disablePush().then(done, done);
         else if (action === 'test') testPush().then(done, done);
       };
@@ -2883,8 +2899,8 @@
     }).catch(function () {});
   }
   window.PushAPI = {
-    ready: function () { return !!notifState.subscribed && notifState.permission === 'granted'; },
-    enable: enablePush, disable: disablePush, test: testPush,
+    ready: function () { if (window.LiNativo) return !!(window.LiNativo.info || {}).ok; return !!notifState.subscribed && notifState.permission === 'granted'; },
+    enable: function () { if (window.LiNativo) { window.LiNativo.perms(); return Promise.resolve(true); } return enablePush(); }, disable: disablePush, test: testPush,
     refresh: function () { return refreshPushState().then(function () { renderPushUi(); }); },
     renderSettings: function () { renderPushUi(); },
     statusText: pushStatusText

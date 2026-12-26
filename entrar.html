@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Voltando ao LiDesigner</title>
+<style>:root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 Inter,system-ui,sans-serif;background:#fff;color:#2b2a27;text-align:center}@media(prefers-color-scheme:dark){body{background:#191919;color:#ededec}}main{padding:32px;max-width:340px}h1{font-size:22px;margin:0 0 8px}p{margin:0 0 24px;opacity:.75}a{display:block;padding:15px 20px;border-radius:12px;background:#2d6cc9;color:#fff;text-decoration:none;font-weight:600}</style></head>
+<body><main><h1 id="h">Tudo certo!</h1><p id="p">Agora é só voltar para o LiDesigner.</p><a id="a" href="#">Voltar para o LiDesigner</a></main>
+<script>
+(function(){var q=new URLSearchParams(location.search),c=q.get('code'),a=document.getElementById('a');
+ if(!c||!/^[\w-]{10,200}$/.test(c)){document.getElementById('h').textContent='O login não foi concluído';document.getElementById('p').textContent='Volte para o LiDesigner e toque em Entrar com Google de novo.';a.hidden=true;a.style.display='none';return}
+ var u='intent://entrar?code='+encodeURIComponent(c)+'#Intent;scheme=lidesigner;package=br.com.lidesigner.app;end';
+ a.href=u;history.replaceState(null,'',location.pathname);location.href=u})();
+</script></body></html>
