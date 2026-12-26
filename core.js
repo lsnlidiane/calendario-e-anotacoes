@@ -113,7 +113,10 @@ function normalize(st){
  st.reviews=Object.assign({sets:[],cards:[],attempts:[],topics:[]},st.reviews||{});
  for(const k of['sets','cards','attempts','topics'])if(!Array.isArray(st.reviews[k]))st.reviews[k]=[];
  st.items.forEach(it=>{it.blocks=Array.isArray(it.blocks)?it.blocks:[];it.props=it.props||{};it.tags=Array.isArray(it.tags)?it.tags:[];it.title=it.title||'';if(!Array.isArray(it.reminders))it.reminders=[]});
- {const u=l=>{const s=new Set();return l.filter(x=>{const k=String(x&&x.id);if(s.has(k))return false;s.add(k);return true})};st.calendars=u(st.calendars);st.taskLists=u(st.taskLists)}
+ {const u=l=>{const s=new Set();return l.filter(x=>{const k=String(x&&x.id);if(s.has(k))return false;s.add(k);return true})};st.calendars=u(st.calendars);st.taskLists=u(st.taskLists);
+  /* agenda antiga importada com o mesmo nome de uma do Google: fica só a do Google */
+  const nm=c=>String(c.name||c.title||'').trim().toLowerCase(),g=new Map(st.calendars.filter(c=>c.source==='google'&&nm(c)).map(c=>[nm(c),c.id])),mv=new Map(st.calendars.filter(c=>c.source!=='google'&&!c.googleId&&g.has(nm(c))).map(c=>[String(c.id),g.get(nm(c))]));
+  if(mv.size){st.events.forEach(e=>{if(e&&!e.googleId&&mv.has(String(e.calendarId)))e.calendarId=mv.get(String(e.calendarId))});st.calendars=st.calendars.filter(c=>!mv.has(String(c.id)))}}
  st.calendars.forEach(c=>{c.name=c.name||c.title||'Calendário';c.title=c.title||c.name});
  st.taskLists.forEach(l=>{l.title=l.title||l.name||'Tarefas';l.name=l.name||l.title});
  st.tasks.forEach(t=>{if(!Array.isArray(t.reminders))t.reminders=[];if(!Array.isArray(t.tags))t.tags=[];
