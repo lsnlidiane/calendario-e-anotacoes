@@ -28,7 +28,7 @@ adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/agenda.xml; a
 adb forward tcp:9333 localabstract:webview_devtools_remote_$(adb shell pidof $P | tr -d '\r')
 js(){ node --experimental-websocket android/pagina.mjs "$1" 2>&1 | grep -v Warning; }
 js "JSON.stringify({classe:document.documentElement.className,info:LiNativo.info,ver:navigator.userAgent.slice(-20)})"
-js "document.querySelector('#cloud-btn').click(),1"; sleep 1; shot 6-painel
+js "document.querySelector('#cloud-btn').click(),1"; sleep 4; js "(e=>e&&JSON.stringify([e.getBoundingClientRect().height,e.innerText.slice(0,400)]))(document.getElementById('cloud-panel'))"; shot 6-painel
 js "document.querySelector('[data-push-action=ligar]').click(),1"; adb shell input keyevent 26; sleep 13; shot 7-teste-bloqueado
 adb shell input keyevent 26; adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 1
 js "exportJson(),1"; sleep 2; adb shell ls -la /sdcard/Download
