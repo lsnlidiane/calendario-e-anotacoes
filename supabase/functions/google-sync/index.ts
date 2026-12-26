@@ -1873,6 +1873,7 @@ function fmtWhenSp(ms, nowMs) {
   } catch (_) { return iso(ms); }
 }
 function reminderLeadText(minutes) {
+  if (minutes < 0) return "ainda não foi feita";
   const min = Math.max(0, Number(minutes) || 0);
   if (!min) return "agora";
   if (min % 10080 === 0) return "em " + (min / 10080) + (min === 10080 ? " semana" : " semanas");
@@ -1923,6 +1924,8 @@ function itemDateValue(it) {
   }
   return null;
 }
+// Aviso forte: depois da hora, repete a cada 30 min (8h às 22h, até 7 dias) enquanto não for feita.
+function strongRems(reminders, start, nowMs) { const list = (Array.isArray(reminders) ? reminders : []).filter(Boolean); const strong = [15, 10, 5, 0].every((m) => list.some((r) => Number(r.minutes) === m && (r.method || "popup") === "popup")); const n = Math.floor((nowMs - start) / 1800000), h = new Date(nowMs - 3 * 3600000).getUTCHours(); return { strong, list: strong && n >= 1 && n <= 336 && h >= 8 && h < 22 ? list.concat({ method: "popup", minutes: -30 * n }) : list }; }
 // Lembretes vencendo agora: [{dedupeKey,title,body,url,tag,fireAt,startAt}]
 function dueReminders(appState, nowMs) {
   const st = appState || {};
@@ -1930,7 +1933,7 @@ function dueReminders(appState, nowMs) {
   const pushFor = (kind, id, title, startMs, reminders, url) => {
     for (const r of Array.isArray(reminders) ? reminders : []) {
       if (!r || (r.method && r.method !== "popup")) continue; // e-mail fica no Google
-      const minutes = Math.max(0, Math.min(40320, Number(r.minutes) || 0));
+      const minutes = Math.max(-10080, Math.min(40320, Number(r.minutes) || 0));
       const fireAt = startMs - minutes * 60000;
       if (fireAt > nowMs || fireAt < nowMs - PUSH_WINDOW_MS) continue;
       out.push({
@@ -1948,8 +1951,8 @@ function dueReminders(appState, nowMs) {
   for (const t of Array.isArray(st.tasks) ? st.tasks : []) {
     if (!t || t.deletedAt || t.status === "completed" || t.kanban === "concluido") continue;
     const start = parseWhenMs(t.due, t.time || "09:00");
-    if (start != null) pushFor("task", t.id, t.title, start, t.reminders,
-      "./?view=tarefas&task=" + encodeURIComponent(String(t.id)));
+    if (start != null) { const s = strongRems(t.reminders, start, nowMs); pushFor("task", t.id, t.title, start, s.list,
+      "./?view=tarefas&task=" + encodeURIComponent(String(t.id)) + (s.strong ? "&forte=1" : "")); }
   }
   for (const ev of Array.isArray(st.events) ? st.events : []) {
     if (!ev || ev.deletedAt) continue;

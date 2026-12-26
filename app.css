@@ -249,5 +249,6 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
  .calhd h1{font-size:21px;width:100%}.calhd .seg{order:5}.calhd .seg button{padding:5px 9px}.dicon{font-size:52px;width:64px;height:64px}.pr{grid-template-columns:118px minmax(0,1fr)}
 }
 #mscrim{display:none;position:fixed;inset:0;background:rgba(15,15,15,.34);z-index:119;animation:fade .2s}
+#alarm{position:fixed;inset:0;z-index:400;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:28px;text-align:center}#alarm h2{font-size:28px;line-height:1.2;max-width:560px;overflow-wrap:anywhere}#alarm p{color:var(--mut);margin-bottom:18px}#alarm .btn{width:min(320px,100%);min-height:52px;justify-content:center;font-size:16px}.albell{width:92px;height:92px;border-radius:50%;background:var(--accbg);color:var(--acc);display:grid;place-items:center;animation:alb 1s ease-in-out infinite}.albell svg{width:44px;height:44px}@keyframes alb{0%,60%,100%{transform:rotate(0)}15%,45%{transform:rotate(13deg)}30%{transform:rotate(-13deg)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media print{#sidebar,#topbar,#bottomnav,.bt{display:none!important}html,body,#main{overflow:visible;height:auto}#app{display:block}}

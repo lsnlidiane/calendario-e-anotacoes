@@ -2662,7 +2662,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261225-checklist'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261225-aviso'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -2808,7 +2808,8 @@
         var opts = {
           body: 'Funcionou! Os lembretes das suas tarefas e eventos chegam assim.',
           icon: 'icon.svg', badge: 'icon.svg',
-          tag: 'lidesigner-teste', data: { url: './' }
+          tag: 'lidesigner-teste', renotify: true, requireInteraction: true,
+          vibrate: [600, 200, 600, 200, 600, 200, 1000], data: { url: './' }
         };
         if (reg && reg.showNotification) return reg.showNotification('LiDesigner', opts);
         new Notification('LiDesigner', opts);
@@ -2874,6 +2875,7 @@
     }).catch(function () {});
   }
   window.PushAPI = {
+    ready: function () { return !!notifState.subscribed && notifState.permission === 'granted'; },
     enable: enablePush, disable: disablePush, test: testPush,
     refresh: function () { return refreshPushState().then(function () { renderPushUi(); }); },
     renderSettings: function () { renderPushUi(); },

@@ -8,7 +8,7 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261225-checklist';
+var VERSION = '20261225-aviso';
 var CACHE = 'lidesigner-shell-' + VERSION;
 var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg'];
 
@@ -103,23 +103,45 @@ self.addEventListener('push', function (event) {
   try { data = event.data ? event.data.json() : {}; } catch (e) {
     try { data = { title: 'LiDesigner', body: event.data.text() }; } catch (e2) {}
   }
-  var title = data.title || 'LiDesigner';
+  var task = (/^lidesigner-task-(.+)$/.exec(data.tag || '') || [])[1] || null;
+  var title = (task ? '⏰ ' : '') + (data.title || 'LiDesigner');
   var options = {
     body: data.body || '',
     icon: 'icon.svg',
     badge: 'icon.svg',
     tag: data.tag || 'lidesigner-lembrete',
     renotify: !!data.tag,
+    requireInteraction: true,
+    vibrate: [600, 200, 600, 200, 600, 200, 1000],
+    actions: task ? [{ action: 'feito', title: 'Feito' }, { action: 'adiar', title: 'Adiar 1 hora' }] : [],
     timestamp: data.timestamp || Date.now(),
-    data: { url: data.url || './' }
+    data: { url: data.url || './', fixa: !!task && /[?&]forte=1/.test(data.url || '') }
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil(Promise.all([
+    self.registration.showNotification(title, options),
+    /* app aberto na tela: aviso em tela cheia, com som */
+    task ? self.clients.matchAll({ type: 'window' }).then(function (l) {
+      var c = l.filter(function (x) { return x.visibilityState === 'visible'; })[0];
+      if (c) c.postMessage({ type: 'lidesigner-alarm', id: task, body: data.body || '' });
+    }) : null
+  ]));
+});
+
+/* aviso forte: arrastar não some com ele; só Feito, Adiar ou concluir a tarefa no app */
+self.addEventListener('notificationclose', function (event) {
+  var n = event.notification;
+  if (!n.data || !n.data.fixa) return;
+  event.waitUntil(self.registration.showNotification(n.title, { body: n.body, icon: 'icon.svg', badge: 'icon.svg', tag: n.tag,
+    silent: true, requireInteraction: true, timestamp: n.timestamp,
+    actions: [{ action: 'feito', title: 'Feito' }, { action: 'adiar', title: 'Adiar 1 hora' }], data: n.data }));
 });
 
 self.addEventListener('notificationclick', function (event) {
-  event.notification.close();
+  if (event.action || !(event.notification.data && event.notification.data.fixa)) event.notification.close();
   var target = (event.notification.data && event.notification.data.url) || './';
-  var targetUrl = new URL(target, self.registration.scope).href;
+  var u = new URL(target, self.registration.scope);
+  if (event.action) u.searchParams.set('acao', event.action);
+  var targetUrl = u.href;
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clients) {
       for (var i = 0; i < clients.length; i++) {
