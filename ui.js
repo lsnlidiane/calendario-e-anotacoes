@@ -54,7 +54,7 @@ const ib=(a,ic,label,extra)=>'<button class="ib" data-a="'+a+'" title="'+esc(lab
 const empty=(ic,t,s,btn)=>'<div class="empty">'+icon(ic)+'<b>'+esc(t)+'</b>'+esc(s||'')+(btn?'<br>'+btn:'')+'</div>';
 
 /* ---------- navegação ---------- */
-const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Tarefas',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa de conexões',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
+const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa de conexões',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
 const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
 const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme'};
 function hashOf(){const k=IDKEY[UI.view];return '#v='+UI.view+(k&&UI[k]!=null?'&id='+encodeURIComponent(UI[k]):'')}
@@ -73,7 +73,7 @@ const NAVKEY=()=>LS_KEY+':nav:'+(currentOwnerId?'user-'+currentOwnerId:'guest');
 function persistNav(){try{localStorage.setItem(NAVKEY(),JSON.stringify({view:UI.view==='sessao'?'revisoes':UI.view,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme,baseId:UI.baseId}));savePlace()}catch(e){}}
 /* Lugar exato: rolagem, mês do calendário, abas, buscas e filtros. A aba do navegador
    lembra o seu; ao reabrir o app vale o último, por até 12 horas. */
-const PLACE={},PKEYS=['bv','bq','bqo','tq','pq','psort','showDone'];
+const PLACE={},PKEYS=['bv','bq','bqo','tq','pq','psort','showDone','wk'];
 const placeKey=()=>hashOf()+(UI.view==='financas'&&window.Fin?'/'+Fin.place().tab:'');
 function markPlace(){const m=$('#main');if(!m)return;const k=placeKey();delete PLACE[k];PLACE[k]=[Math.round(m.scrollTop),[...m.querySelectorAll('[data-keep]')].filter(x=>x.scrollLeft||x.scrollTop).map(x=>[x.dataset.keep,x.scrollLeft,x.scrollTop])];const l=Object.keys(PLACE);if(l.length>30)delete PLACE[l[0]]}
 function savePlace(){if(!savePlace.on)return;markPlace();const o={at:Date.now(),scroll:PLACE,cal:+UI.cal,pick:UI.pick,fin:window.Fin&&Fin.place()};PKEYS.forEach(k=>o[k]=UI[k]);const s=JSON.stringify(o);try{sessionStorage.setItem(NAVKEY()+':lugar',s)}catch(e){}try{localStorage.setItem(NAVKEY()+':lugar',s)}catch(e){}}
@@ -136,7 +136,7 @@ function renderTop(){const it=UI.view==='pagina'?itemById(UI.pageId):null,closed
   '<span id="cloud-slot"></span>'+(it?ib('page-menu','dots','Mais ações','data-id="'+esc(it.id)+'" data-full="1"'):ib('top-menu','dots','Mais opções')));
  if(window.CloudAPI&&CloudAPI.mountBtn)CloudAPI.mountBtn();
  const b=(v,l,ic)=>'<button class="'+(UI.view===v?'on':'')+'" data-a="nav" data-v="'+v+'">'+icon(ic||NICON[v])+l+'</button>';
- put('#bottomnav',b('inicio','Início')+b('calendario','Agenda')+'<button class="plus" data-a="create" aria-label="Criar">'+icon('plus')+'</button>'+b('tarefas','Tarefas')+b('financas','Finanças'))}
+ put('#bottomnav',b('inicio','Início')+b('calendario','Agenda')+'<button class="plus" data-a="create" aria-label="Criar">'+icon('plus')+'</button>'+b('tarefas','Planner')+b('financas','Finanças'))}
 
 /* ---------- ações gerais ---------- */
 document.addEventListener('click',e=>{if(UI.eat&&Date.now()-UI.eat<90){UI.eat=0;e.preventDefault();e.stopPropagation();return}

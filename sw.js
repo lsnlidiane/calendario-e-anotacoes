@@ -8,7 +8,7 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261226-ligacao';
+var VERSION = '20261226-planner';
 var CACHE = 'lidesigner-shell-' + VERSION;
 var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg'];
 
@@ -64,6 +64,7 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return; /* Supabase/Google: direto */
+  if (/\/baixar\//.test(url.pathname)) return; /* arquivo do aplicativo: sempre da rede, nunca guardado */
   var isAppCode = req.mode === 'navigate' ||
     /\.(?:html|js|css|webmanifest)$/.test(url.pathname) ||
     url.pathname.endsWith('/');
