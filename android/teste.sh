@@ -19,7 +19,10 @@ adb shell run-as $P cat shared_prefs/agenda.xml
 adb shell am force-stop $P >/dev/null; adb shell input keyevent 224; adb shell wm dismiss-keyguard; adb shell input keyevent 3; sleep 2
 adb shell run-as $P rm -f shared_prefs/agenda.xml
 adb shell am start -n $P/.MainActivity; sleep 3; adb shell input keyevent 3; sleep 1
-adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ei s 8; sleep 11; shot 3-em-uso; st "em uso tocando"
+adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ei s 8; sleep 7; for i in a b c d; do sleep 1; shot 3$i-em-uso; done; st "em uso, sem permissão por cima"
+adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/agenda.xml; adb shell appops set $P SYSTEM_ALERT_WINDOW allow
+adb shell am start -n $P/.MainActivity; sleep 3; adb shell am start -a android.settings.SETTINGS; sleep 2
+adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ei s 8; sleep 12; shot 5-por-cima; st "em uso, por cima"
 sleep 58; adb shell cmd statusbar expand-notifications; sleep 2; shot 4-perdida; st "perdida"
 adb shell dumpsys alarm | grep -B1 -A6 "tag=.*$P" | head -40
 echo "== erros"; adb logcat -d | grep -E "AndroidRuntime|FATAL|ForegroundService" | tail -40

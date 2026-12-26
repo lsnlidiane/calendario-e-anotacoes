@@ -1,0 +1,21 @@
+name: Confere o aplicativo pronto
+on: { push: { branches: [main], paths: ['baixar/**', '.github/workflows/confere.yml'] } }
+permissions: { contents: write }
+jobs:
+  confere:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p /tmp/saida; B=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          { $B/apksigner verify --verbose --print-certs baixar/lidesigner.apk; $B/zipalign -c -v 4 baixar/lidesigner.apk | tail -1; $B/aapt2 dump badging baixar/lidesigner.apk | head -4; } > /tmp/saida/assinatura.txt 2>&1 || true
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with: { api-level: 35, target: google_apis, arch: x86_64, profile: pixel_6, script: 'bash android/confere.sh' }
+      - if: always()
+        run: |
+          cd /tmp/saida; git init -q -b app-confere; git add -A
+          git -c user.name=Claude -c user.email=noreply@anthropic.com commit -qm "Conferência ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" app-confere

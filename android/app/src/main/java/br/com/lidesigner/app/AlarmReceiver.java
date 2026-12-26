@@ -8,7 +8,7 @@ public class AlarmReceiver extends BroadcastReceiver {
     if (a.equals("feito") || a.equals("adiar")) { RingService.answered = true; c.stopService(new Intent(c, RingService.class)); CallActivity.close(); if (id != null) Agenda.act(c, id, a); return; }
     if (a.equals(Agenda.POLL)) {
       final PendingResult r = goAsync();
-      new Thread(() -> { try { Cloud.poll(c); } finally { Agenda.schedule(c); if (Agenda.pending(c).length() > 0) SendService.start(c); r.finish(); } }).start();
+      new Thread(() -> { try { Cloud.poll(c); } finally { Agenda.schedule(c); if (Agenda.sp(c).getBoolean("linked", false)) SendService.start(c); r.finish(); } }).start();
     }
   }
 }
