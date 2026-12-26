@@ -9,6 +9,9 @@ adb shell am start -n $P/.MainActivity; sleep 2; adb shell appops set $P SYSTEM_
 tap "Testar ligação"; sleep 1; adb shell input keyevent 26; sleep 14; shot c5-ligacao; adb shell dumpsys activity activities | grep -m1 topResumed
 tap Feito; sleep 3; shot c6-fim
 adb shell am start -a android.intent.action.VIEW -d "lidesigner://entrar?code=abcdef1234567890"; sleep 6; shot c7-volta-login
+# câmera da aba Livros
+adb shell am force-stop $P; adb shell am start -n $P/.MainActivity; sleep 12; tap "Abrir menu"; sleep 2; tap Livros; sleep 2; shot l1-livros; tap "Câmera"; sleep 4; shot l2-pede; tap "While using the app"; sleep 8; shot l3-camera
+adb shell dumpsys media.camera | grep -E "Client package|Active Camera" | head -4
 adb logcat -d | grep -E "FATAL|AndroidRuntime: (java|Caused)" | tail
 } > $O/confere.txt 2>&1
 true
