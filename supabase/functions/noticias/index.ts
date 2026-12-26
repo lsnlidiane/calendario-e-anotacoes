@@ -87,7 +87,14 @@ export function createHandler(env, fetcher, resolve) {
     const who = await fetcher(get("SUPABASE_URL") + "/auth/v1/user", { headers: { Authorization: "Bearer " + token, apikey: get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "" } });
     if (!who.ok) return send(401, { error: "login" });
     const user = await who.json(), owner = get("OWNER_EMAIL").toLowerCase();
-    if (!owner || !user.email_confirmed_at || String(user.email || "").toLowerCase() !== owner) return send(403, { error: "dona" });
+    let ok = !!owner && !!user.email_confirmed_at && String(user.email || "").toLowerCase() === owner;
+    // A convidada da conta de casa também lê as próprias notícias.
+    const key = get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!ok && key && /^[0-9a-f-]{36}$/i.test(user.id || "")) {
+      const r = await fetcher(get("SUPABASE_URL") + "/rest/v1/casa?select=owner_id&active=is.true&member_id=eq." + user.id, { headers: { apikey: key, ...(/^eyJ/.test(key) ? { Authorization: "Bearer " + key } : {}) } });
+      ok = r.ok && (await r.json()).length === 1;
+    }
+    if (!ok) return send(403, { error: "dona" });
     let b = {}; try { b = await req.json(); } catch { /* sem corpo */ }
     if (b.action === "find") { try { return send(200, await find(String(b.url || "").slice(0, 600), fetcher, resolve)); } catch (e) { const m = String(e?.message || ""); return send(200, { error: /^(endereco|semrss)$/.test(m) ? m : "abrir" }); } }
     if (b.action === "read") {
