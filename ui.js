@@ -129,11 +129,16 @@ function crumbs(){const out=[];if(UI.view==='pagina'){let c=itemById(UI.pageId),
  else if(UI.view==='quadro'){out.push(['nav','quadros','Quadros']);const b=boardById(UI.boardId);if(b)out.push(['',0,b.name||'Quadro'])}
  else if(UI.view==='tema'){out.push(['nav','temas','Temas'],['',0,'@'+UI.theme])}else out.push(['',0,TITLES[UI.view]||'']);
  const l=isMob()?out.slice(-1):out;return l.map((c,i)=>(i?'<span class="mut" style="opacity:.5">/</span>':'')+'<button class="btn ghost sm trunc" style="max-width:'+(isMob()?'46vw':'220px')+';display:inline-flex" '+(c[0]?'data-a="'+c[0]+'" data-id="'+esc(c[1])+'" data-v="'+esc(c[1])+'"':'')+'>'+(c[3]?'<span class="pi">'+pageIcon(c[3])+'</span>':'')+'<span class="trunc">'+esc(c[2])+'</span></button>').join('')}
+/* força tudo: envia o que falta, baixa da nuvem, Google, finanças e versão nova do app */
+A['refresh-all']=async()=>{if(UI.sync)return;if(navigator.onLine===false){toast('Sem internet. O que você fez está guardado neste aparelho.');return}
+ if(document.activeElement&&document.activeElement.isContentEditable)document.activeElement.blur();const spin=v=>{UI.sync=v;const b=$('#rfb');if(b)b.classList.toggle('spin',v)};spin(true);
+ const t0=Date.now();let r=null;try{r=window.CloudAPI&&CloudAPI.refreshAll?await CloudAPI.refreshAll():null}catch(e){r={ok:false}}
+ await new Promise(k=>setTimeout(k,Math.max(0,700-(Date.now()-t0))));spin(false);if(!busy())render();toast(r&&r.ok?'Tudo atualizado':r&&r.guest?'Entre na sua conta para buscar o que está na nuvem':'Não consegui atualizar agora. Tente de novo em instantes.')};
 function renderTop(){const it=UI.view==='pagina'?itemById(UI.pageId):null,closed=document.body.classList.contains('side-closed');
  const slot=$('#cloud-btn');if(slot)slot.remove();cache['#topbar']=null;
  put('#topbar',(isMob()&&depth&&!['inicio','calendario','tarefas'].includes(UI.view)?ib('back','back','Voltar'):isMob()||closed?ib('side','menu','Abrir menu'):'')+'<div class="row sp" style="gap:0;overflow:hidden">'+crumbs()+'</div>'+
   (it&&!isDeleted(it)?'<span class="mut small desk" style="padding:0 8px;white-space:nowrap">Editada '+esc(fmtDate(it.updatedAt))+'</span>'+ib('share','share','Compartilhar','data-id="'+esc(it.id)+'"')+'<button class="ib star'+(it.pinned?' on':'')+'" data-a="pin" data-id="'+esc(it.id)+'" aria-label="Favoritar" title="Favoritar">'+icon('star')+'</button>':'')+
-  '<span id="cloud-slot"></span>'+(it?ib('page-menu','dots','Mais ações','data-id="'+esc(it.id)+'" data-full="1"'):ib('top-menu','dots','Mais opções')));
+  '<span id="cloud-slot"></span><button class="ib'+(UI.sync?' spin':'')+'" id="rfb" data-a="refresh-all" aria-label="Atualizar" title="Atualizar">'+icon('sync')+'</button>'+(it?ib('page-menu','dots','Mais ações','data-id="'+esc(it.id)+'" data-full="1"'):ib('top-menu','dots','Mais opções')));
  if(window.CloudAPI&&CloudAPI.mountBtn)CloudAPI.mountBtn();
  const b=(v,l,ic)=>'<button class="'+(UI.view===v?'on':'')+'" data-a="nav" data-v="'+v+'">'+icon(ic||NICON[v])+l+'</button>';
  put('#bottomnav',b('inicio','Início')+b('calendario','Agenda')+'<button class="plus" data-a="create" aria-label="Criar">'+icon('plus')+'</button>'+b('tarefas','Planner')+b('financas','Finanças'))}

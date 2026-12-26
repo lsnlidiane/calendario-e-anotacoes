@@ -1030,6 +1030,28 @@
     }).catch(function () {});
   }
 
+  /* Botão Atualizar: envia o que falta, relê a nuvem e só responde "ok"
+     se a leitura chegou. Google e versão nova vão junto, sem travar. */
+  function refreshAll() {
+    function limit(p, ms) { return Promise.race([p, new Promise(function (r) { setTimeout(function () { r('demorou'); }, ms); })]); }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { if (reg && reg.update) return reg.update(); }).catch(function () {});
+    if (!activeOwnerId) return Promise.resolve({ ok: false, guest: true });
+    return limit(initSupabase().then(function () {
+      if (!sb || !user) { recheckSession(); return { ok: false }; }
+      var ownerId = String(user.id);
+      return safePush(true).then(function () {
+        return queryWithTimeout(sb.from('settings').select('state_revision').eq('owner_id', ownerId).maybeSingle(), 15000, 'conferir servidor');
+      }).then(function (r) {
+        if (!r || r.error) return { ok: false };
+        return pullState().then(function () {
+          var google = serverSync.connected || googleToken || googleWasConnected() ? googleSync({ silent: true, force: true }).catch(function () {}) : null;
+          var fin = window.Fin && window.Fin.sync ? Promise.resolve(window.Fin.sync()).catch(function () {}) : null;
+          return limit(Promise.all([google, fin]), 12000);
+        }).then(function () { return { ok: isCurrentOwner(ownerId) && !hasPendingLocal(ownerId) }; });
+      });
+    }), 40000).then(function (r) { return r === 'demorou' ? { ok: false } : r; });
+  }
+
   function pushState(force) {
     if (!sb || !user) return Promise.resolve(false);
     var ownerId = String(user.id);
@@ -2706,7 +2728,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261226-claude3'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261226-atualizar1'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -3102,7 +3124,7 @@
 
   function mount() {
     activeOwnerId = (window.AppState && window.AppState.getOwner && window.AppState.getOwner()) || null;
-    window.CloudAPI = { client: function () { return sb && user ? { sb: sb, user: user } : null; }, mountBtn: mountBtn, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
+    window.CloudAPI = { client: function () { return sb && user ? { sb: sb, user: user } : null; }, mountBtn: mountBtn, refreshAll: refreshAll, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
       diagnostics: function () { return { lastError: lastCloudError, revision: lastKnownRevision,
         pushBytes: lastPushBytes, lastPushAt: lastPushAt, pendingLocal: hasPendingLocal(activeOwnerId),
         confirmedHash: getConfirmedHash(activeOwnerId),
