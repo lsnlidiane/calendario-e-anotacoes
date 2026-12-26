@@ -2665,7 +2665,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261225-limpeza2'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261225-dominio'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -2741,7 +2741,12 @@
         user_agent: navigator.userAgent.slice(0, 300),
         last_seen_at: new Date().toISOString()
       }, { onConflict: 'owner_id,endpoint' });
-    }).then(function (r) { if (r.error) throw r.error; });
+    }).then(function (r) { if (r.error) throw r.error; }).then(function () {
+      /* cadastros feitos no endereço antigo (github.io): sem isto o aviso chegaria em dobro */
+      if (location.hostname !== 'app.lidesigner.com.br') return;
+      return sb.from('push_subscriptions').delete().eq('owner_id', user.id).neq('endpoint', json.endpoint)
+        .lt('last_seen_at', '2026-12-26T00:28:00Z').then(function () {}, function () {});
+    });
   }
   function enablePush() {
     if (notifState.busy) return Promise.resolve(false);
