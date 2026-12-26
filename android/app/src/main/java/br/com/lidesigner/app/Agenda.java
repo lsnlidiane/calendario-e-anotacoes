@@ -29,12 +29,26 @@ final class Agenda {
   }
   private static String hex(byte[] b) { StringBuilder s = new StringBuilder(); for (byte x : b) s.append(String.format("%02x", x)); return s.toString(); }
 
+  /* ---- eventos: a resposta vale só para a ligação daquele dia e nunca muda a agenda ---- */
+  static boolean isEvent(String id) { return id != null && id.startsWith("ev:"); }
+  /** 0 = já respondido; horário = ligar de novo nessa hora; -1 = sem resposta. */
+  private static JSONObject seen(Context c) {
+    JSONObject o = map(c, "seen"), out = new JSONObject(); long old = System.currentTimeMillis() - 2 * 1440 * MIN;
+    for (Iterator<String> i = o.keys(); i.hasNext(); ) { String k = i.next(); try { if (Long.parseLong(k.substring(k.lastIndexOf('|') + 1)) > old) out.put(k, o.optLong(k)); } catch (NumberFormatException | JSONException e) { /* chave antiga */ } }
+    return out;
+  }
+
   /** Lista nova (do app ou da nuvem). O que foi respondido aqui e ainda não subiu continua valendo. */
   static synchronized void setTasks(Context c, String json) {
-    JSONArray in = arr(json), out = new JSONArray(), pend = pending(c);
+    JSONArray in = arr(json), out = new JSONArray(), pend = pending(c); JSONObject seen = seen(c);
     for (int i = 0; i < in.length(); i++) {
       JSONObject t = in.optJSONObject(i); if (t == null) continue;
       boolean drop = false;
+      if (isEvent(t.optString("id"))) {
+        long z = seen.optLong(t.optString("id"), -1); if (z == 0) continue;
+        try { if (z > 0) t.put("z", z); } catch (JSONException e) { /* chave válida */ }
+        out.put(t); continue;
+      }
       for (int k = 0; k < pend.length(); k++) {
         JSONObject p = pend.optJSONObject(k);
         if (p == null || !p.optString("id").equals(t.optString("id"))) continue;
@@ -48,13 +62,17 @@ final class Agenda {
   }
 
   static synchronized void clear(Context c) {
-    sp(c).edit().remove("tasks").remove("pend").remove("token").remove("linked").remove("call").remove("rem").commit();
+    sp(c).edit().remove("tasks").remove("pend").remove("token").remove("linked").remove("call").remove("rem").remove("seen").commit();
     c.stopService(new Intent(c, RingService.class));
     schedule(c);
   }
 
   static synchronized void act(Context c, String id, String a) {
     long at = (System.currentTimeMillis() + 60 * MIN) / MIN * MIN;
+    if (isEvent(id)) {
+      try { sp(c).edit().putString("seen", seen(c).put(id, "adiar".equals(a) ? System.currentTimeMillis() + 10 * MIN : 0).toString()).commit(); } catch (JSONException e) { /* chave válida */ }
+      c.getSystemService(NotificationManager.class).cancel(id, 2); setTasks(c, tasks(c).toString()); return;
+    }
     try {
       if (!"teste".equals(id)) {
         JSONArray p = pending(c);
@@ -76,15 +94,17 @@ final class Agenda {
   /* ---- cálculo ---- */
   private static JSONObject map(Context c, String k) { try { return new JSONObject(sp(c).getString(k, "{}")); } catch (JSONException e) { return new JSONObject(); } }
   private static boolean dayHour(long ms) { Calendar x = Calendar.getInstance(); x.setTimeInMillis(ms); int h = x.get(Calendar.HOUR_OF_DAY); return h >= 8 && h < 22; }
-  /** Próxima ligação: na hora da tarefa e a cada 30 min (8h às 22h, 7 dias) enquanto não for feita. */
+  /** Próxima ligação. Evento: na hora, 10 e 20 min depois. Tarefa: na hora e a cada 30 min (8h às 22h, 7 dias) enquanto não for feita. */
   static long nextCall(JSONObject t, long last, long now) {
     if (t.optInt("s") != 1) return 0;
     long at = t.optLong("at"), min = Math.max(last, now - 10 * MIN);
+    if (isEvent(t.optString("id"))) { at = Math.max(at, t.optLong("z")); for (int k = 0; k < 3; k++) { long x = at + k * 10 * MIN; if (x > min) return x; } return 0; }
     for (long k = Math.max(0, (min - at) / HALF); k <= 336; k++) { long x = at + k * HALF; if (x > min && (k == 0 || dayHour(x))) return x; }
     return 0;
   }
   /** Próximo lembrete comum (os que vêm antes da hora, ou na hora sem aviso forte). */
   static long nextRem(JSONObject t, long last, long now) {
+    if (t.optLong("z") > 0) return 0;
     JSONArray m = t.optJSONArray("m"); long best = 0, min = Math.max(last, now - 5 * MIN); boolean s = t.optInt("s") == 1;
     for (int i = 0; m != null && i < m.length(); i++) { int v = m.optInt(i); if (s && v <= 0) continue; long x = t.optLong("at") - v * MIN; if (x > min && (best == 0 || x < best)) best = x; }
     return best;

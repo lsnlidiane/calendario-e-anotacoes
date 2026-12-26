@@ -37,6 +37,12 @@ js "CloudAPI.signInWithGoogle(false).catch(e=>String(e)),1"; sleep 5; adb shell 
 adb shell am force-stop $P; adb shell input keyevent 3; adb shell am start -n $P/.MainActivity; sleep 2; adb shell input keyevent 3; adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ei s 3; sleep 6
 sleep 58; adb shell cmd statusbar expand-notifications; sleep 2; shot 4-perdida; st "perdida"
 adb shell dumpsys alarm | grep -B1 -A6 "tag=.*$P" | head -40
+# evento: liga, "Adiar 10 min" remarca só a ligação, "Entendi" encerra
+adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/agenda.xml; adb shell cmd statusbar collapse; adb shell am start -n $P/.MainActivity; sleep 3; adb shell input keyevent 3
+adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ez evento true --ei s 1; sleep 63; shot 10-evento; st "evento tocando"
+toca(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; B=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep "content-desc=\"$1\"" | grep -oE '\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]' | head -1 | tr -c '0-9' ' '); set -- $B; [ -n "$4" ] && adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)) || echo "botão não achado"; sleep 3; }
+toca "Adiar 10 min"; echo "-- depois de adiar"; adb shell run-as $P cat shared_prefs/agenda.xml | grep -oE 'name="(seen|pend|call)">[^<]*'; adb shell dumpsys alarm | grep -A4 "$P.TOCAR" | grep -E "whenElapsed|origWhen|RTC" | head -4
+adb logcat -d -s LiTeste | cut -c1-900 | tail -3
 echo "== erros"; adb logcat -d | grep -E "AndroidRuntime|FATAL|ForegroundService" | tail -40
 } > $O/teste.txt 2>&1
 true

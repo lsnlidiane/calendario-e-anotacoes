@@ -40,3 +40,32 @@ begin
 end $$;
 revoke all on function public.alarm_tasks(text) from public;
 grant execute on function public.alarm_tasks(text) to anon, authenticated;
+
+-- Aplicativo 1.2 em diante: tarefas e também eventos com aviso. A repetição é calculada no aparelho.
+create or replace function public.alarm_items(p_token text)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_owner uuid; v_tasks jsonb; v_events jsonb;
+begin
+  v_tasks := public.alarm_tasks(p_token);
+  if v_tasks is null then return null; end if;
+  select owner_id into v_owner from public.alarm_devices where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
+  select coalesce(jsonb_agg(jsonb_build_object('id', e.v->>'id', 't', left(coalesce(e.v->>'title', 'Evento'), 140),
+           'at', left(e.start_at, 16), 'all', coalesce(e.v->>'allDay', 'false') = 'true', 'rec', e.rec, 'r', e.v->'reminders',
+           'x', (select jsonb_agg(right(k.key, 10)) from jsonb_each_text(e.stage) k
+                  where k.value = 'concluido' and left(k.key, -11) = e.v->>'id'))), '[]'::jsonb)
+    into v_events
+    from (select t as v, coalesce(t->>'startAt', left(t->>'date', 10) || 'T' || coalesce(t->>'startTime', t->>'time', '00:00')) as start_at,
+                 case jsonb_typeof(t->'recurrence') when 'string' then t->>'recurrence' when 'object' then t->'recurrence'->>'freq' end as rec,
+                 case when jsonb_typeof(s.data->'appState'->'settings'->'eventStage') = 'object'
+                      then s.data->'appState'->'settings'->'eventStage' else '{}'::jsonb end as stage
+            from public.settings s,
+                 jsonb_array_elements(case when jsonb_typeof(s.data->'appState'->'events') = 'array'
+                                           then s.data->'appState'->'events' else '[]'::jsonb end) t
+           where s.owner_id = v_owner and t->>'deletedAt' is null
+             and jsonb_typeof(t->'reminders') = 'array' and t->'reminders' <> '[]'::jsonb) e
+   where e.rec in ('daily','diaria','weekly','semanal','monthly','mensal','yearly')
+      or left(e.start_at, 10) between to_char(now() - interval '2 days', 'YYYY-MM-DD') and to_char(now() + interval '32 days', 'YYYY-MM-DD');
+  return jsonb_build_object('tasks', v_tasks, 'events', v_events);
+end $$;
+revoke all on function public.alarm_items(text) from public;
+grant execute on function public.alarm_items(text) to anon, authenticated;

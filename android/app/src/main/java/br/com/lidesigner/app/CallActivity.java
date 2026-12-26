@@ -54,8 +54,9 @@ public class CallActivity extends Activity {
     col.addView(new Space(this), new LinearLayout.LayoutParams(1, 0, 1));
 
     LinearLayout row = new LinearLayout(this); row.setGravity(Gravity.CENTER);
-    row.addView(button("Adiar 1 hora", R.drawable.ic_clock, 0xFFB45A12, v -> answer(id, "adiar")), new LinearLayout.LayoutParams(0, -2, 1));
-    row.addView(button("Feito", R.drawable.ic_check, 0xFF1E8E4E, v -> answer(id, "feito")), new LinearLayout.LayoutParams(0, -2, 1));
+    final boolean ev = Agenda.isEvent(id);
+    row.addView(button(ev ? "Adiar 10 min" : "Adiar 1 hora", R.drawable.ic_clock, 0xFFB45A12, v -> answer(id, "adiar")), new LinearLayout.LayoutParams(0, -2, 1));
+    row.addView(button(ev ? "Entendi" : "Feito", R.drawable.ic_check, 0xFF1E8E4E, v -> answer(id, "feito")), new LinearLayout.LayoutParams(0, -2, 1));
     col.addView(row, new LinearLayout.LayoutParams(-1, -2));
     TextView q = text("Agora não", 16, 0xCCFFFFFF, med); q.setPadding(dp(24), dp(16), dp(24), dp(16)); q.setMinHeight(dp(48)); q.setClickable(true); q.setFocusable(true);
     q.setOnClickListener(v -> { stopService(new Intent(this, RingService.class)); finishAndRemoveTask(); });
@@ -71,7 +72,7 @@ public class CallActivity extends Activity {
   }
   private void answer(String id, String a) {
     RingService.answered = true; stopService(new Intent(this, RingService.class)); Agenda.act(getApplicationContext(), id, a);
-    if (!"teste".equals(id)) Toast.makeText(this, "feito".equals(a) ? "Tarefa feita" : "Adiada por 1 hora", Toast.LENGTH_SHORT).show();
+    if (!"teste".equals(id)) Toast.makeText(this, "feito".equals(a) ? (Agenda.isEvent(id) ? "Certo" : "Tarefa feita") : Agenda.isEvent(id) ? "Ligo de novo em 10 minutos" : "Adiada por 1 hora", Toast.LENGTH_SHORT).show();
     finishAndRemoveTask();
   }
   /* voltar não desliga sem querer: use um dos botões */

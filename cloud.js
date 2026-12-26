@@ -2672,7 +2672,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261226-noticias'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261226-eventos'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -2844,8 +2844,9 @@
   function pushUiHtml() {
     if (window.LiNativo) {
       var i = window.LiNativo.info || {}, bt = 'width:100%;padding:11px;margin-top:8px;border-radius:7px;cursor:pointer;';
-      return '<p id="push-status" style="font-size:13px;margin:14px 0 0">' + (i.ok ? 'As ligações das tarefas estão prontas neste celular.' : 'Falta liberar: ' + esc(i.f || 'permissões') + '.') + '</p>' +
+      return '<p id="push-status" style="font-size:13px;margin:14px 0 0">' + (i.ok ? 'As ligações estão prontas neste celular.' : 'Falta liberar: ' + esc(i.f || 'permissões') + '.') + '</p>' +
         (i.ok ? '' : '<button data-push-action="perms" style="' + bt + 'border:0;background:var(--acc,#37352f);color:#fff">Liberar permissões</button>') +
+        (i.v < 3 ? '<button data-push-action="atualizar" style="' + bt + 'border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit">Atualizar o aplicativo</button><p style="color:var(--mut,#777);font-size:12px">A versão nova também liga na hora dos eventos.</p>' : '') +
         '<button data-push-action="ligar" style="' + bt + 'border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit">Testar ligação</button>' +
         '<p style="color:var(--mut,#777);font-size:12px">Depois de tocar em testar, bloqueie a tela: a ligação chega em 10 segundos.</p>';
     }
@@ -2879,7 +2880,8 @@
         var action = btn.getAttribute('data-push-action');
         btn.disabled = true;
         var done = function () { btn.disabled = false; };
-        if (action === 'perms') { window.LiNativo.perms(); done(); }
+        if (action === 'atualizar') { window.LiNativo.open(location.origin + '/baixar/'); done(); }
+        else if (action === 'perms') { window.LiNativo.perms(); done(); }
         else if (action === 'ligar') { window.LiNativo.test(); toast('Bloqueie a tela. A ligação chega em 10 segundos.'); done(); }
         else if (action === 'enable') enablePush().then(done, done);
         else if (action === 'disable') disablePush().then(done, done);

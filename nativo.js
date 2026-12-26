@@ -9,9 +9,13 @@ const at=t=>parseDate(String(t.due).slice(0,10)+'T'+(t.time||'09:00')).getTime()
 function list(){const now=Date.now();return (S.tasks||[]).filter(t=>t&&t.due&&!t.deletedAt&&t.status!=='completed'&&t.kanban!=='concluido'&&(t.reminders||[]).length)
  .map(t=>({id:String(t.id),t:String(t.title||'Tarefa').slice(0,140),at:at(t),s:strong(t)?1:0,m:(t.reminders||[]).filter(r=>r&&(r.method||'popup')==='popup').map(r=>+r.minutes||0)}))
  .filter(x=>x.at>now-7*864e5&&x.at<now+90*864e5&&x.m.length).sort((a,b)=>a.at-b.at).slice(0,300)}
+/* eventos com aviso (aplicativo 1.2 em diante): próximos 30 dias, com as repetições. Mesma conta do Cloud.java */
+function events(){if(!(info.v>=3))return[];const now=Date.now(),a=new Date(now-864e5),b=new Date(now+30*864e5),st=S.settings.eventStage||{},out=[];
+ dedupeEventsForDisplay(liveEvents().filter(e=>(e.reminders||[]).some(r=>r&&(r.method||'popup')==='popup'))).forEach(e=>{const m=e.reminders.filter(r=>r&&(r.method||'popup')==='popup').map(r=>+r.minutes||0),s=strong(e)?1:0;
+  occurrences(e,a,b).forEach(o=>{const d=new Date(o.s);if(st[e.id+'|'+todayStr(d)]==='concluido')return;if(e.allDay)d.setHours(9,0,0,0);const at=+d;if(at>+a&&at<+b)out.push({id:'ev:'+e.id+'|'+at,t:String(e.title||'Evento').slice(0,140),at,s,m})})});return out}
 function send(){if(!currentOwnerId){if(sent!=='vazio'){sent='vazio';post({t:'sair'})}return}
  /* sem a conta carregada, a lista daqui pode estar velha: quem vale é a que o aparelho já tem */
- if(!ready)return;const l=list(),j=JSON.stringify(l);if(j!==sent){sent=j;post({t:'tarefas',l})}}
+ if(!ready)return;const l=list().concat(events()).sort((a,b)=>a.at-b.at).slice(0,400),j=JSON.stringify(l);if(j!==sent){sent=j;post({t:'tarefas',l})}}
 function link(){const c=window.CloudAPI&&CloudAPI.client&&CloudAPI.client();if(!c||!info.h||linked===c.user.id)return;linked=c.user.id;
  c.sb.from('alarm_devices').upsert({token_hash:info.h,owner_id:c.user.id,label:info.m||null},{onConflict:'token_hash'}).then(r=>{if(r.error)linked='';else post({t:'ligado'})},()=>{linked=''})}
 function act(a){const t=taskById(a.id);if(!t)return false;

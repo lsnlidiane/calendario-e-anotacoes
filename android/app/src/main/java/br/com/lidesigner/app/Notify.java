@@ -30,8 +30,8 @@ final class Notify {
   static Notification.Builder base(Context c, String ch, String id, String title, String text) {
     Notification.Builder b = new Notification.Builder(c, ch).setSmallIcon(R.drawable.ic_bell).setColor(0xFF2D6CC9).setContentTitle(title).setContentText(text)
       .setContentIntent(PendingIntent.getActivity(c, 8, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE));
-    b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_check), "Feito", action(c, id, "feito")).build());
-    b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_clock), "Adiar 1 hora", action(c, id, "adiar")).build());
+    b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_check), Agenda.isEvent(id) ? "Entendi" : "Feito", action(c, id, "feito")).build());
+    b.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(c, R.drawable.ic_clock), Agenda.isEvent(id) ? "Adiar 10 min" : "Adiar 1 hora", action(c, id, "adiar")).build());
     return b;
   }
   private static void show(Context c, String id, Notification n) { try { c.getSystemService(NotificationManager.class).notify(id, 2, n); } catch (SecurityException e) { /* sem permissão */ } }
@@ -40,6 +40,8 @@ final class Notify {
   }
   static void missed(Context c, String id, String title, long at) {
     if ("teste".equals(id)) return;
-    channels(c); show(c, id, base(c, Agenda.CH_REM, id, title, "Ligação perdida · " + when(at)).setOngoing(true).setOnlyAlertOnce(true).build());
+    Notification.Builder b = base(c, Agenda.CH_REM, id, title, "Ligação perdida · " + when(at)).setOngoing(true).setOnlyAlertOnce(true);
+    if (Agenda.isEvent(id)) b.setTimeoutAfter(3 * 3600000L); /* evento passa; o aviso some sozinho */
+    channels(c); show(c, id, b.build());
   }
 }
