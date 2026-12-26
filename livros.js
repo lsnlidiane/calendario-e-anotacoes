@@ -1,7 +1,7 @@
 /* LiDesigner — Livros: estante com busca nos catálogos (catalogo.js), câmera, nota, progresso e meta do ano.
    Os livros ficam em S.books, na conta. Apagar manda para a Lixeira. */
 const Livros=(()=>{
-const V='20261226-livros1';
+const V='20261226-livros2';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));

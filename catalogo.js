@@ -21,17 +21,18 @@ async function json(url, get, ms) {
   try { const r = await get(url, { signal: c.signal }); if (!r.ok) throw new Error('http ' + r.status); return await r.json(); } finally { clearTimeout(t); }
 }
 const google = (j) => (j.items || []).map(({ id, volumeInfo: v = {} }) => ({
-  title: clean(v.title), sub: clean(v.subtitle), authors: (v.authors || []).map((a) => clean(a, 120)).slice(0, 6), publisher: clean(v.publisher, 120), year: year(v.publishedDate), pages: pages(v.pageCount),
+  title: clean(v.title), sub: clean(v.subtitle), authors: uniq((v.authors || []).map((a) => clean(a, 120))).slice(0, 6), publisher: clean(v.publisher, 120), year: year(v.publishedDate), pages: pages(v.pageCount),
   isbn: isbn13(((v.industryIdentifiers || []).find((x) => x.type === 'ISBN_13') || (v.industryIdentifiers || [])[0] || {}).identifier),
   cover: https((v.imageLinks || {}).thumbnail).replace('&edge=curl', ''), desc: clean(v.description, 1500), lang: v.language || '', src: 'google', ref: id }));
 const apple = (j) => (j.results || []).filter((x) => x.trackName).map((x) => ({
   title: clean(x.trackName), sub: '', authors: String(x.artistName || '').split(/\s*[,&]\s*/).map((a) => clean(a, 120)).filter(Boolean).slice(0, 6), publisher: '', year: null, pages: null, isbn: '',
   cover: https(x.artworkUrl100).replace(/\/\d+x\d+bb/, '/400x600bb'), desc: clean(x.description, 1500), lang: '', src: 'apple', ref: String(x.trackId || '') }));
 const open = (j) => (j.docs || []).map((x) => { const e = ((x.editions || {}).docs || [])[0] || {}, c = e.cover_i || x.cover_i; return {
-  title: clean(e.title || x.title), sub: clean(e.subtitle), authors: (x.author_name || []).map((a) => clean(a, 120)).slice(0, 6), publisher: '', year: year(x.first_publish_year), pages: pages(x.number_of_pages_median),
+  title: clean(e.title || x.title), sub: clean(e.subtitle), authors: uniq((x.author_name || []).map((a) => clean(a, 120))).slice(0, 6), publisher: '', year: year(x.first_publish_year), pages: pages(x.number_of_pages_median),
   isbn: isbn13((e.isbn || []).find((i) => isbn13(i))), cover: c > 0 ? 'https://covers.openlibrary.org/b/id/' + c + '-L.jpg' : '', desc: '', lang: (e.language || [])[0] || '', src: 'open', ref: x.key || '' }; });
-const brasil = (x) => (x && x.title ? [{ title: clean(x.title), sub: clean(x.subtitle), authors: (x.authors || []).map((a) => clean(a, 120)).slice(0, 6), publisher: clean(x.publisher, 120), year: year(x.year), pages: pages(x.page_count), isbn: isbn13(x.isbn), cover: https(x.cover_url), desc: clean(x.synopsis, 1500), lang: 'pt', src: 'brasil', ref: '' }] : []);
+const brasil = (x) => (x && x.title ? [{ title: clean(x.title), sub: clean(x.subtitle), authors: uniq((x.authors || []).map((a) => clean(a, 120))).slice(0, 6), publisher: clean(x.publisher, 120), year: year(x.year), pages: pages(x.page_count), isbn: isbn13(x.isbn), cover: https(x.cover_url), desc: clean(x.synopsis, 1500), lang: 'pt', src: 'brasil', ref: '' }] : []);
 
+const uniq = (l) => l.filter((a, i) => l.findIndex((b) => norm(b) === norm(a)) === i);
 const G = 'https://www.googleapis.com/books/v1/volumes?country=BR&printType=books&maxResults=20&key=';
 const O = '&lang=pt&fields=key,title,author_name,cover_i,number_of_pages_median,first_publish_year,editions,editions.title,editions.subtitle,editions.cover_i,editions.isbn,editions.language';
 const last = (b) => norm(b.authors[0]).split(' ').pop() || '';
@@ -53,7 +54,7 @@ export async function search(q, { get, key, max } = {}) {
   if (key) jobs.push(json(G + key + '&langRestrict=pt&q=' + e, get).then(google), json(G + key + '&q=' + e, get).then(google));
   const { all, down } = await gather(jobs), w = norm(q).split(' ').filter(Boolean), n = norm(q), out = [];
   const pts = (b) => { const t = norm(b.title), s = t + ' ' + norm(b.sub) + ' ' + norm(b.authors.join(' ')), hit = w.filter((x) => s.includes(x)).length / w.length;
-    return hit * 10 + (t === n || head(b.title) === n ? 6 : t.startsWith(n) ? 3 : 0) + (b.lang === 'pt' || b.lang === 'pt-BR' || b.lang === 'por' ? 1.5 : 0) + (b.cover ? 1.5 : 0) + (b.src === 'google' ? 1 : 0) + (b.authors.length ? .5 : -2) - (/\b(resumo|guia de estudo|analise|summary|study guide|sparknotes|box)\b/.test(t) && !/\b(resumo|guia|analise|summary|box)\b/.test(n) ? 4 : 0); };
+    return hit * 10 + (t === n || head(b.title) === n ? 6 : t.startsWith(n) ? 3 : 0) + (b.lang === 'pt' || b.lang === 'pt-BR' || b.lang === 'por' ? 1.5 : 0) + (b.cover ? 1.5 : 0) + (b.src === 'google' ? 1 : 0) + (b.authors.length ? .5 : -2) + (b.authors.some((x) => norm(x) === n) ? 9 : 0) - (b.authors.some((x) => norm(x) === t) ? 4 : 0) - (/\b(resumo|guia de estudo|analise|summary|study guide|sparknotes|box)\b/.test(t) && !/\b(resumo|guia|analise|summary|box)\b/.test(n) ? 4 : 0); };
   all.filter((b) => b.title).map((b, i) => [pts(b) - i / 1000, b]).filter((x) => x[0] >= 6).sort((a, b) => b[0] - a[0]).forEach(([, b]) => { const o = out.find((x) => same(x, b)); if (o) fill(o, b); else out.push(b); });
   return { books: out.slice(0, max || 20), down };
 }
