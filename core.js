@@ -256,7 +256,7 @@ function reminderParts(min){min=Math.max(0,Number(min)||0);
  if(min&&min%1440===0)return[null,min/1440,'dias'];
  if(min&&min%60===0)return[null,min/60,'horas'];
  return[null,min,'minutos']}
-function extractTags(text){const out=[];const re=/(?<![\p{L}\p{N}._])@([\p{L}\p{N}_-]+)/gu;let m;while((m=re.exec(String(text||''))))if(!out.includes(m[1]))out.push(m[1]);return out}
+function extractTags(text){const out=[];const re=/(?<![\p{L}\p{N}._\/&])(?:@|#(?=\p{L})(?!(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})(?![\p{L}\p{N}_-])))([\p{L}\p{N}_-]+)/gu;let m;while((m=re.exec(String(text||''))))if(!out.includes(m[1]))out.push(m[1]);return out}
 function pageToMarkdown(it){const lines=['# '+(it.title||'Sem título'),''];
  const st=itemStatusText(it);if(st&&normTxt(st)!=='sem status')lines.push('**Status:** '+st);
  if(itemDate(it))lines.push('**Data:** '+fmtDate(itemDate(it)));
@@ -389,13 +389,15 @@ function propText(it,p){
 }
 /* ============ Temas ============ */
 function extractThemes(excludeBlockId){
- const map={};
- const scan=(text,item)=>{if(!text)return;text=String(text).replace(/<a\s+data-page="[^"]+"[^>]*>[\s\S]*?<\/a>/g,'');const re=/(?<![\p{L}\p{N}._])@([\p{L}\p{N}_-]+)/gu;let m;
-  while((m=re.exec(String(text)))){const name=m[1];(map[name]=map[name]||[]).push({item,snippet:plainText(String(text)).slice(Math.max(0,m.index-50),m.index+70)})}};
- liveItems().forEach(it=>{scan(it.body,it);it.blocks.forEach(b=>{if(excludeBlockId&&String(b.id)===String(excludeBlockId))return;scan(b.text,it);scan(b.text2,it)});
+ const map={},key={};
+ const scan=(text,item)=>{if(!text)return;text=String(text).replace(/<a\s+data-page="[^"]+"[^>]*>[\s\S]*?<\/a>/g,'');const re=/(?<![\p{L}\p{N}._\/&])(?:@|#(?=\p{L})(?!(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})(?![\p{L}\p{N}_-])))([\p{L}\p{N}_-]+)/gu;let m;
+  while((m=re.exec(String(text)))){/* Casa, casa e CASA são o mesmo tema */const n=normTxt(m[1]),name=key[n]||(key[n]=m[1]);(map[name]=map[name]||[]).push({item,snippet:plainText(String(text)).slice(Math.max(0,m.index-50),m.index+70)})}};
+ liveItems().forEach(it=>{scan(it.title,it);scan(it.body,it);it.blocks.forEach(b=>{if(excludeBlockId&&String(b.id)===String(excludeBlockId))return;scan(b.text,it);scan(b.text2,it)});
   Object.values(it.props||{}).forEach(v=>{if(typeof v==='string')scan(v,it)})});
  return map;
 }
+function themeOf(name){const m=extractThemes(),k=Object.keys(m).find(x=>normTxt(x)===normTxt(name));return k?m[k]:[]}
+const themeCount=m=>Object.keys(m).map(t=>({t,n:new Set(m[t].map(x=>String(x.item.id))).size})).sort((a,b)=>b.n-a.n||a.t.localeCompare(b.t,'pt-BR'));
 function graphData(){
  const nodes=[],edges=[],seen=new Set();
  liveItems().forEach(it=>{nodes.push({id:it.id,label:it.title||'Sem título',kind:'page',color:colorName(it.bgColor||it.color)});seen.add(it.id)});

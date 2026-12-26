@@ -2,7 +2,7 @@
    Cada bloco é editado no lugar; só a lista de blocos é redesenhada quando a estrutura muda. */
 "use strict";
 /* ---------- texto rico <-> formato salvo ---------- */
-const RT=/<(\/?)(b|i|s|u|code)>|<span\s+data-(c|bg)="([a-z]+)">|<\/span>|<a\s+data-page="([^"]+)"[^>]*>([\s\S]*?)<\/a>|<a\s+data-theme="([^"]+)"[^>]*>[\s\S]*?<\/a>|<a\s+href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>|\[\[([^\]\n]+)\]\]|(?<![\p{L}\p{N}._\/])@([\p{L}\p{N}_-]+)|(https?:\/\/[^\s<]+)/gu;
+const RT=/<(\/?)(b|i|s|u|code)>|<span\s+data-(c|bg)="([a-z]+)">|<\/span>|<a\s+data-page="([^"]+)"[^>]*>([\s\S]*?)<\/a>|<a\s+data-theme="([^"]+)"[^>]*>[\s\S]*?<\/a>|<a\s+href="(https?:[^"]+)"[^>]*>([\s\S]*?)<\/a>|\[\[([^\]\n]+)\]\]|(?<![\p{L}\p{N}._\/&])(?:@|#(?=\p{L})(?!(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})(?![\p{L}\p{N}_-])))([\p{L}\p{N}_-]+)|(https?:\/\/[^\s<]+)/gu;
 function fav(url){let h='';try{h=new URL(/^https?:/i.test(url)?url:'https://'+url).hostname}catch(e){}return '<span class="fav">'+icon('link')+(h?'<img src="https://www.google.com/s2/favicons?domain='+esc(h)+'&sz=64" alt="" loading="lazy" onerror="this.remove()">':'')+'</span>'}
 function host(url){try{return new URL(/^https?:/i.test(url)?url:'https://'+url).hostname.replace(/^www\./,'')}catch(e){return url||''}}
 function rich(text){const s=String(text==null?'':text);let out='',last=0,m;RT.lastIndex=0;const chip=(src,html)=>'<span contenteditable="false" data-src="'+esc(src)+'">'+html+'</span>';
@@ -117,17 +117,18 @@ document.addEventListener('input',e=>{if(e.target.id==='title'){const it=page();
  if(f==='text'&&b.type==='text')for(const[re,t]of MD){const m=v.match(re);if(m){snap(true);b.text=v.slice(m[0].length);b.type=t;if(t==='toggle'){b.open=true;b.text2=b.text2||''}if(t==='divider'){const nb={id:uid(),type:'text',text:''};page().blocks.splice(c.i+1,0,nb);save();drawBlocks({id:nb.id});return}save();drawBlocks({id:b.id,pos:0});return}}
  if(b.type!=='code'&&(e.data==='*'||e.data==='`'||e.data==='_'||e.data==='~')){const[a,z]=halves(el),r=a.replace(/\*\*([^*\n]+)\*\*$/,'<b>$1</b>').replace(/(^|[^*])\*([^*\n]+)\*$/,'$1<i>$2</i>').replace(/`([^`\n]+)`$/,'<code>$1</code>').replace(/~~([^~\n]+)~~$/,'<s>$1</s>');if(r!==a){setF(b,f,r+z);el.innerHTML=rich(r)+'\u200b'+rich(z);setCaret(el,lenOf(r)+1);save();return}}
  if(b.type!=='code')autocomplete(c)});
-document.addEventListener('focusout',e=>{const c=ctx(e.target);if(c&&!AC&&c.b.type!=='code'&&/@|\[\[|https?:/.test(getF(c.b,c.f))){const h=rich(getF(c.b,c.f));if(c.el.innerHTML!==h)c.el.innerHTML=h}setTimeout(()=>{if(!ctx(document.activeElement))closeAC()},150)});
+document.addEventListener('focusout',e=>{const c=ctx(e.target);if(c&&!AC&&c.b.type!=='code'&&/[@#]|\[\[|https?:/.test(getF(c.b,c.f))){const h=rich(getF(c.b,c.f));if(c.el.innerHTML!==h)c.el.innerHTML=h}setTimeout(()=>{if(!ctx(document.activeElement))closeAC()},150)});
 
 /* menu “/” e menções “@” */
 let AC=null;
 function closeAC(){if(AC){AC=null;closeMenu()}}
 function autocomplete(c){const s=getSelection();if(!s.rangeCount||!s.isCollapsed)return closeAC();const n=s.anchorNode;if(!n||n.nodeType!==3)return closeAC();const t=n.data.slice(0,s.anchorOffset);
- let m=t.match(/(?:^|\s)\/([\p{L}\d ]{0,18})$/u),kind='/';if(!m){m=t.match(/(?:^|\s)@([\p{L}\d _-]{0,24})$/u);kind='@'}if(!m){m=t.match(/\[\[([^\]\n]{0,40})$/);kind='[['}
+ let m=t.match(/(?:^|\s)\/([\p{L}\d ]{0,18})$/u),kind='/';if(!m){m=t.match(/(?:^|\s)@([\p{L}\d _-]{0,24})$/u);kind='@'}if(!m){m=t.match(/(?:^|\s)#(\p{L}[\p{L}\d_-]{0,24})$/u);kind='#'}if(!m){m=t.match(/\[\[([^\]\n]{0,40})$/);kind='[['}
  if(!m)return closeAC();const q=normTxt(m[1]),start=s.anchorOffset-m[1].length-kind.length;let items;
  if(kind==='/')items=TYPES.filter(x=>!q||normTxt(x[1]+' '+x[3]).split(' ').some(w=>w.startsWith(q))||normTxt(x[1]).includes(q)).map(x=>({t:x[1],icon:x[2],run:()=>pickType(x[0])}));
  else{items=liveItems().filter(i=>!same(i.id,page().id)&&(i.title||'')&&normTxt(i.title).includes(q)).sort((a,b)=>normTxt(a.title).indexOf(q)-normTxt(b.title).indexOf(q)).slice(0,8).map(i=>({t:i.title,pi:i.icon||null,sub:(baseById(i.baseId)||{}).name,run:()=>mention('<a data-page="'+esc(i.id)+'">'+esc(i.title)+'</a>')}));
-  if(m[1].trim()){if(kind==='@')items.push({t:'Tema @'+m[1].trim().replace(/\s+/g,'-'),icon:'tag',run:()=>mention('@'+m[1].trim().replace(/\s+/g,'-'))});items.push({t:'Criar página “'+m[1].trim()+'”',icon:'plus',run:()=>{const p=newItem({title:m[1].trim(),parentId:page().id});mention('<a data-page="'+p.id+'">'+esc(p.title)+'</a>')}})}}
+  if(kind==='@'||kind==='#'){const n=m[1].trim().replace(/\s+/g,'-'),all=themeCount(extractThemes(c.b.id)),ex=all.filter(x=>normTxt(x.t).includes(normTxt(n))).slice(0,6).map(x=>({t:kind+x.t,icon:'tag',sub:x.n+(x.n>1?' notas':' nota'),run:()=>mention(kind+x.t)})),mk=n&&!all.some(x=>normTxt(x.t)===normTxt(n))?[{t:'Criar tema '+kind+n,icon:'tag',run:()=>mention(kind+n)}]:[];if(kind==='#')items=[];items=[...ex,...mk,...items]}
+  if(m[1].trim()&&kind!=='#'){items.push({t:'Criar página “'+m[1].trim()+'”',icon:'plus',run:()=>{const p=newItem({title:m[1].trim(),parentId:page().id});mention('<a data-page="'+p.id+'">'+esc(p.title)+'</a>')}})}}
  if(!items.length)return closeAC();const idx=0;AC={id:c.b.id,f:c.f,node:n,start,end:s.anchorOffset,items,idx};drawAC()}
 function drawAC(){const r=document.createRange();try{r.setStart(AC.node,AC.start);r.setEnd(AC.node,AC.end)}catch(e){return}const q=r.getBoundingClientRect(),keep=AC;AC=null;openMenu({getBoundingClientRect:()=>q},keep.items.map((x,i)=>Object.assign({},x,{on:i===keep.idx})),{sheet:false,keep:true,w:270});AC=keep;const o=$('#menu .mi.on');if(o)o.scrollIntoView({block:'nearest'})}
 ['pointerdown','mousedown'].forEach(t=>$('#menu').addEventListener(t,e=>{if(AC)e.preventDefault()}));
