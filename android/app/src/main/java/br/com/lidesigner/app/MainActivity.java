@@ -17,7 +17,7 @@ import java.lang.ref.WeakReference;
 
 public class MainActivity extends Activity {
   static volatile boolean visible; private static WeakReference<MainActivity> cur = new WeakReference<>(null);
-  private WebView w; private JavaScriptReplyProxy page; private ValueCallback<Uri[]> files; private boolean asking;
+  private WebView w; private JavaScriptReplyProxy page; private ValueCallback<Uri[]> files; private boolean asking; private PermissionRequest camera;
 
   /** App aberto na memória: manda as respostas pendentes para a página. */
   static boolean push() {
@@ -39,6 +39,13 @@ public class MainActivity extends Activity {
       @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
     });
     w.setWebChromeClient(new WebChromeClient() {
+      /* câmera: só para o próprio LiDesigner e só vídeo (código de barras dos livros) */
+      @Override public void onPermissionRequest(PermissionRequest r) {
+        if (!("https://" + Web.HOST).equals(r.getOrigin().toString().replaceAll("/$", "")) || r.getResources().length != 1 || !PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r.getResources()[0])) { r.deny(); return; }
+        if (checkSelfPermission(android.Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) { r.grant(r.getResources()); return; }
+        if (camera != null) camera.deny(); camera = r; requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 21);
+      }
+      @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (camera == r) camera = null; }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (files != null) files.onReceiveValue(null); files = cb;
         try { startActivityForResult(p.createIntent(), 11); } catch (ActivityNotFoundException e) { files = null; return false; } return true;
@@ -92,7 +99,9 @@ public class MainActivity extends Activity {
     if (q == 11 && files != null) { files.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, d)); files = null; }
     if (q == 12 && res == RESULT_OK && d != null && pending != null) try { write(d.getData(), pending); toast("Arquivo salvo."); } catch (Exception e) { toast("Não consegui salvar o arquivo."); }
   }
-  public void onRequestPermissionsResult(int q, String[] p, int[] g) { if (page != null) Web.info(this, page); if (g.length > 0 && g[0] == 0 && asking) Perms.askNext(this); }
+  public void onRequestPermissionsResult(int q, String[] p, int[] g) {
+    if (q == 21) { PermissionRequest r = camera; camera = null; if (r != null) { if (g.length > 0 && g[0] == 0) r.grant(r.getResources()); else r.deny(); } return; }
+    if (page != null) Web.info(this, page); if (g.length > 0 && g[0] == 0 && asking) Perms.askNext(this); }
   @Override public void onBackPressed() {
     if (page != null) try { page.postMessage(new JSONObject().put("t", "voltar").toString()); return; } catch (JSONException e) { /* segue */ }
     moveTaskToBack(true);

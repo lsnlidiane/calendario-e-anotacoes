@@ -86,14 +86,14 @@ function plainText(s){return String(s==null?'':s).replace(/<[^>]+>/g,'').replace
 /* ============ Estado ============ */
 function emptyState(){return{version:2,exportedAt:null,bases:[],items:[],relations:[],boards:[],
  settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},hiddenCalendars:[],calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,showTasks:true,showEvents:true,showCalendars:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{},sideCollapsed:{}},
- reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],
+ reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],books:[],
  calendars:[{id:'cal-padrao',name:'Pessoal',color:'azul'}],events:[],
  taskLists:[{id:'lista-padrao',title:'Tarefas'}],tasks:[]}}
 function markLocalCreate(x){const now=new Date().toISOString();x._origin='local-create';x._googleUpload='pending';x._clientMutationId=String(x.id);x._localCreatedAt=now;return x}
 function isMirrorLocal(x,kind){return !!(x&&!x.googleId&&(x._mirror||x.source==='google'||(kind==='task'?/^(task|gtask)-\d+$/:kind==='event'?/^ev-\d+$/: /^(ev|task|gtask)-\d+$/).test(String(x.id))))}
 function normalize(st){
  const e=emptyState();st=st&&typeof st==='object'?st:{};
- for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox'])if(!Array.isArray(st[k]))st[k]=e[k];
+ for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books'])if(!Array.isArray(st[k]))st[k]=e[k];
  st.settings=Object.assign({},e.settings,st.settings||{});
  st.settings.calendarShow=Object.assign({},e.settings.calendarShow,st.settings.calendarShow||{});
  st.settings.homeSections=Object.assign({hidden:[],order:[]},st.settings.homeSections||{});
@@ -234,7 +234,7 @@ function liveTasks(){return S.tasks.filter(t=>!isDeleted(t))}
 function liveEvents(){return S.events.filter(e=>!isDeleted(e))}
 function liveBoards(){return S.boards.filter(b=>!isDeleted(b))}
 function liveInbox(){return (S.inbox||[]).filter(i=>!isDeleted(i))}
-function trashCount(){return S.items.filter(isDeleted).length+S.tasks.filter(isDeleted).length+S.events.filter(isDeleted).length+S.boards.filter(isDeleted).length+(S.inbox||[]).filter(isDeleted).length}
+function trashCount(){return S.items.filter(isDeleted).length+S.tasks.filter(isDeleted).length+S.events.filter(isDeleted).length+S.boards.filter(isDeleted).length+(S.inbox||[]).filter(isDeleted).length+(S.books||[]).filter(isDeleted).length}
 function materiaBase(){return S.bases.find(b=>normTxt(b.name)==='materias')||null}
 function materiaItems(){const b=materiaBase();return b?liveItems().filter(i=>String(i.baseId)===String(b.id)&&(i.title||'').trim().length>=4):[]}
 function materiaFromIds(ids){const mb=materiaBase();if(!mb)return null;for(const id of(ids||[])){const it=itemById(id);if(it&&!isDeleted(it)&&String(it.baseId)===String(mb.id))return it}return null}
@@ -394,6 +394,8 @@ function extractThemes(excludeBlockId){
   while((m=re.exec(String(text)))){/* Casa, casa e CASA são o mesmo tema */const n=normTxt(m[1]),name=key[n]||(key[n]=m[1]);(map[name]=map[name]||[]).push({item,snippet:plainText(String(text)).slice(Math.max(0,m.index-50),m.index+70)})}};
  liveItems().forEach(it=>{scan(it.title,it);scan(it.body,it);it.blocks.forEach(b=>{if(excludeBlockId&&String(b.id)===String(excludeBlockId))return;scan(b.text,it);scan(b.text2,it)});
   Object.values(it.props||{}).forEach(v=>{if(typeof v==='string')scan(v,it)})});
+ /* anotações dos livros também entram nos temas */
+ (S.books||[]).forEach(b=>{if(b.notes&&!b.deletedAt)scan(b.notes,{id:'livro:'+b.id,title:b.title,icon:'line:book',updatedAt:b.updatedAt})});
  return map;
 }
 function themeOf(name){const m=extractThemes(),k=Object.keys(m).find(x=>normTxt(x)===normTxt(name));return k?m[k]:[]}
@@ -418,7 +420,7 @@ function graphData(){
    if(other&&other.kind==='cartao'&&other.refId&&seen.has(other.refId))edges.push([e.refId,other.refId])})}})});
  const themes=extractThemes();
  Object.keys(themes).forEach(n=>{const id='theme:'+n;nodes.push({id,label:'@'+n,kind:'theme',theme:n});seen.add(id);
-  themes[n].forEach(m=>edges.push([m.item.id,id]))});
+  themes[n].forEach(m=>seen.has(m.item.id)&&edges.push([m.item.id,id]))});
  S.relations.forEach(r=>{if(seen.has(r.fromItemId)&&seen.has(r.toItemId))edges.push([r.fromItemId,r.toItemId])});
  liveItems().forEach(it=>{
   if(it.parentId&&seen.has(it.parentId))edges.push([it.parentId,it.id]);
@@ -517,7 +519,7 @@ const Backups={
  async list(){try{const all=await this.run('readonly',s=>s.getAll())||[];return all.filter(x=>x.owner===this.owner()).sort((a,b)=>b.at.localeCompare(a.at))}catch(e){return[]}},
  /* Traz de volta só o que falta hoje; nada existente é sobrescrito. */
  recover(copy){const old=normalize(JSON.parse(copy.data));let n=0;const now=new Date().toISOString();
-  ['items','boards','inbox'].forEach(k=>(old[k]||[]).forEach(x=>{if(x.deletedAt)return;const cur=(S[k]=S[k]||[]).find(y=>same(y.id,x.id));
+  ['items','boards','inbox','books'].forEach(k=>(old[k]||[]).forEach(x=>{if(x.deletedAt)return;const cur=(S[k]=S[k]||[]).find(y=>same(y.id,x.id));
    if(!cur){S[k].push(Object.assign(x,{updatedAt:now}));n++}else if(cur.deletedAt){cur.deletedAt=null;cur.updatedAt=now;n++}}));
   old.bases.forEach(b=>{if(!baseById(b.id)){delete tombs().bases[String(b.id)];S.bases.push(b);n++}});
   old.relations.forEach(r=>{if(!S.relations.some(y=>same(y.id,r.id)))S.relations.push(r)});

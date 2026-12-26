@@ -28,7 +28,7 @@ main{padding:32px 24px;width:100%;max-width:440px}h1{font-size:24px;line-height:
    var d=r.data;if(!d.authorization_id)return go(r);
    var no=btn('Não autorizar','',function(){sb.auth.oauth.denyAuthorization(id,{skipBrowserRedirect:true}).then(function(x){if(allowed(d.redirect_uri))go(x);else show('Acesso negado',[p('Nada foi liberado. Pode fechar esta página.')])},function(){fail()})});
    if(!allowed(d.redirect_uri)){var w='';try{w=new URL(d.redirect_uri).host}catch(e){}return show('Pedido recusado',[p('Este pedido não veio do Claude'+(w?' (o destino é '+w+')':'')+'. Por segurança, o LiDesigner só se conecta ao Claude.'),no])}
-   show('Conectar o Claude ao LiDesigner?',[p('O Claude vai poder:'),ul(['Ler, criar e editar notas, temas, tarefas e eventos','Mandar coisas para a Lixeira, de onde dá para restaurar']),p('Ele não vê Finanças nem o Cofre. Você pode desconectar quando quiser em Configurações, no LiDesigner.'),
+   show('Conectar o Claude ao LiDesigner?',[p('O Claude vai poder:'),ul(['Ler, criar e editar notas, temas, tarefas, eventos e livros','Mandar coisas para a Lixeira, de onde dá para restaurar']),p('Ele não vê Finanças nem o Cofre. Você pode desconectar quando quiser em Configurações, no LiDesigner.'),
     p('Sua conta: '+(ses.user.email||'')+'. A autorização volta para '+new URL(d.redirect_uri).hostname+'. Só continue se foi você quem pediu agora.','mu box'),
     btn('Autorizar','p',function(){sb.auth.oauth.approveAuthorization(id,{skipBrowserRedirect:true}).then(go,function(){fail()})}),no]);
   })}).catch(function(){fail('Sem conexão agora. Recarregue a página para tentar de novo.')});

@@ -410,7 +410,7 @@
     }
     return changed;
   }
-  function isRichState(st){return !!(st&&(liveCount(st.items)>0||liveCount(st.boards)>0||liveCount(st.inbox)>0||((st.reviews&&st.reviews.sets)||[]).length>0))}
+  function isRichState(st){return !!(st&&(liveCount(st.items)>0||liveCount(st.boards)>0||liveCount(st.inbox)>0||liveCount(st.books)>0||((st.reviews&&st.reviews.sets)||[]).length>0))}
   function isNearEmptyState(st){return !isRichState(st)}
   function protectRichState(merged,rich,weak){
     if(!isRichState(rich)||!isNearEmptyState(weak))return merged;
@@ -429,7 +429,7 @@
       return ch0;
     }
     var changed = false;
-    ['bases','items','relations','boards','inbox','calendars','taskLists','events','tasks'].forEach(function (k) {
+    ['bases','items','relations','boards','inbox','books','calendars','taskLists','events','tasks'].forEach(function (k) {
       var rows = Array.isArray(remote[k]) ? remote[k].slice() : [];
       var byId = {}, byGoogle = {}, byMutation = {};
       rows.forEach(function (r, i) {
@@ -929,11 +929,11 @@
 
   function hasContent(S) {
     return !!(S && ((S.items || []).length || (S.events || []).length || (S.tasks || []).length ||
-      (S.boards || []).length || (S.inbox || []).length));
+      (S.boards || []).length || (S.inbox || []).length || (S.books || []).length));
   }
   /* Primeiro login com dados dos dois lados: unir por id em vez de apagar um lado */
   function mergeUnion(target, source) {
-    ['bases', 'items', 'relations', 'boards', 'inbox', 'calendars', 'taskLists', 'events', 'tasks'].forEach(function (k) {
+    ['bases', 'items', 'relations', 'boards', 'inbox', 'books', 'calendars', 'taskLists', 'events', 'tasks'].forEach(function (k) {
       var rows = Array.isArray(target[k]) ? target[k].slice() : [];
       var byId = {};
       function indexRow(r, i) { byId[String(r.id)] = i; if (r.googleId) byId['g:' + r.googleId] = i;
@@ -1553,7 +1553,7 @@
   function mergeServerState(localAtStart, localNow, remote) {
     if (!remote) return null;
     var merged = clone(remote);
-    ['bases', 'items', 'relations', 'whiteboards', 'reviewSets', 'inbox', 'trash',
+    ['bases', 'items', 'relations', 'whiteboards', 'reviewSets', 'inbox', 'books', 'trash',
      'settings', 'quickLinks', 'themes'].forEach(function (key) {
       if (JSON.stringify(canonicalValue(localAtStart && localAtStart[key])) !==
           JSON.stringify(canonicalValue(localNow && localNow[key]))) merged[key] = clone(localNow[key]);
@@ -2728,7 +2728,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261226-casa1'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261226-livros1'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
