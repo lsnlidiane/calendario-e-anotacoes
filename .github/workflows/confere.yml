@@ -1,5 +1,5 @@
 name: Confere o aplicativo pronto
-on: { push: { branches: [main], paths: ['baixar/**', '.github/workflows/confere.yml'] } }
+on: { push: { branches: [main], paths: ['baixar/**', 'android/confere.sh', '.github/workflows/confere.yml'] } }
 permissions: { contents: write }
 jobs:
   confere:

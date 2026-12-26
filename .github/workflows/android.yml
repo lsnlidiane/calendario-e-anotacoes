@@ -1,6 +1,6 @@
 name: Aplicativo Android
 on:
-  push: { branches: [main], paths: ['android/**', '.github/workflows/android.yml'] }
+  push: { branches: [main], paths: ['android/**', '!android/confere.sh', '.github/workflows/android.yml'] }
 permissions: { contents: write }
 concurrency: { group: android, cancel-in-progress: true }
 jobs:
