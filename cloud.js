@@ -416,6 +416,8 @@
     if(!isRichState(rich)||!isNearEmptyState(weak))return merged;
     var out=clone(rich);mergeGoogleRows(out,weak);mergeQuickLinksInto(out,weak);return out;
   }
+  /* _ia = hora em que o conector do Claude mexeu na linha (função mcp). */
+  function iaNewer(cur, r) { return !!(cur && cur._ia && String(cur._ia) > String(r && r.updatedAt || '')); }
   function mergePendingInto(remote, pendingState, fullSnapshot) {
     if (!remote || !pendingState) return false;
     /* Estado vazio/seed nunca sobrescreve conta com dados (login novo,
@@ -449,6 +451,8 @@
         }
         var cur = rows[idx];
         if (JSON.stringify(cur) === JSON.stringify(r)) return;
+        /* Mudada pelo Claude depois da última edição daqui: a de lá vence. */
+        if (iaNewer(cur, r)) return;
         /* Confirmada no remoto vence cópia antiga não confirmada da fila. */
         if (isDeleteConfirmed(cur) && !isDeleteConfirmed(r)) return;
         /* Lixeira mais nova vence cópia viva antiga da fila (dedupe/exclusão
@@ -904,6 +908,7 @@
         var idx = byId[String(r.id)];
         if (idx === undefined && r.googleId) idx = byId['g:' + r.googleId];
         if (idx === undefined && r._clientMutationId) idx = byId['m:' + r._clientMutationId];
+        if (idx !== undefined && iaNewer(rows[idx], r)) return;
         /* vínculo Google local vence cópia remota antiga ainda pending */
         if (idx !== undefined && r.googleId && !rows[idx].googleId) { rows[idx] = r; changed = true; return; }
         if (idx === undefined) { rows.push(r); changed = true; }
@@ -1012,6 +1017,19 @@
     return pulling;
   }
 
+  /* Pergunta só o número da revisão; baixa tudo apenas se mudou por fora. */
+  var lastRemoteLook = 0;
+  function lookRemote() {
+    if (!sb || !user || pulling || pushing || document.visibilityState === 'hidden' || Date.now() - lastRemoteLook < 8000) return Promise.resolve();
+    var ownerId = String(user.id);
+    if (!pulledOwners[ownerId]) return Promise.resolve();
+    lastRemoteLook = Date.now();
+    return queryWithTimeout(sb.from('settings').select('state_revision').eq('owner_id', ownerId).maybeSingle(), 15000, 'conferir novidades').then(function (r) {
+      if (!isCurrentOwner(ownerId) || pushing || !r || r.error || !r.data) return;
+      if (r.data.state_revision !== lastKnownRevision) return pullState();
+    }).catch(function () {});
+  }
+
   function pushState(force) {
     if (!sb || !user) return Promise.resolve(false);
     var ownerId = String(user.id);
@@ -1090,11 +1108,17 @@
       snapshot._cloudUpdatedAt = sentAt;
       var payload = { owner_id: ownerId, data: { appState: snapshot, savedAt: sentAt } };
       try { lastPushBytes = JSON.stringify(payload).length; } catch (e) {}
-      var query = sb.from('settings').upsert(payload, { onConflict: 'owner_id' });
+      /* Só grava se ninguém (Claude, Google, outro aparelho) salvou depois
+         da nossa última leitura; senão cai no conflito, que junta os dois. */
+      var checked = lastKnownRevision != null;
+      var query = checked
+        ? sb.from('settings').update(payload).eq('owner_id', ownerId).eq('state_revision', lastKnownRevision)
+        : sb.from('settings').upsert(payload, { onConflict: 'owner_id' });
       if (query.select) query = query.select('state_revision,updated_at');
       if (query.maybeSingle) query = query.maybeSingle();
       return queryWithTimeout(query, 25000, 'salvar no servidor').then(function (r) {
         if (r && r.error) throw r.error;
+        if (checked && r && !r.data) throw new Error('state_revision conflict');
         if (r && r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
         /* Confirmação do servidor: só agora a fila daquela sequência limpa.
            Mudança feita durante o envio tem seq maior e continua pendente. */
@@ -1117,11 +1141,21 @@
             20000, 'reler o servidor').then(function (r) {
             if (r && r.error) throw r.error;
             if (r && r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
+            if (r && !r.data) lastKnownRevision = null; /* linha ainda não existe: volta a criar */
             var remote = r && r.data && r.data.data && r.data.data.appState;
             var merged = remote ? clone(remote) : clone(snapshot);
             if (remote) mergePendingInto(merged, snapshot, true);
             var newer = readPending(ownerId);
             if (newer && newer.seq !== snapSeq) mergePendingInto(merged, newer.state, true);
+            if (remote) {
+              /* A tela recebe o resultado junto; sem isso o próximo salvamento
+                 devolveria a versão antiga por cima. */
+              var live = state();
+              if (live) mergePendingInto(merged, live, true);
+              setConfirmedHash(ownerId, stateHash(remote));
+              window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
+              merged = clone(state() || merged);
+            }
             var rec = writePending(ownerId, merged);
             if (!rec) return Date.now(); /* merge = já confirmado */
             return attemptPush(merged, rec.seq, true);
@@ -2672,7 +2706,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261226-temas2'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261226-claude1'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -3085,6 +3119,9 @@
         isDeleteConfirmed: isDeleteConfirmed, googleHash: googleHash } };
     registerServiceWorker();
     refreshPushState();
+    document.addEventListener('visibilitychange', lookRemote);
+    window.addEventListener('focus', lookRemote);
+    setInterval(lookRemote, 45000);
     mountBtn();
     if (activeOwnerId) setSyncIndicator('syncing', 'Conectando à sua conta…');
     if (hasSupabase) initSupabase().catch(function (e) { syncLog('supabase adiado', classifySyncError(e)); if (activeOwnerId) { setSyncIndicator('pending', 'Reconectando à sua conta…'); retrySession(); } });

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Conectar ao LiDesigner</title><link rel="icon" href="icon.svg">
+<style>:root{color-scheme:light dark;--bg:#fff;--tx:#2b2a27;--mu:#6b6963;--ln:#e6e4df;--ac:#2d6cc9}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--tx)}@media(prefers-color-scheme:dark){:root{--bg:#191919;--tx:#ededec;--mu:#a5a39d;--ln:#333}}
+main{padding:32px 24px;width:100%;max-width:440px}h1{font-size:24px;line-height:1.25;margin:0 0 12px;text-wrap:balance}p{margin:0 0 16px}ul{margin:0 0 20px;padding-left:20px}li{margin:6px 0}.mu{color:var(--mu);font-size:14px}.box{border-top:1px solid var(--ln);padding-top:16px;overflow-wrap:anywhere}button{display:block;width:100%;min-height:50px;padding:12px 20px;border-radius:12px;border:1px solid var(--ln);background:none;color:inherit;font:inherit;font-weight:600;margin-top:10px;cursor:pointer}button.p{background:var(--ac);border-color:var(--ac);color:#fff}button:disabled{opacity:.55;cursor:default}button:focus-visible{outline:3px solid var(--ac);outline-offset:2px}</style></head>
+<body><main id="m" aria-live="polite"><p>Carregando…</p></main>
+<script src="config.js?v=1"></script><script src="supabase.js?v=1"></script>
+<script>
+(function(){
+ var m=document.getElementById('m'),K='ld-autorizar',id=new URLSearchParams(location.search).get('authorization_id');
+ /* só estes endereços recebem a autorização */
+ function allowed(u){try{var x=new URL(u);return x.protocol==='https:'&&(x.hostname==='claude.ai'||x.hostname==='claude.com')&&x.pathname==='/api/mcp/auth_callback'}catch(e){return false}}
+ function show(title,parts){m.textContent='';var h=document.createElement('h1');h.textContent=title;m.append(h);parts.forEach(function(p){m.append(p)})}
+ function p(t,c){var e=document.createElement('p');e.textContent=t;if(c)e.className=c;return e}
+ function ul(l){var u=document.createElement('ul');l.forEach(function(t){var e=document.createElement('li');e.textContent=t;u.append(e)});return u}
+ function btn(t,c,f){var e=document.createElement('button');e.type='button';e.textContent=t;if(c)e.className=c;e.onclick=function(){m.querySelectorAll('button').forEach(function(b){b.disabled=true});f()};return e}
+ function fail(t){show('Não deu para conectar',[p(t||'O pedido venceu ou já foi usado. Volte para o Claude e toque em Conectar de novo.')])}
+ if(window.top!==window.self)return fail('Abra esta página direto no navegador.');
+ try{if(id)sessionStorage.setItem(K,id);else id=sessionStorage.getItem(K)}catch(e){}
+ if(!id||!/^[\w-]{8,200}$/.test(id))return fail('Esta página só abre a partir do Claude. No Claude, toque em Conectar no LiDesigner.');
+ var C=window.APP_CONFIG,sb=window.supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
+ function login(){show('Entre para continuar',[p('Use a mesma conta Google do LiDesigner.'),btn('Entrar com Google','p',function(){
+  sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname+'?authorization_id='+encodeURIComponent(id)}}).then(function(r){if(r.error)fail('O Google não abriu agora. Recarregue a página e tente de novo.')})})])}
+ function go(r){var u=r&&r.data&&r.data.redirect_url;if(r&&!r.error&&allowed(u)){try{sessionStorage.removeItem(K)}catch(e){}show('Pronto',[p('Voltando para o Claude…')]);location.replace(u)}else fail()}
+ sb.auth.getSession().then(function(s){
+  var ses=s.data&&s.data.session;if(!ses)return login();
+  return sb.auth.oauth.getAuthorizationDetails(id).then(function(r){
+   if(r.error||!r.data)return r.error&&(r.error.status===401||r.error.status===403)?login():fail();
+   var d=r.data;if(!d.authorization_id)return go(r);
+   var no=btn('Não autorizar','',function(){sb.auth.oauth.denyAuthorization(id,{skipBrowserRedirect:true}).then(function(x){if(allowed(d.redirect_uri))go(x);else show('Acesso negado',[p('Nada foi liberado. Pode fechar esta página.')])},function(){fail()})});
+   if(!allowed(d.redirect_uri)){var w='';try{w=new URL(d.redirect_uri).host}catch(e){}return show('Pedido recusado',[p('Este pedido não veio do Claude'+(w?' (o destino é '+w+')':'')+'. Por segurança, o LiDesigner só se conecta ao Claude.'),no])}
+   show('Conectar o Claude ao LiDesigner?',[p('O Claude vai poder:'),ul(['Ler, criar e editar notas, temas, tarefas e eventos','Mandar coisas para a Lixeira, de onde dá para restaurar']),p('Ele não vê Finanças nem o Cofre. Você pode desconectar quando quiser em Configurações, no LiDesigner.'),
+    p('Sua conta: '+(ses.user.email||'')+'. A autorização volta para '+new URL(d.redirect_uri).hostname+'. Só continue se foi você quem pediu agora.','mu box'),
+    btn('Autorizar','p',function(){sb.auth.oauth.approveAuthorization(id,{skipBrowserRedirect:true}).then(go,function(){fail()})}),no]);
+  })}).catch(function(){fail('Sem conexão agora. Recarregue a página para tentar de novo.')});
+})();
+</script></body></html>

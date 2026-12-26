@@ -30,6 +30,8 @@ export function createHandler(env, fetcher) {
     // Quem está chamando?
     const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     if (!token) return send(401, { error: "login" });
+    // Login emprestado a um conector (Claude) traz client_id: não vale aqui.
+    try { if (JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).client_id) return send(403, { error: "dona" }); } catch (_) { /* o login é conferido abaixo */ }
     const who = await fetcher(get("SUPABASE_URL") + "/auth/v1/user", {
       headers: { Authorization: "Bearer " + token, apikey: get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "" },
     });
