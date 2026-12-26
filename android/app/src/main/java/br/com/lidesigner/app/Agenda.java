@@ -10,7 +10,7 @@ import java.util.*;
 final class Agenda {
   static final long MIN = 60000L, HALF = 30 * MIN;
   static final String FIRE = "br.com.lidesigner.app.TOCAR", POLL = "br.com.lidesigner.app.CONSULTAR";
-  static final String CH_CALL = "ligacao", CH_REM = "lembretes", CH_BG = "salvando";
+  static final String CH_CALL = "ligacao", CH_REM = "lembretes", CH_BG = "salvando", CH_ON = "emuso";
   private Agenda() {}
 
   static SharedPreferences sp(Context c) { return c.getSharedPreferences("agenda", 0); }

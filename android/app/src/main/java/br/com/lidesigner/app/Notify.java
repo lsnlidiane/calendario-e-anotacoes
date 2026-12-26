@@ -15,6 +15,7 @@ final class Notify {
     b.setVibrationPattern(new long[]{0, 400, 200, 400}); b.setDescription("Avisos antes da hora e ligações perdidas");
     NotificationChannel d = new NotificationChannel(Agenda.CH_BG, "Salvando na nuvem", NotificationManager.IMPORTANCE_MIN);
     nm.createNotificationChannel(a); nm.createNotificationChannel(b); nm.createNotificationChannel(d);
+    NotificationChannel e = new NotificationChannel(Agenda.CH_ON, "Ligação com o celular em uso", NotificationManager.IMPORTANCE_LOW); nm.createNotificationChannel(e);
   }
   static String when(long at) {
     Calendar d = Calendar.getInstance(), n = Calendar.getInstance(); d.setTimeInMillis(at);

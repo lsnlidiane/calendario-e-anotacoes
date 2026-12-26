@@ -26,14 +26,17 @@ public class RingService extends Service {
     id = i.getStringExtra("id"); title = i.getStringExtra("t"); at = i.getLongExtra("at", 0);
     Notify.channels(this);
     PendingIntent full = PendingIntent.getActivity(this, 7, screen(this, id, title, at), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-    Notification n = Notify.base(this, Agenda.CH_CALL, id, title, "LiDesigner está ligando · " + Notify.when(at)).setCategory(Notification.CATEGORY_CALL).setPriority(Notification.PRIORITY_MAX)
-      .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setContentIntent(full).setFullScreenIntent(full, true).build();
+    /* em uso, com a tela de ligação abrindo por cima, o aviso do topo fica quieto para não cobrir */
+    boolean direct = (MainActivity.visible || Perms.over(this)) && getSystemService(PowerManager.class).isInteractive() && !getSystemService(KeyguardManager.class).isKeyguardLocked();
+    Notification.Builder nb = Notify.base(this, direct ? Agenda.CH_ON : Agenda.CH_CALL, id, title, "LiDesigner está ligando · " + Notify.when(at)).setCategory(Notification.CATEGORY_CALL).setPriority(Notification.PRIORITY_MAX)
+      .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setContentIntent(full);
+    Notification n = (direct ? nb : nb.setFullScreenIntent(full, true)).build();
     try {
       if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(1, n);
     } catch (RuntimeException e) { Notify.missed(this, id, title, at); stopSelf(); return START_NOT_STICKY; }
     getSystemService(NotificationManager.class).cancel(id, 2);
     /* em uso: com a permissão, a tela de ligação abre por cima do que estiver aberto */
-    if (MainActivity.visible || Perms.over(this)) try { startActivity(screen(this, id, title, at)); } catch (RuntimeException e) { /* fica o aviso no topo */ }
+    if (direct || Perms.over(this)) try { startActivity(screen(this, id, title, at)); } catch (RuntimeException e) { /* fica o aviso no topo */ }
     wl = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lidesigner:ligacao"); wl.acquire(70000);
     ring(); h.postDelayed(this::stopSelf, 60000);
     return START_NOT_STICKY;

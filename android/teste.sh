@@ -23,6 +23,18 @@ adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ei s 8; sleep 7; for i 
 adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/agenda.xml; adb shell appops set $P SYSTEM_ALERT_WINDOW allow
 adb shell am start -n $P/.MainActivity; sleep 3; adb shell am start -a android.settings.SETTINGS; sleep 2
 adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ei s 8; sleep 12; shot 5-por-cima; st "em uso, por cima"
+# conversa de verdade com a página: informação, teste de ligação e volta do login
+adb shell am force-stop $P; adb shell run-as $P rm -f shared_prefs/agenda.xml; adb shell am start -W -n $P/.MainActivity; sleep 12
+adb forward tcp:9333 localabstract:webview_devtools_remote_$(adb shell pidof $P | tr -d '\r')
+js(){ node --experimental-websocket android/pagina.mjs "$1" 2>&1 | grep -v Warning; }
+js "JSON.stringify({classe:document.documentElement.className,info:LiNativo.info,ver:navigator.userAgent.slice(-20)})"
+js "document.querySelector('#cloud-btn').click(),1"; sleep 1; shot 6-painel
+js "document.querySelector('[data-push-action=ligar]').click(),1"; adb shell input keyevent 26; sleep 13; shot 7-teste-bloqueado
+adb shell input keyevent 26; adb shell input keyevent 224; adb shell wm dismiss-keyguard; sleep 1
+js "exportJson(),1"; sleep 2; adb shell ls -la /sdcard/Download
+adb shell am start -a android.intent.action.VIEW -d "lidesigner://entrar?code=abcdef1234567890"; sleep 7; shot 8-volta-login; js "location.search+' '+document.title"
+js "CloudAPI.signInWithGoogle(false).catch(e=>String(e)),1"; sleep 5; adb shell dumpsys activity activities | grep -m1 topResumed; shot 9-google
+adb shell am force-stop $P; adb shell input keyevent 3; adb shell am start -n $P/.MainActivity; sleep 2; adb shell input keyevent 3; adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ei s 3; sleep 6
 sleep 58; adb shell cmd statusbar expand-notifications; sleep 2; shot 4-perdida; st "perdida"
 adb shell dumpsys alarm | grep -B1 -A6 "tag=.*$P" | head -40
 echo "== erros"; adb logcat -d | grep -E "AndroidRuntime|FATAL|ForegroundService" | tail -40
