@@ -1,7 +1,7 @@
 /* LiDesigner — Notícias: leitor de RSS. Sites, pastas, lidas e salvas ficam na conta;
    as matérias ficam só neste aparelho e são buscadas de novo ao abrir. */
 const News=(()=>{
-let D={at:0,feeds:{}},busyN=false,own=null,fl={folder:'',unread:false,saved:false,n:40};
+let D={at:0,feeds:{}},busyN=false,failAt=0,own=null,fl={folder:'',unread:false,saved:false,n:40};
 const key=()=>'ld-noticias:'+(currentOwnerId||'guest');
 const cfg=()=>{const n=S.settings.news||{};return{feeds:n.feeds||[],read:n.read||[],saved:n.saved||[]}};
 const put=o=>{S.settings.news=Object.assign(cfg(),o);S.settings.updatedAt=NOW();save()};
@@ -10,8 +10,8 @@ function load(){if(own===key())return;own=key();D={at:0,feeds:{}};try{D=Object.a
 function store(){try{localStorage.setItem(own,JSON.stringify(D))}catch(e){}}
 async function call(body){const c=window.CloudAPI&&CloudAPI.client();if(!c)return{error:'login'};const r=await c.sb.functions.invoke('noticias',{body});if(r.error){let d=null;try{d=await r.error.context.json()}catch(e){}return{error:d&&d.error||'rede'}}return r.data||{error:'rede'}}
 const MSG={login:'Entre na sua conta para ler as notícias.',endereco:'Esse endereço não parece um site.',semrss:'Não achei RSS nesse site. Alguns portais não oferecem.',abrir:'Não consegui abrir esse site agora.',rede:'Sem conexão com o servidor. Tente de novo em instantes.',nome:'Escreva pelo menos 2 letras.',dona:'Esta conta não tem acesso às notícias.'};
-async function refresh(force){load();const f=cfg().feeds;if(busyN||!f.length||!currentOwnerId||!force&&Date.now()-D.at<15*6e4)return;busyN=true;paint();const me=own,r=await call({action:'read',feeds:f.map(x=>x.url)}).catch(()=>({error:'rede'}));busyN=false;if(me!==key())return;
- if(r.error){D.err=r.error;paint();if(force)toast(MSG[r.error]||MSG.rede);return}
+async function refresh(force){load();const f=cfg().feeds;if(busyN||!f.length||!currentOwnerId||!(window.CloudAPI&&CloudAPI.client&&CloudAPI.client())||!force&&(Date.now()-D.at<15*6e4||Date.now()-failAt<2*6e4))return;busyN=true;paint();const me=own,r=await call({action:'read',feeds:f.map(x=>x.url)}).catch(()=>({error:'rede'}));busyN=false;if(me!==key())return;
+ if(r.error){D.err=r.error;failAt=Date.now();paint();if(force)toast(MSG[r.error]||MSG.rede);return}
  r.feeds.forEach(x=>{if(x.error){(D.feeds[x.url]=D.feeds[x.url]||{items:[]}).err=true;return}const seen=(D.feeds[x.url]||{}).items||[],old=new Map(seen.map(i=>[i.id,i.date]));D.feeds[x.url]={items:x.items.slice(0,40).map(i=>Object.assign(i,{date:i.date||old.get(i.id)||Date.now()}))}});
  const ok=new Set(f.map(x=>x.url));Object.keys(D.feeds).forEach(u=>{if(!ok.has(u))delete D.feeds[u]});D.at=Date.now();delete D.err;store();paint();if(force)toast('Notícias atualizadas')}
 const paint=()=>{if(UI.view==='noticias'&&!document.querySelector('.ov'))renderMain()};
@@ -50,5 +50,5 @@ Object.assign(A,{'news-refresh':()=>refresh(true),'news-more':()=>{fl.n+=40;rend
  'news-save':(el,e,d)=>{const s=cfg().saved,i=byK(d.k);if(s.some(x=>x.k===d.k))put({saved:s.filter(x=>x.k!==d.k)});else if(i)put({saved:s.concat({k:i.k,title:i.title,link:i.link,date:i.date,img:i.img,src:i.src,text:i.text.slice(0,160)}).slice(-150)});renderMain()},
  'news-menu':(el,e,d)=>{const i=byK(d.k);if(!i)return;openMenu(el,[{t:i.rd?'Marcar como não lida':'Marcar como lida',icon:'check',run:()=>{mark([i.k],!i.rd);renderMain()}},{t:'Criar tarefa para ler',icon:'task',run:()=>taskForm(null,{title:'Ler: '+i.title})},{t:'Guardar em Páginas',icon:'page',run:()=>{const it=newItem({title:i.title,blocks:[{id:uid(),type:'text',text:esc(i.text)},{id:uid(),type:'link',url:i.link}]});openPage(it.id)}},{t:'Copiar link',icon:'link',run:()=>navigator.clipboard.writeText(i.link).then(()=>toast('Link copiado'),()=>toast('Não deu para copiar.'))}],{right:true})},
  'news-site':(el,e,d)=>{const f=cfg().feeds.find(x=>x.id===d.id),fs=[...new Set(cfg().feeds.map(x=>x.folder||'').filter(Boolean))];openMenu(el,[{t:'Renomear',icon:'edit',run:()=>askText('Renomear site','Nome',f.title,v=>edit(f.id,{title:v}))},{head:'Pasta'},...fs.map(p=>({t:p,ck:f.folder===p,run:()=>{edit(f.id,{folder:f.folder===p?'':p});sites()}})),{t:'Nova pasta',icon:'plus',run:()=>askText('Nova pasta','Nome','',v=>edit(f.id,{folder:v}))},'-',{t:'Deixar de seguir',icon:'trash',dan:true,run:()=>{const o=cfg().feeds;put({feeds:o.filter(x=>x.id!==f.id)});if(fl.folder==='u'+f.id)fl.folder='';closeDialog();renderMain();toast('Você não segue mais '+f.title,()=>{put({feeds:o});renderMain()})}}],{right:true})}});
-window.addEventListener('cloud-ready',()=>{if(UI.view==='noticias')refresh()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&UI.view==='noticias')refresh()});
+window.addEventListener('cloud-ready',()=>{failAt=0;if(UI.view==='noticias')refresh()});document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&UI.view==='noticias')refresh()});
 return{refresh,all,cfg,get data(){return D}}})();
