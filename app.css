@@ -380,3 +380,4 @@ input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--acc
 .a-love .wk .br{animation:prr .11s linear infinite}@keyframes prr{50%{transform:scaleX(1.012)}}.a-love .wk .tl{animation-duration:1.500s}
 .drag .hd{animation:none!important;transform:translate(40px,-30px)}.drag .wk .ch{animation:none!important;transform:translate(var(--lx,0),var(--ly,0)) rotate(var(--ln,0deg));transition:transform .22s ease-out}.drag .wk .hop{animation:none!important;transform:translateX(calc(var(--lx,0px)*.5));transition:transform .3s ease-out}
 .a-zz .ht path{animation:cht 1.900s ease-out infinite}
+.nwo{align-items:flex-start}.nwo .btn{align-self:center;flex:none}.nwo .t{min-width:0}.nwo small+small{color:var(--faint)}[data-theme=light] .nwo small+small{color:var(--mut)}

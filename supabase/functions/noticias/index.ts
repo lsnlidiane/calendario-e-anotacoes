@@ -57,7 +57,11 @@ export function parse(s, url) {
     const im = (cdata(html) + cdata(sum)).match(/<img\b[^>]*>/gi) || [], pic = md ? attr(md, "url") || attr(md, "href") : (im.map((t) => attr(t, "src") || attr(t, "data-src")).find((u) => u && !/^data:|pixel|feedburner|\/1x1|gravatar|emoji/i.test(u)) || "");
     const d = Date.parse(text(tag(x, "pubDate") || tag(x, "published") || tag(x, "dc:date") || tag(x, "updated")));
     return { id: (gid || href).slice(0, 300), title: text(tag(x, "title")).slice(0, 240), link: href, date: Number.isFinite(d) ? Math.min(d, Date.now()) : null, img: (pic ? abs(pic, url) : "").replace(/^http:/, "https:"), text: text(sum).slice(0, 280), by: text(tag(x, "dc:creator") || tag(tag(x, "author"), "name")).slice(0, 80) };
-  }).filter((i) => i.link && i.title);
+  }).filter((i) => i.link && i.title).map((i) => {
+    // No Google Notícias o título traz " - Veículo" no fim e o resumo só repete o título.
+    if (!/^https:\/\/news\.google\.com\//.test(url)) return i;
+    const c = i.title.replace(/\s+-\s+[^-]{2,40}$/, ""); return { ...i, title: c || i.title, text: "" };
+  });
   return { title: text(tag(top, "title")).slice(0, 120), site, items };
 }
 /** Acha o RSS a partir do endereço do site. */
@@ -71,6 +75,48 @@ async function find(u, fetcher, resolve) {
     try { const f = await open(c, fetcher, resolve); if (isFeed(f.body)) { const r = parse(f.body, f.url); if (r.items.length || l.includes(c)) return { url: f.url, ...r, title: r.title || name }; } } catch { /* tenta o próximo */ }
   }
   throw new Error("semrss");
+}
+
+// Portais conhecidos e suas editorias. Só aparece na busca o que abrir de verdade na hora.
+const G1 = "https://g1.globo.com/rss/g1/", FO = "https://feeds.folha.uol.com.br/", U = "https://rss.uol.com.br/feed/";
+const KNOWN = [
+  ["g1 globo", "g1.globo.com", [["G1: principais", G1], ["G1: Brasil", G1 + "brasil/"], ["G1: São Paulo", G1 + "sao-paulo/"], ["G1: Mundo", G1 + "mundo/"], ["G1: Política", G1 + "politica/"], ["G1: Economia", G1 + "economia/"], ["G1: Educação", G1 + "educacao/"], ["G1: Tecnologia", G1 + "tecnologia/"], ["G1: Saúde", G1 + "saude/"], ["G1: Pop & Arte", G1 + "pop-arte/"], ["G1: Turismo", G1 + "turismo-e-viagem/"], ["G1: Meio ambiente", G1 + "meio-ambiente/"]]],
+  ["ge globo esporte globoesporte", "ge.globo.com", [["ge: esportes", "https://ge.globo.com/rss/ge/"], ["ge: futebol", "https://ge.globo.com/rss/ge/futebol/"]]],
+  ["o globo oglobo", "oglobo.globo.com", [["O Globo", "https://oglobo.globo.com/rss/oglobo"]]],
+  ["folha de s paulo sao paulo folha", "folha.uol.com.br", [["Folha: em cima da hora", FO + "emcimadahora/rss091.xml"], ["Folha: Cotidiano", FO + "cotidiano/rss091.xml"], ["Folha: Mercado", FO + "mercado/rss091.xml"], ["Folha: Mundo", FO + "mundo/rss091.xml"], ["Folha: Ilustrada", FO + "ilustrada/rss091.xml"], ["Folha: Tec", FO + "tec/rss091.xml"], ["Folha: Ciência", FO + "ciencia/rss091.xml"], ["Folha: Educação", FO + "educacao/rss091.xml"]]],
+  ["uol noticias", "uol.com.br", [["UOL Notícias", U + "noticias.xml"], ["UOL Economia", U + "economia.xml"], ["UOL Tecnologia", U + "tecnologia.xml"], ["UOL Cinema", U + "cinema.xml"]]],
+  ["estadao estado de s paulo", "estadao.com.br", []], ["cnn brasil", "cnnbrasil.com.br", [["CNN Brasil", "https://www.cnnbrasil.com.br/feed/"]]],
+  ["bbc brasil", "bbc.com", [["BBC News Brasil", "https://feeds.bbci.co.uk/portuguese/rss.xml"]]], ["metropoles", "metropoles.com", [["Metrópoles", "https://www.metropoles.com/feed"]]],
+  ["agencia brasil ebc", "agenciabrasil.ebc.com.br", [["Agência Brasil: últimas", "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml"], ["Agência Brasil: Educação", "https://agenciabrasil.ebc.com.br/rss/educacao/feed.xml"]]],
+  ["r7 record", "r7.com", []], ["terra", "terra.com.br", []], ["ig", "ig.com.br", []], ["band", "band.uol.com.br", []], ["sbt news", "sbtnews.sbt.com.br", []], ["nexo jornal", "nexojornal.com.br", []], ["valor economico", "valor.globo.com", [["Valor Econômico", "https://pox.globo.com/rss/valor"]]],
+  ["exame", "exame.com", [["Exame", "https://exame.com/feed/"]]], ["veja", "veja.abril.com.br", [["Veja", "https://veja.abril.com.br/feed"]]], ["superinteressante super", "super.abril.com.br", [["Superinteressante", "https://super.abril.com.br/feed/"]]], ["infomoney", "infomoney.com.br", [["InfoMoney", "https://www.infomoney.com.br/feed/"]]],
+  ["tecnoblog", "tecnoblog.net", [["Tecnoblog", "https://tecnoblog.net/feed/"]]], ["canaltech", "canaltech.com.br", [["Canaltech", "https://canaltech.com.br/rss/"]]], ["tecmundo", "tecmundo.com.br", [["TecMundo", "https://rss.tecmundo.com.br/feed"]]], ["olhar digital", "olhardigital.com.br", [["Olhar Digital", "https://olhardigital.com.br/feed/"]]],
+  ["omelete", "omelete.com.br", []], ["b9", "b9.com.br", [["B9", "https://www.b9.com.br/feed/"]]], ["abduzeedo design", "abduzeedo.com", [["Abduzeedo", "https://abduzeedo.com/rss.xml"]]], ["dezeen design", "dezeen.com", [["Dezeen", "https://www.dezeen.com/feed/"]]], ["its nice that design", "itsnicethat.com", []], ["creative bloq design", "creativebloq.com", [["Creative Bloq", "https://www.creativebloq.com/feeds.xml"]]], ["smashing magazine design", "smashingmagazine.com", [["Smashing Magazine", "https://www.smashingmagazine.com/feed/"]]], ["design culture", "designculture.com.br", [["Design Culture", "https://designculture.com.br/feed/"]]],
+];
+const flat = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const gnews = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=pt-BR&gl=BR&ceid=BR:pt-419";
+/** Procura sites pelo nome (ou endereço) e devolve só as opções que abrem agora. */
+export async function search(q, fetcher, resolve) {
+  q = String(q || "").trim().slice(0, 200); const url = /^\S+\.\S{2,}$/.test(q), host = url ? (safe(/^https?:/i.test(q) ? q : "https://" + q)?.hostname || "").replace(/^www\./, "") : "", k = flat(host || q); if (k.length < 2) throw new Error("endereco");
+  const pick = KNOWN.filter(([n, h]) => host ? host === h || host.endsWith("." + h) || h.endsWith("." + host) : (" " + n + " ").includes(" " + k + " ") || (" " + k + " ").includes(" " + n.split(" ")[0] + " ") || (k.length > 3 && (n.startsWith(k) || flat(h).replace(/ /g, "").startsWith(k.replace(/ /g, "")))));
+  const c = [], seen = new Set(), put = (title, u, more = {}) => { const key = String(u).replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""); if (safe(u) && !seen.has(key)) { seen.add(key); c.push({ title, url: u, ...more }); } };
+  pick.slice(0, 3).forEach(([, , l]) => l.forEach(([t, u]) => put(t, u, { top: 1 })));
+  const jobs = [];
+  if (host) jobs.push(find(q, fetcher, resolve).then((r) => put(r.title || host, r.url, { top: 1 })).catch(() => {}));
+  // Catálogo aberto de busca do Feedly: devolve os RSS que existem com esse nome.
+  jobs.push((async () => { const r = await fetcher("https://cloud.feedly.com/v3/search/feeds?count=20&locale=pt-BR&query=" + encodeURIComponent(host || q), { signal: AbortSignal.timeout(6000), headers: { "User-Agent": UA, Accept: "application/json" } }); if (!r.ok) return; const j = await r.json(); (j.results || []).forEach((x) => { const u = String(x.feedId || "").replace(/^feed\//, ""); if (/^https?:/.test(u)) put(text(x.title).slice(0, 120) || u, u, { subs: +x.subscribers || 0, web: String(x.website || "") }); }); })().catch(() => {}));
+  await Promise.all(jobs);
+  const hs = [...new Set([host, ...pick.slice(0, 2).map((p) => p[1])].filter(Boolean))].slice(0, 2);
+  hs.forEach((h) => put("Tudo de " + h, gnews("site:" + h + " when:7d"), { via: "Google Notícias" }));
+  if (!host) put("Notícias sobre “" + q + "”", gnews(q + " when:14d"), { via: "Google Notícias, vários sites" });
+  const g = c.filter((x) => x.via), l = [...c.filter((x) => !x.via).slice(0, 22), ...g], out = []; let i = 0;
+  await Promise.all(Array.from({ length: 12 }, async () => { while (i < l.length) { const n = i++, x = l[n]; try {
+    const f = await open(x.url, (u, o) => fetcher(u, { ...o, signal: AbortSignal.timeout(6000) }), resolve); if (!isFeed(f.body)) continue;
+    const p = parse(f.body, f.url), last = Math.max(0, ...p.items.map((y) => y.date || 0)); if (!p.items.length || (last && Date.now() - last > 2 * 365 * 864e5)) continue;
+    out.push({ n, title: x.title, url: x.url, host: x.via ? "" : new URL(p.site).hostname.replace(/^www\./, ""), via: x.via || "", subs: x.subs || 0, top: x.top || 0, last, ex: p.items[0].title });
+  } catch { /* não abriu: não vira opção */ } } }));
+  const old = Date.now() - 45 * 864e5, w = (x) => (x.via ? 0 : x.top ? 4 : 2) + (x.last && x.last < old ? -1.5 : 0);
+  return out.sort((a, b) => w(b) - w(a) || (a.top && b.top ? a.n - b.n : b.subs - a.subs) || a.n - b.n).slice(0, 18).map(({ n: _n, top: _t, ...x }) => x);
 }
 
 export function createHandler(env, fetcher, resolve) {
@@ -97,6 +143,7 @@ export function createHandler(env, fetcher, resolve) {
     if (!ok) return send(403, { error: "dona" });
     let b = {}; try { b = await req.json(); } catch { /* sem corpo */ }
     if (b.action === "find") { try { return send(200, await find(String(b.url || "").slice(0, 600), fetcher, resolve)); } catch (e) { const m = String(e?.message || ""); return send(200, { error: /^(endereco|semrss)$/.test(m) ? m : "abrir" }); } }
+    if (b.action === "search") { try { return send(200, { options: await search(b.q, fetcher, resolve) }); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "nome" : "abrir" }); } }
     if (b.action === "read") {
       const l = [...new Set((Array.isArray(b.feeds) ? b.feeds : []).map(String))].slice(0, 80), out = []; let i = 0;
       await Promise.all(Array.from({ length: 10 }, async () => { while (i < l.length) { const u = l[i++]; try { const f = await open(u, fetcher, resolve); if (!isFeed(f.body)) throw new Error("semrss"); out.push({ url: u, ...parse(f.body, f.url) }); } catch { out.push({ url: u, error: "abrir" }); } } }));
