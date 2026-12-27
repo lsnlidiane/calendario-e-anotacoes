@@ -288,3 +288,5 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .kt .ck.evc svg{width:13px;height:13px;margin:0;color:inherit}.kd.pa{opacity:.62}.ev.dn{opacity:.55;text-decoration:line-through}
 .dlo{display:grid;gap:10px}.dlo .btn{min-height:48px;justify-content:center;white-space:normal}
 @media(max-width:700px){.cols.nc{grid-template-columns:1fr 1fr!important;gap:8px!important}.cols.nc [data-a=kid-add]{display:none}.cols.nc>div{min-width:0}}
+.dadd{flex-wrap:wrap}.rvm{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rvm button{text-align:left;padding:10px 12px;border-radius:10px;border:1px solid var(--bd);min-height:56px}.rvm b{display:block;font-weight:600}.rvm small{color:var(--mut)}.rvm .on{border-color:var(--acc);background:var(--accbg)}
+#toast button,.toast button{white-space:nowrap;flex:none}#toast,.toast{max-width:calc(100vw - 32px)}
