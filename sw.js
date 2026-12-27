@@ -8,9 +8,9 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261227-traco';
+var VERSION = '20261227-foco';
 var CACHE = 'lidesigner-shell-' + VERSION;
-var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './news.js', './livros.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg'];
+var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './news.js', './livros.js', './foco.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg'];
 
 function freshFetch(req) {
   /* no-store: ignora o cache HTTP (max-age do GitHub Pages) e busca novo. */

@@ -429,7 +429,7 @@
       return ch0;
     }
     var changed = false;
-    ['bases','items','relations','boards','inbox','books','calendars','taskLists','events','tasks'].forEach(function (k) {
+    ['bases','items','relations','boards','inbox','books','pets','calendars','taskLists','events','tasks'].forEach(function (k) {
       var rows = Array.isArray(remote[k]) ? remote[k].slice() : [];
       var byId = {}, byGoogle = {}, byMutation = {};
       rows.forEach(function (r, i) {
@@ -933,7 +933,7 @@
   }
   /* Primeiro login com dados dos dois lados: unir por id em vez de apagar um lado */
   function mergeUnion(target, source) {
-    ['bases', 'items', 'relations', 'boards', 'inbox', 'books', 'calendars', 'taskLists', 'events', 'tasks'].forEach(function (k) {
+    ['bases', 'items', 'relations', 'boards', 'inbox', 'books', 'pets', 'calendars', 'taskLists', 'events', 'tasks'].forEach(function (k) {
       var rows = Array.isArray(target[k]) ? target[k].slice() : [];
       var byId = {};
       function indexRow(r, i) { byId[String(r.id)] = i; if (r.googleId) byId['g:' + r.googleId] = i;
@@ -1555,7 +1555,7 @@
   function mergeServerState(localAtStart, localNow, remote) {
     if (!remote) return null;
     var merged = clone(remote);
-    ['bases', 'items', 'relations', 'whiteboards', 'reviewSets', 'inbox', 'books', 'trash',
+    ['bases', 'items', 'relations', 'whiteboards', 'reviewSets', 'inbox', 'books', 'pets', 'trash',
      'settings', 'quickLinks', 'themes'].forEach(function (key) {
       if (JSON.stringify(canonicalValue(localAtStart && localAtStart[key])) !==
           JSON.stringify(canonicalValue(localNow && localNow[key]))) merged[key] = clone(localNow[key]);
@@ -2732,7 +2732,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261227-traco'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261227-foco'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
