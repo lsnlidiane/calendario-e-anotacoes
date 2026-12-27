@@ -216,7 +216,9 @@ window.AppState={
 const itemById=id=>S.items.find(i=>String(i.id)===String(id));
 const baseById=id=>S.bases.find(b=>String(b.id)===String(id));
 function itemStatus(it){return STATUS_LABEL[it.status]?it.status:'sem_status'}
-function itemDate(it){if(it.date)return it.date;const b=baseById(it.baseId);if(b){const p=b.properties.find(p=>p.type==='date');if(p&&it.props[p.key])return it.props[p.key]}return null}
+/* data principal da base: a escolhida em dateKey ou a primeira coluna de data */
+function datePropOf(b){return b?b.properties.find(p=>p.type==='date'&&p.key===b.dateKey)||b.properties.find(p=>p.type==='date'):null}
+function itemDate(it){if(it.date)return it.date;const b=baseById(it.baseId);if(b){const p=datePropOf(b);if(p&&it.props[p.key])return it.props[p.key]}return null}
 function applyTheme(){const dark=S.settings.colorMode==='escuro'||(S.settings.colorMode==='sistema'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=dark?'dark':'light'}
 
 /* ============ Status, matéria, lembretes, lixeira, caixa de entrada, compartilhar ============ */
@@ -360,8 +362,13 @@ function newItem(partial){
 }
 function computeFormula(it,p){
  const f=String(p.formula||'').toLowerCase();
+ /* mesma conta do Notion: divide o tempo entre início e entrega em três partes */
+ if(f.includes('sinaliza')){const b=baseById(it.baseId),g=n=>{const q=b&&b.properties.find(x=>x.type==='date'&&normTxt(x.name||x.key)===n);return q?parseDate(String(it.props[q.key]||'').slice(0,10)):null},i=g('inicio'),e=g('entrega');
+  if(normTxt([].concat(it.props.status||'')[0])==='concluido')return '✅ Concluída';if(!i||!e)return '⚪ Defina início e entrega';
+  const t=new Date();t.setHours(12,0,0,0);const n=(a,z)=>Math.round((a-z)/864e5),total=Math.max(1,n(e,i)),falta=n(e,t);
+  return falta<=Math.ceil(total/3)?'🔴 Prazo no limite':falta<=Math.ceil(total*2/3)?'🟡 Prazo ficando apertado':'🟢 Ainda tem muito prazo'}
  const d=parseDate(itemDate(it));
- if(f.includes('bimestre'))return d?(Math.ceil((d.getMonth()+1)/2)+'º bimestre'):'—';
+ if(f.includes('bimestre'))return d?(Math.ceil((d.getMonth()+1)/2)+'º bimestre'):'⚪ Defina uma data';
  if(f.includes('prazo')||f.includes('dias')){
   if(!d)return '—';const diff=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-new Date(new Date().setHours(0,0,0,0)))/864e5);
   return diff===0?'hoje':diff>0?('em '+diff+' dia'+(diff>1?'s':'')):('há '+(-diff)+' dia'+(diff<-1?'s':''));
@@ -373,18 +380,19 @@ function computeRollup(it,p){
  const ids=it.props[r.relationKey||r.relationPropKey||'']||[];
  const arr=Array.isArray(ids)?ids:[ids];
  const linked=arr.map(id=>itemById(id)).filter(x=>x&&!isDeleted(x));
- if(!linked.length)return '0';
+ if(!linked.length)return r.property||r.propKey?'—':'0';
  if(r.property||r.propKey)return linked.map(li=>li.props[r.property||r.propKey]).filter(x=>x!=null&&x!=='').join(', ')||'—';
  return String(linked.length);
 }
 function selectColorName(v){const known={'estudos':'azul','profissional':'roxo','pessoal':'rosa','referencias':'verde','trabalho':'laranja'};const k=typeof normTxt==='function'?normTxt(v):String(v||'').toLowerCase();if(known[k])return known[k];const names=['azul','verde','roxo','rosa','laranja','amarelo','marrom','vermelho','cinza'];let h=0;const t=String(v||'');for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return names[h%names.length]}
 function statusColor(s){return statusColorName(s)}
+const dateText=(it,p)=>{const a=it.props[p.key],z=it.props[p.key+'_fim'];return fmtDate(a)+(a&&z?' → '+fmtDate(z):'')};
 function propText(it,p){
  if(p.type==='formula')return computeFormula(it,p);
  if(p.type==='rollup')return computeRollup(it,p);
  const v=it.props[p.key];
  if(p.type==='relation'){const ids=Array.isArray(v)?v:(v?[v]:[]);return ids.map(id=>(itemById(id)||{}).title).filter(Boolean).join(', ')}
- if(p.type==='date')return fmtDate(v);
+ if(p.type==='date')return dateText(it,p);
  return Array.isArray(v)?v.join(', '):String(v==null?'':v);
 }
 /* ============ Temas ============ */
@@ -486,7 +494,8 @@ let calItems=function(from,to,show){
  if(show.tasks!==false)liveTasks().forEach(t=>{if(!t.due)return;const d=parseDate(String(t.due).slice(0,10)+(t.time?'T'+t.time:'T00:00'));
   if(d&&d>=from&&d<to)out.push({kind:'task',id:t.id,title:t.title||'Tarefa',date:d,allDay:!t.time,task:t})});
  if(show.notes!==false){const tk=new Set(liveTasks().map(t=>String(t.id))),ek=new Set(liveEvents().map(t=>String(t.id)));
-  liveItems().forEach(it=>{const d=parseDate(String(itemDate(it)||'').slice(0,10)+'T00:00');if(!d||d<from||d>=to)return;
+  const no=new Set(S.bases.filter(b=>b.noCal).map(b=>String(b.id)));
+  liveItems().forEach(it=>{if(no.has(String(it.baseId)))return;const d=parseDate(String(itemDate(it)||'').slice(0,10)+'T00:00');if(!d||d<from||d>=to)return;
    if(it.linkedTaskId&&tk.has(String(it.linkedTaskId))||it.linkedEventId&&ek.has(String(it.linkedEventId)))return;
    out.push({kind:'note',id:it.id,title:it.title||'Sem título',date:d,allDay:true,item:it})})}
  return out.sort((a,b)=>(b.allDay-a.allDay)||a.date-b.date);
