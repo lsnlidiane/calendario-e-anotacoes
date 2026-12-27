@@ -1,7 +1,7 @@
 /* LiDesigner — Mapa: tudo que está ligado, com filtros, e o mapa pequeno dentro de cada página, tema e categoria.
    Os nomes têm tamanho fixo na tela e nunca são desenhados um em cima do outro: quando falta espaço, aparece primeiro o que tem mais ligações. */
 const Mapa=(()=>{
-const KD={page:['Páginas','Página','#5f7fa8','showPages',1],theme:['Temas','Tema','#c14c8a','showThemes',1],base:['Categorias','Categoria','#2f6fd0','showBases',1],book:['Livros','Livro','#c27a1a','mapBooks',1],show:['Filmes e séries','Filme ou série','#7a5bc7','mapShows',1],task:['Tarefas','Tarefa','#3f8a63','mapTasks',0],event:['Eventos','Evento','#d1602b','mapEvents',0]};
+const KD={page:['Páginas','Página','#5f7fa8','mapPages',1],theme:['Temas','Tema','#c14c8a','mapThemes',1],base:['Categorias','Categoria','#2f6fd0','mapBases',1],book:['Livros','Livro','#c27a1a','mapBooks',1],show:['Filmes e séries','Filme ou série','#7a5bc7','mapShows',1],task:['Tarefas','Tarefa','#3f8a63','mapTasks',0],event:['Eventos','Evento','#d1602b','mapEvents',0]};
 const DK={page:'#8fadd3',theme:'#e07fb2',base:'#6ea2ee',book:'#e0a24c',show:'#a68be6',task:'#6fb893',event:'#ec8d5c'};
 const dark=()=>document.documentElement.dataset.theme==='dark',colr=k=>(dark()?DK:{})[k]||KD[k][2];
 const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
