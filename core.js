@@ -559,9 +559,10 @@ function extractThemes(excludeBlockId){
   while((m=re.exec(String(text)))){/* Casa, casa e CASA são o mesmo tema */const n=normTxt(m[1]),name=key[n]||(key[n]=m[1]);(map[name]=map[name]||[]).push({item,snippet:plainText(String(text)).slice(Math.max(0,m.index-50),m.index+70)})}};
  liveItems().forEach(it=>{scan(it.title,it);scan(it.body,it);it.blocks.forEach(b=>{if(excludeBlockId&&String(b.id)===String(excludeBlockId))return;scan(b.text,it);scan(b.text2,it)});
   Object.values(it.props||{}).forEach(v=>{if(typeof v==='string')scan(v,it)})});
- /* anotações dos livros também entram nos temas */
- (S.books||[]).forEach(b=>{if(b.notes&&!b.deletedAt)scan(b.notes,{id:'livro:'+b.id,title:b.title,icon:'line:book',updatedAt:b.updatedAt})});
- (S.shows||[]).forEach(b=>{if(b.notes&&!b.deletedAt)scan(b.notes,{id:'filme:'+b.id,title:b.title,icon:'line:film',updatedAt:b.updatedAt})});
+ /* livros, filmes e séries entram pelo campo Temas e pelas anotações */
+ const tg=b=>(b.tags||[]).map(t=>'#'+t).join(' ')+(b.tags&&b.tags.length&&b.notes?' · ':'')+(b.notes||'');
+ (S.books||[]).forEach(b=>{if(!b.deletedAt)scan(tg(b),{id:'livro:'+b.id,title:b.title,icon:'line:book',updatedAt:b.updatedAt})});
+ (S.shows||[]).forEach(b=>{if(!b.deletedAt)scan(tg(b),{id:'filme:'+b.id,title:b.title,icon:b.kind==='serie'?'line:tv':'line:film',updatedAt:b.updatedAt})});
  return map;
 }
 function themeOf(name){const m=extractThemes(),k=Object.keys(m).find(x=>normTxt(x)===normTxt(name));return k?m[k]:[]}

@@ -40,23 +40,27 @@ const head = (t) => norm(String(t).split(/\s*[:(–—]\s*|\s-\s/)[0]) || norm(t
 /** Mesmo livro: título igual (sem o subtítulo) e mesmo sobrenome, ou um deles sem autor. */
 export const same = (a, b) => (a.isbn && a.isbn === b.isbn) || (head(a.title) === head(b.title) && (last(a) === last(b) || !last(a) || !last(b) || b.authors.some((n) => norm(n).split(' ').pop() === last(a))));
 const fill = (a, b) => { for (const k of ['sub', 'publisher', 'year', 'pages', 'isbn', 'cover', 'desc']) if (!a[k] && b[k]) a[k] = b[k]; if (!a.authors.length) a.authors = b.authors; return a; };
-async function gather(jobs) {
-  const r = await Promise.allSettled(jobs), ok = r.filter((x) => x.status === 'fulfilled');
+async function gather(jobs, each) {
+  const got = [], r = await Promise.allSettled(each ? jobs.map((p) => p.then((l) => { got.push(...l); each(got); return l; })) : jobs), ok = r.filter((x) => x.status === 'fulfilled');
   return { all: ok.flatMap((x) => x.value), down: !ok.length };
 }
 /** Procura por nome, autor ou ISBN. Devolve { books, down }: down = nenhum catálogo respondeu. */
-export async function search(q, { get, key, max } = {}) {
+export async function search(q, { get, key, max, early } = {}) {
   get = get || ((u, o) => fetch(u, o)); q = String(q || '').trim().slice(0, 200); if (!q) return { books: [], down: false };
   const code = isbn13(q); if (code) return byIsbn(code, { get, key });
   const e = encodeURIComponent(q), jobs = [
     json('https://itunes.apple.com/search?country=BR&media=ebook&limit=25&term=' + e, get).then(apple),
     json('https://openlibrary.org/search.json?limit=20&q=' + e + O, get).then(open)];
   if (key) jobs.push(json(G + key + '&langRestrict=pt&q=' + e, get).then(google), json(G + key + '&q=' + e, get).then(google));
-  const { all, down } = await gather(jobs), w = norm(q).split(' ').filter(Boolean), n = norm(q), out = [];
+  const w = norm(q).split(' ').filter(Boolean), n = norm(q);
   const pts = (b) => { const t = norm(b.title), s = t + ' ' + norm(b.sub) + ' ' + norm(b.authors.join(' ')), hit = w.filter((x) => s.includes(x)).length / w.length;
     return hit * 10 + (t === n || head(b.title) === n ? 6 : t.startsWith(n) ? 3 : 0) + (b.lang === 'pt' || b.lang === 'pt-BR' || b.lang === 'por' ? 1.5 : 0) + (b.cover ? 1.5 : 0) + (b.src === 'google' ? 1 : 0) + (b.authors.length ? .5 : -2) + (b.authors.some((x) => norm(x) === n) ? 9 : 0) - (b.authors.some((x) => norm(x) === t) ? 4 : 0) - (/\b(resumo|guia de estudo|analise|summary|study guide|sparknotes|box)\b/.test(t) && !/\b(resumo|guia|analise|summary|box)\b/.test(n) ? 4 : 0); };
-  all.filter((b) => b.title).map((b, i) => [pts(b) - i / 1000, b]).filter((x) => x[0] >= 6).sort((a, b) => b[0] - a[0]).forEach(([, b]) => { const o = out.find((x) => same(x, b)); if (o) fill(o, b); else out.push(b); });
-  return { books: out.slice(0, max || 20), down };
+  const rank = (all) => { const out = [];
+  all.filter((b) => b.title).map((b, i) => [pts(b) - i / 1000, b]).filter((x) => x[0] >= 6).sort((a, b) => b[0] - a[0]).forEach(([, b]) => { const o = out.find((x) => same(x, b)); if (o) fill(o, b); else out.push(Object.assign({}, b)); });
+    return out.slice(0, max || 20); };
+  // Mostra o que o primeiro catálogo trouxe, sem esperar o mais lento.
+  const { all, down } = await gather(jobs, early && ((l) => { const r = rank(l); if (r.length) early(r); }));
+  return { books: rank(all), down };
 }
 /** Um livro pelo código de barras. A CBL costuma ter os brasileiros, sem capa: a capa vem dos outros. */
 export async function byIsbn(code, { get, key } = {}) {
