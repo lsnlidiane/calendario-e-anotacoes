@@ -451,3 +451,16 @@ input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--acc
 .lvsh{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-2px 0 16px}.lvsh>span{margin-right:2px}.lvsh .agc svg,.lvfm .agc svg{width:15px;height:15px}.lvfm,.lvap{gap:6px;margin-bottom:12px}.lvfm .agc.on,.lvap .agc.on{background:var(--accbg);color:var(--acc);border-color:transparent}.lvapo{width:150px;min-height:32px;padding:4px 10px;font-size:14px}
 .lvpgr{display:flex;gap:12px;align-items:center;margin:-2px 0 14px}.lvflb{flex:none;width:74px;height:54px;border-radius:12px;background:var(--bg3);display:grid;place-items:center;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.lvflb:active{cursor:grabbing}.lvflb svg{width:60px;height:42px;pointer-events:none}.lvflb .lvfp{transform-box:fill-box;transform-origin:0 50%}.lvflb.go .lvfp{animation:lvturn .5s ease}@keyframes lvturn{0%{transform:scaleX(1)}45%{transform:scaleX(.05)}55%{transform:scaleX(-.05)}100%{transform:scaleX(-1);opacity:0}}
 .lvrg{width:100%;accent-color:var(--acc)}.lvq5{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.lvq5 button{min-height:32px;padding:0 11px;border-radius:9px;background:var(--bg3);font-size:13.5px;font-weight:550;transition:transform .12s}.lvq5 button:active{transform:scale(.94)}.lvtd .lvpgr{margin:4px 0 0}
+/* foco: juntos */
+.jtw .scn{border-radius:var(--rl);box-shadow:0 0 0 1px var(--bd);margin-bottom:12px;overflow:hidden}.jbgs{gap:6px;margin-bottom:10px}.jbgs .agc.on{background:var(--accbg);color:var(--acc);border-color:transparent}
+.jc{cursor:pointer}.jc,.jf,.jh,.jhh,.jbr{transform-box:fill-box}.jf{transform-origin:50% 100%}.jbr{transform-origin:50% 50%}
+.j1{animation:jwalk 10s ease-in-out infinite}.j1 .jf{animation:jflip 10s steps(1) infinite;transform-origin:50% 50%}
+@keyframes jwalk{0%,100%{transform:translateX(0)}45%,50%{transform:translateX(46px)}}@keyframes jflip{0%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
+.j2{animation:jhop 3.2s ease-in-out infinite}@keyframes jhop{0%,60%,100%{transform:translateY(0)}70%{transform:translateY(-16px)}80%{transform:translateY(0)}}
+.j3{animation:jchase 7s ease-in-out infinite}@keyframes jchase{0%,100%{transform:translateX(0)}40%{transform:translateX(-58px)}55%{transform:translate(-58px,-8px)}70%{transform:translateX(-20px)}}
+.jball{animation:jroll 7s ease-in-out infinite;cursor:pointer}.jbr{animation:jspin 7s ease-in-out infinite}
+@keyframes jroll{0%,100%{transform:translate(236px,228px)}40%{transform:translate(178px,228px)}55%{transform:translate(170px,212px)}70%{transform:translate(214px,228px)}}
+@keyframes jspin{0%,100%{transform:rotate(0)}40%{transform:rotate(-330deg)}70%{transform:rotate(-120deg)}}
+.jball.jk .jbr{animation:jkick 1.4s ease-out}@keyframes jkick{0%{transform:none}40%{transform:translate(-34px,-56px) rotate(-200deg)}100%{transform:rotate(-360deg)}}
+.jh{opacity:0}.jc.jy .jh{animation:jheart 1.2s ease-out}.jc.jy .jf{animation:jjump .6s ease-out}@keyframes jjump{40%{transform:translateY(-22px)}}
+.jhh{opacity:0;animation:jheart 6s ease-out 2s infinite}@keyframes jheart{0%{opacity:0;transform:translateY(0)}15%{opacity:1}60%,100%{opacity:0;transform:translateY(-24px)}}
