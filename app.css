@@ -465,3 +465,4 @@ input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--acc
 .jh{opacity:0}.jc.jy .jh{animation:jheart 1.2s ease-out}.jc.jy .jf{animation:jjump .6s ease-out}@keyframes jjump{40%{transform:translateY(-22px)}}
 .jhh{opacity:0;animation:jheart 6s ease-out 2s infinite}@keyframes jheart{0%{opacity:0;transform:translateY(0)}15%{opacity:1}60%,100%{opacity:0;transform:translateY(-24px)}}
 .qbl{display:grid;gap:10px;padding:6px 0}.qbm h4{display:flex;gap:7px;align-items:center}.qbm h4 svg{width:16px;height:16px;color:var(--mut)}
+.lvkd{display:flex;width:100%;margin-bottom:14px;background:var(--bg3);padding:3px;border-radius:12px}.lvkd button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;border-radius:9px;font-weight:550}.lvkd button.on{background:var(--pop,var(--bg));box-shadow:var(--sh1);color:var(--acc)}.lvkd svg{width:16px;height:16px}

@@ -2,7 +2,7 @@
    Os livros ficam em S.books, na conta. Apagar manda para a Lixeira. */
 const Livros=(()=>{
 Object.assign(ICON_PATHS,{headphones:'M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3',tablet:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'});
-const V='20261228-quadros';
+const V='20261228-formato';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));
@@ -169,7 +169,8 @@ function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Livro n
  const html=()=>{const b=byId(id);return '<div class="lvh">'+cover(b)+'<div class="sp"><h3>'+esc(b.title)+'</h3>'+(b.sub?'<p class="small">'+esc(b.sub)+'</p>':'')+'<p class="mut">'+esc((b.authors||[]).join(', '))+'</p><p class="small mut">'+esc([b.publisher,b.year,b.pages&&b.pages+' págs.'].filter(Boolean).join(' · '))+'</p>'+stars(b.rate||0,true)+'</div></div>'+
   '<div class="lvst" role="group" aria-label="Situação">'+Object.keys(ONE).map(k=>'<button type="button" data-st="'+k+'" class="'+(b.st===k?'on':'')+'" aria-pressed="'+(b.st===k)+'">'+icon(SI[k])+ONE[k]+'</button>').join('')+'</div>'+
   '<p class="lvtl lvgt">Meta de leitura</p><div class="lvst lvgy"><button type="button" class="'+(b.goal?'on':'')+'" data-x="goal" aria-haspopup="menu">'+icon(b.goal?'check':'target')+(b.goal?'Na meta de '+b.goal:'Colocar na meta')+'</button></div>'+
-  '<p class="lvtl lvgt">Onde estou lendo</p><div class="lvtg lvfm">'+Object.keys(FM).map(k=>'<button type="button" class="agc'+(b.fmt===k?' on':'')+'" data-fm="'+k+'" aria-pressed="'+(b.fmt===k)+'">'+icon(FM[k][1])+FM[k][0]+'</button>').join('')+'</div>'+
+  '<div class="seg lvkd" role="group" aria-label="Formato"><button type="button" data-kd="livro" class="'+(isAud(b)?'':'on')+'" aria-pressed="'+!isAud(b)+'">'+icon('book')+'Livro</button><button type="button" data-kd="audio" class="'+(isAud(b)?'on':'')+'" aria-pressed="'+isAud(b)+'">'+icon('headphones')+'Audiolivro</button></div>'+
+  '<p class="lvtl lvgt">'+(isAud(b)?'Onde estou ouvindo':'Onde estou lendo')+'</p>'+(isAud(b)?'':'<div class="lvtg lvfm">'+Object.keys(FM).filter(k=>k!=='audio').map(k=>'<button type="button" class="agc'+(b.fmt===k?' on':'')+'" data-fm="'+k+'" aria-pressed="'+(b.fmt===k)+'">'+icon(FM[k][1])+FM[k][0]+'</button>').join('')+'</div>')+
   (APPS[b.fmt]?'<div class="lvtg lvap">'+APPS[b.fmt].map(a=>'<button type="button" class="agc'+(b.app===a?' on':'')+'" data-ap="'+esc(a)+'">'+esc(a)+'</button>').join('')+'<input id="lap" class="lvapo" maxlength="40" placeholder="Outro app" value="'+esc(APPS[b.fmt].includes(b.app)?'':b.app||'')+'"></div>':'')+
   (isAud(b)?'<div class="f2">'+(b.st==='lendo'||b.st==='abandonei'?fd('Ouvi até','<input id="lam" inputmode="numeric" placeholder="2:15" value="'+hm(b.min)+'">'):'')+fd('Duração','<input id="lad" inputmode="numeric" placeholder="8:30" value="'+hm(b.mins)+'">')+'</div>'+(pct(b)?'<span class="lvb" style="margin:-4px 0 14px"><i style="width:'+pct(b)+'%"></i></span>':'')+'<p class="small mut lvdh">Horas e minutos, como 8:30. Para a meta, conta como '+(b.pagesEq||!(+b.pages>0)?'1 página a cada 1,5 minuto':'as páginas do livro')+'.</p>':'')+
   (!isAud(b)&&(b.st==='lendo'||b.st==='abandonei')?'<div class="f2">'+fd('Parei na página','<input id="lp" type="number" inputmode="numeric" min="0" value="'+(b.page||'')+'">')+fd('Total de páginas','<input id="lt" type="number" inputmode="numeric" min="1" value="'+(b.pages||'')+'">')+'</div>'+(pct(b)?'<span class="lvb" style="margin:-4px 0 14px"><i style="width:'+pct(b)+'%"></i></span>':'')+pagerH('lp',b.pages,0):'')+
@@ -187,6 +188,7 @@ function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Livro n
    bd.querySelectorAll('[data-star]').forEach(e=>e.onclick=()=>{keep(ov);const n=+e.dataset.star;put(id,{rate:byId(id).rate===n?0:n});draw()});
    bd.querySelectorAll('[data-st]').forEach(e=>e.onclick=()=>{keep(ov);status(id,e.dataset.st);draw()});
    bd.querySelector('[data-x=goal]').onclick=e=>{keep(ov);const b=byId(id);openMenu(e.currentTarget,[{head:'Colocar na meta de'},...gYears().map(n=>({t:String(n),icon:'target',ck:+b.goal===n,run:()=>{setGoal(id,n);draw();toast('Na meta de '+n)}})),...(b.goal?['-',{t:'Tirar da meta',icon:'x',dan:true,run:()=>{setGoal(id,null);draw();toast('Saiu da meta')}}]:[])])};
+   bd.querySelectorAll('[data-kd]').forEach(e=>e.onclick=()=>{keep(ov);const b=byId(id),au=e.dataset.kd==='audio';if(au===isAud(b))return;put(id,au?{fmt:'audio',app:''}:Object.assign({fmt:'',app:''},b.pagesEq?{pages:null,pagesEq:false,page:null}:{}));draw()});
    bd.querySelectorAll('[data-fm]').forEach(e=>e.onclick=()=>{keep(ov);const k=e.dataset.fm,b=byId(id);put(id,b.fmt===k?{fmt:'',app:''}:{fmt:k,app:''});draw()});
    bd.querySelectorAll('[data-ap]').forEach(e=>e.onclick=()=>{keep(ov);const a=e.dataset.ap;put(id,{app:byId(id).app===a?'':a});draw()});
    pagerBind(bd);
