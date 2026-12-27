@@ -1,7 +1,7 @@
 /* LiDesigner — Livros: estante com busca nos catálogos (catalogo.js), câmera, nota, progresso e meta do ano.
    Os livros ficam em S.books, na conta. Apagar manda para a Lixeira. */
 const Livros=(()=>{
-const V='20261227-gostos';
+const V='20261227-gostos2';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));
@@ -71,7 +71,7 @@ function tastes(){const t=taste(),c=new Set(t.c),p=[...t.p],mineP=[...new Set(li
  const chip=(on,k,v,tx)=>'<button type="button" class="agc'+(on?' on':'')+'" data-'+k+'="'+esc(v)+'" aria-pressed="'+on+'">'+esc(tx)+'</button>',cs=()=>CAT.map(x=>chip(c.has(x[0]),'c',x[0],x[1])).join(''),ps=()=>opt().map(x=>chip(p.includes(x),'p',x,x)).join('');
  dialog({title:'Meus gostos',lg:true,body:'<p class="lvtl">Categorias</p><div class="lvtg" id="tgc">'+cs()+'</div><p class="lvtl">Editoras</p><div class="lvtg" id="tgp">'+ps()+'</div><div class="row" style="margin-top:12px"><input id="tgn" class="sp" maxlength="60" autocomplete="off" placeholder="Outra editora" aria-label="Outra editora"><button type="button" class="btn" id="tga">Adicionar</button></div>',
  onOpen:o=>{const gc=o.querySelector('#tgc'),gp=o.querySelector('#tgp'),n=o.querySelector('#tgn'),plus=()=>{const v=n.value.trim();if(!v)return;const h=opt().find(x=>flat(x)===flat(v))||v;if(!p.includes(h))p.push(h);n.value='';gp.innerHTML=ps()};o.plus=plus;
-  gc.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c;c.has(k)?c.delete(k):c.add(k);gc.innerHTML=cs()};gp.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const k=b.dataset.p,i=p.indexOf(k);i<0?p.push(k):p.splice(i,1);const on=i<0;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)};
+  gc.onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;const k=b.dataset.c,on=!c.has(k);on?c.add(k):c.delete(k);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)};gp.onclick=e=>{const b=e.target.closest('[data-p]');if(!b)return;const k=b.dataset.p,i=p.indexOf(k);i<0?p.push(k):p.splice(i,1);const on=i<0;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)};
   o.querySelector('#tga').onclick=plus;n.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();plus()}}},
  foot:[{t:'Cancelar'},{t:'Salvar',cls:'pri',run:o=>{o.plus();S.settings.bookTaste={c:[...c],p:p.slice(0,30)};S.settings.updatedAt=NOW();save();setTimeout(render,0)}}]})}
 
