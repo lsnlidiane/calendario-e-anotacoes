@@ -1,7 +1,7 @@
 /* LiDesigner — Livros: estante com busca nos catálogos (catalogo.js), câmera, nota, progresso e meta do ano.
    Os livros ficam em S.books, na conta. Apagar manda para a Lixeira. */
 const Livros=(()=>{
-const V='20261227-revisao';
+const V='20261227-traco';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));
@@ -21,7 +21,7 @@ const tile=b=>'<button class="lvt" data-a="book" data-id="'+esc(b.id)+'">'+cover
 const now1=b=>'<button class="lvn" data-a="book" data-id="'+esc(b.id)+'">'+cover(b)+'<span class="sp"><b>'+esc(b.title)+'</b><small>'+esc(who(b))+'</small><span class="lvb"><i style="width:'+pct(b)+'%"></i></span><small>'+(b.page?'Página '+b.page+(b.pages?' de '+b.pages+' · '+pct(b)+'%':''):'Toque para marcar a página')+'</small></span></button>';
 const row=(b,i,own)=>'<button class="lvr" data-a="'+(own?'book':'book-pick')+'" data-id="'+esc(own?b.id:i)+'">'+cover(b)+'<span class="sp"><b>'+esc(b.title)+'</b><small>'+esc([who(b),b.year,b.pages&&b.pages+' págs.'].filter(Boolean).join(' · '))+'</small></span>'+(own?'<span class="chip">'+ST[own.st]+'</span>':'<span class="ib" aria-hidden="true">'+icon('plus')+'</span>')+'</button>';
 function goal(){const y=new Date().getFullYear(),n=live().filter(b=>b.st==='lido'&&String(b.end||'').startsWith(y)).length,g=+((S.settings.bookGoal||{})[y])||0;
- return '<button class="lvg" data-a="book-goal"><span class="row"><b class="sp">'+(g?'Meta de '+y:'Criar meta de leitura de '+y)+'</b><span class="num">'+(g?n+' de '+g:n?n+(n>1?' lidos':' lido'):'')+'</span></span>'+(g?'<span class="lvb"><i style="width:'+Math.min(100,n/g*100)+'%"></i></span>':'')+(g&&n>=g?'<small>Meta batida! 🎉</small>':'')+'</button>'}
+ return '<button class="lvg" data-a="book-goal"><span class="row"><b class="sp">'+(g?'Meta de '+y:'Criar meta de leitura de '+y)+'</b><span class="num">'+(g?n+' de '+g:n?n+(n>1?' lidos':' lido'):'')+'</span></span>'+(g?'<span class="lvb"><i style="width:'+Math.min(100,n/g*100)+'%"></i></span>':'')+(g&&n>=g?'<small>Meta batida!</small>':'')+'</button>'}
 function body(){
  if(fl.q){const w=flat(fl.q).split(' '),own=live().filter(b=>{const s=flat(b.title+' '+(b.authors||[]).join(' '));return w.every(x=>s.includes(x))}),res=fl.done===fl.q?fl.res.filter(r=>!own.some(b=>b===mine(r))):[];
   return (own.length?'<div class="gh"><span>Na sua estante</span></div>'+own.slice(0,12).map(b=>row(b,0,b)).join(''):'')+

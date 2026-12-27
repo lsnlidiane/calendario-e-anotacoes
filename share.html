@@ -59,6 +59,7 @@
   .cover { height: 180px; margin: 0 calc(-1 * max(24px,env(safe-area-inset-left))) 0 calc(-1 * max(24px,env(safe-area-inset-right))); border-radius:0 0 8px 8px; background: var(--surface); overflow: hidden; }
   .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .icon { font-size: 56px; line-height: 1; margin: -28px 0 8px; }
+  .art svg { width: 22px; height: 22px; display: block; border-radius: 6px; } .icon.art svg { width: 58px; height: 58px; padding: 6px; border-radius: 14px; background: var(--bg, #fff); }
   .no-cover .icon { margin-top: 40px; }
   h1.title { font-size: 36px; font-weight: 700; letter-spacing: -0.01em; margin: 8px 0 4px; overflow-wrap: anywhere; }
   .meta { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
@@ -169,7 +170,7 @@
 </main>
 <footer><strong>LiDesigner</strong> — página compartilhada, somente leitura</footer>
 
-<script src="config.js?v=20261227-revisao"></script>
+<script src="config.js?v=20261227-traco"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
@@ -191,6 +192,13 @@
   };
   var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
 
+  function art(a) {
+    /* só aceita desenho e cor, nunca código */
+    var ok = a && /^[MmLlHhVvCcSsQqTtAaZz0-9 ,.\-]+$/.test(a.d || ""), hex = /^#[0-9a-f]{6}$/i;
+    var d = ok ? a.d : "M15 14c.2-1 .7-1.700 1.500-2.500 1-.9 1.500-2.200 1.500-3.500A6 6 0 0 0 6 8c0 1 .2 2.200 1.500 3.500.7.7 1.300 1.500 1.500 2.500M9 18h6M10 22h4";
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="' +
+      (ok && hex.test(a.c || "") ? "color:" + a.c + ";" : "") + (ok && hex.test(a.b || "") ? "background:" + a.b : "") + '"><path d="' + d + '"/></svg>';
+  }
   function esc(value) {
     return String(value == null ? "" : value)
       .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
@@ -251,7 +259,7 @@
     if (type === "quote" || type === "citacao" || type === "citação")
       return '<blockquote class="' + cls + '"' + style + ">" + inline(text) + "</blockquote>";
     if (type === "callout" || type === "destaque")
-      return '<div class="callout"' + style + "><span>" + esc(block.icon || "💡") +
+      return '<div class="callout"' + style + '><span class="art">' + art(block.art) +
         "</span><div>" + inline(text) + "</div></div>";
     if (type === "code" || type === "codigo" || type === "código")
       return '<pre class="block"' + style + ">" + esc(text) + "</pre>";
@@ -355,7 +363,7 @@
     app.className = hasCover ? "" : "no-cover";
     app.innerHTML =
       coverHtml +
-      (snapshot.icon ? '<div class="icon" aria-hidden="true">' + esc(snapshot.icon) + "</div>" : "") +
+      (snapshot.art ? '<div class="icon art" aria-hidden="true">' + art(snapshot.art) + "</div>" : "") +
       '<h1 class="title">' + esc(title) + "</h1>" +
       '<div class="meta">' + esc(meta) + "</div>" +
       propertiesHtml(snapshot.properties || snapshot.props) +

@@ -4,7 +4,6 @@ const UI={view:'inicio',pageId:null,boardId:null,baseId:null,theme:null,cal:new 
 const VIEWS={},AFTER={},A={};
 const isMob=()=>innerWidth<=900,coarse=()=>matchMedia('(pointer:coarse)').matches;
 const NOW=()=>new Date().toISOString();
-Object.assign(ICON_PATHS,{chevD:'M6 9l6 6 6-6',wallet:'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1V10a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2M17 14.5h.01',undo:'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',up:'M12 19V5M5 12l7-7 7 7',down:'M12 5v14M19 12l-7 7-7-7',scan:'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 8.5v7M11 8.5v7M13.5 8.5v7M16 8.5v7',lock:'M6 11h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1zM8 11V7.5a4 4 0 0 1 8 0V11M12 15v2',cloud:'M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.3 10 3.8 3.8 0 0 1 17.5 18z',shield:'M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6zM9 12l2 2 4-4',card:'M3 6h18v12H3zM3 10h18M7 15h3',goal:'M5 21V4M5 4h12l-2 4 2 4H5'});
 
 /* ---------- avisos ---------- */
 function toast(msg,undo){const t=$('#toast');if(!t)return;t.innerHTML='<span>'+esc(msg)+'</span>'+(undo?'<button>Desfazer</button>':'');
@@ -13,10 +12,10 @@ function toast(msg,undo){const t=$('#toast');if(!t)return;t.innerHTML='<span>'+e
 
 /* ---------- menu (vira folha no celular) ---------- */
 let menuItems=[],menuOpts={};
-function closeMenu(){const m=$('#menu');if(!m||m.hidden)return;m.hidden=true;m.className='';m.innerHTML='';m.removeAttribute('style');document.body.classList.remove('menu-sheet');const f=menuOpts.onClose;menuOpts={};if(f)f()}
+function closeMenu(swap){const m=$('#menu');if(!m||m.hidden)return;if(!swap){const g=m.cloneNode(true),t=m.scrollTop;g.removeAttribute('id');g.className='mgo'+(m.classList.contains('sheet')?' sheet':'');g.setAttribute('aria-hidden','true');g.inert=true;g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));m.after(g);g.scrollTop=t;setTimeout(()=>g.remove(),180)}m.hidden=true;m.className='';m.innerHTML='';m.removeAttribute('style');document.body.classList.remove('menu-sheet');const f=menuOpts.onClose;menuOpts={};if(f)f()}
 function menuHtml(items){menuItems=items.filter(Boolean);return menuItems.map((x,i)=>x==='-'?'<div class="ms"></div>':x.head?'<div class="mh">'+esc(x.head)+'</div>':x.html?x.html:
  '<button class="mi'+(x.dan?' dan':'')+(x.on?' on':'')+'" data-mi="'+i+'">'+(x.pi!==undefined?'<span class="pi">'+pageIcon(x.pi)+'</span>':x.dot?'<i class="dot" style="background:'+x.dot+'"></i>':x.icon?icon(x.icon):'')+'<span class="t trunc">'+(x.lh||esc(x.t))+(x.sub?'<small class="trunc">'+esc(x.sub)+'</small>':'')+'</span>'+(x.k?'<span class="k">'+esc(x.k)+'</span>':'')+(x.ck?icon('check','ckm'):'')+'</button>').join('')}
-function openMenu(at,items,opts){if(at&&at.getBoundingClientRect){const q=at.getBoundingClientRect(),z={left:q.left,right:q.right,top:q.top,bottom:q.bottom};at={getBoundingClientRect:()=>z}}closeMenu();opts=opts||{};menuOpts=opts;const m=$('#menu');
+function openMenu(at,items,opts){if(at&&at.getBoundingClientRect){const q=at.getBoundingClientRect(),z={left:q.left,right:q.right,top:q.top,bottom:q.bottom};at={getBoundingClientRect:()=>z}}closeMenu(true);opts=opts||{};menuOpts=opts;const m=$('#menu');
  m.innerHTML=typeof items==='string'?items:menuHtml(items);m.hidden=false;
  if(isMob()&&opts.sheet!==false){m.className='sheet';document.body.classList.add('menu-sheet');if(opts.onOpen)opts.onOpen(m);return m}
  if(opts.w)m.style.width=opts.w+'px';placeMenu(at,opts);if(opts.onOpen)opts.onOpen(m);
@@ -35,7 +34,7 @@ function pickMenu(at,getItems,opts){opts=opts||{};const html='<div style="paddin
 
 /* ---------- janelas ---------- */
 let dlgOpts=null;
-function closeDialog(){const o=$('#modal-root .ov');if(!o||o.classList.contains('bye'))return;const f=dlgOpts&&dlgOpts.onClose;dlgOpts=null;o.classList.add('bye');setTimeout(()=>o.remove(),150);if(f)f()}
+function closeDialog(){const o=$('#modal-root .ov');if(!o||o.classList.contains('bye'))return;const f=dlgOpts&&dlgOpts.onClose;dlgOpts=null;o.classList.add('bye');setTimeout(()=>o.remove(),200);if(f)f()}
 function dialog(o){$('#modal-root').innerHTML='';closeMenu();dlgOpts=o;const foot=o.foot||[];
  $('#modal-root').innerHTML='<div class="ov"><div class="dl'+(o.lg?' lg':'')+' '+(o.cls||'')+'" role="dialog" aria-modal="true" aria-label="'+esc(o.title||'')+'">'+
   (o.raw||'<header><h2>'+esc(o.title)+'</h2><button class="ib" data-a="dlg-close" aria-label="Fechar">'+icon('x')+'</button></header><div class="bd">'+o.body+'</div>'+
