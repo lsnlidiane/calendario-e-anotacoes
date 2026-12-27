@@ -48,6 +48,8 @@ export function createHandler(env, fetcher) {
     let b = {}; try { b = await req.json(); } catch { /* sem corpo */ }
     try {
       if (b.id) { const id = parseInt(b.id, 10), k = b.kind === "serie" ? "serie" : "filme"; if (!(id > 0)) return send(400, { error: "id" }); return send(200, { item: await once(k + id, 6e5, () => details(id, k)) }); }
+      // Itens guardados antes do TMDB: acha pelo código do IMDb.
+      if (b.imdb) { const c = String(b.imdb); if (!/^tt\d{6,10}$/.test(c)) return send(400, { error: "id" }); const f = await once("f" + c, 36e5, () => tmdb("/find/" + c, { external_source: "imdb_id" })), t = f.tv_results?.[0], m = f.movie_results?.[0], x = b.kind === "serie" ? t || m : m || t; if (!x) return send(200, { item: null }); const k = x === t ? "serie" : "filme"; return send(200, { item: await once(k + x.id, 6e5, () => details(x.id, k)) }); }
       if (b.alta) return send(200, { list: await once("alta", 36e5, async () => ((await tmdb("/trending/all/week")).results || []).map((x) => item(x)).filter((x) => x && x.cover).slice(0, 18)) });
       const q = String(b.q || ""); return send(200, { list: await once("q:" + q.toLowerCase().trim(), 6e5, () => search(q)) });
     } catch (e) { return send(200, { error: e?.message === "chave" ? "chave" : "tmdb" }); }
