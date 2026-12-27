@@ -1,8 +1,8 @@
 /* LiDesigner — Mapa: tudo que está ligado, com filtros, e o mapa pequeno dentro de cada página, tema e categoria.
    Os nomes têm tamanho fixo na tela e nunca são desenhados um em cima do outro: quando falta espaço, aparece primeiro o que tem mais ligações. */
 const Mapa=(()=>{
-const KD={page:['Páginas','Página','#5f7fa8','mapPages',1],theme:['Temas','Tema','#c14c8a','mapThemes',1],base:['Categorias','Categoria','#2f6fd0','mapBases',1],book:['Livros','Livro','#c27a1a','mapBooks',1],show:['Filmes e séries','Filme ou série','#7a5bc7','mapShows',1],task:['Tarefas','Tarefa','#3f8a63','mapTasks',0],event:['Eventos','Evento','#d1602b','mapEvents',0]};
-const DK={page:'#8fadd3',theme:'#e07fb2',base:'#6ea2ee',book:'#e0a24c',show:'#a68be6',task:'#6fb893',event:'#ec8d5c'};
+const KD={page:['Páginas','Página','#5f7fa8','mapPages',1],theme:['Temas','Tema','#c14c8a','mapThemes',1],base:['Categorias','Categoria','#2f6fd0','mapBases',1],book:['Livros','Livro','#c27a1a','mapBooks',1],show:['Filmes e séries','Filme ou série','#7a5bc7','mapShows',1],task:['Tarefas','Tarefa','#3f8a63','mapTasks',0],event:['Eventos','Evento','#d1602b','mapEvents',0],board:['Quadros','Quadro','#8f6f3e','mapBoards',1]};
+const DK={page:'#8fadd3',theme:'#e07fb2',base:'#6ea2ee',book:'#e0a24c',show:'#a68be6',task:'#6fb893',event:'#ec8d5c',board:'#c9a873'};
 const dark=()=>document.documentElement.dataset.theme==='dark',colr=k=>(dark()?DK:{})[k]||KD[k][2];
 const css=k=>getComputedStyle(document.documentElement).getPropertyValue(k).trim();
 const cfg=()=>S.settings.graph||{},on=k=>{const v=cfg()[KD[k][3]];return v==null?!!KD[k][4]:!!v},set=o=>{S.settings.graph=Object.assign({},S.settings.graph,o);S.settings.updatedAt=NOW();save()};
@@ -17,7 +17,7 @@ function all(){const k=[S.items.length,S.tasks.length,S.events.length,(S.books||
  d.edges.forEach(([a,b])=>{const x=ix.get(String(a)),y=ix.get(String(b));if(x&&y&&x!==y){x.nb.add(y);y.nb.add(x)}});gk=k;gc={ix,at:Date.now()};return gc}
 const nodeOf=id=>all().ix.get(String(id));
 const themeId=t=>{const n=normTxt(t);for(const x of all().ix.values())if(x.kind==='theme'&&normTxt(x.theme)===n)return x.id;return ''};
-function open(n){if(n.kind==='base')go('bases',n.refId);else if(n.kind==='theme')go('tema',n.theme);else if(n.kind==='task')taskForm(taskById(n.refId));else if(n.kind==='event')eventForm(eventById(n.refId));else openPage(n.id)}
+function open(n){if(n.kind==='base')go('bases',n.refId);else if(n.kind==='theme')go('tema',n.theme);else if(n.kind==='task')taskForm(taskById(n.refId));else if(n.kind==='event')eventForm(eventById(n.refId));else if(n.kind==='board')A.board(null,null,{id:n.refId});else openPage(n.id)}
 const deg=n=>n.nb.size,ord=Object.keys(KD);
 /* como dois itens se ligam, em palavras */
 function how(a,b){if(b.kind==='theme')return 'Tema';if(b.kind==='base')return 'Categoria';if(a.kind==='theme'||a.kind==='base')return KD[b.kind][1];if(a.kind==='page'&&b.kind==='page'){const x=itemById(a.id),y=itemById(b.id);if(x&&y){if(same(y.parentId,x.id))return 'Subpágina';if(same(x.parentId,y.id))return 'Página acima';return backlinks(x).some(z=>same(z.id,y.id))?'Cita esta página':'Citada aqui'}}return KD[b.kind][1]}

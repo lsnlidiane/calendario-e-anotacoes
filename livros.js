@@ -2,7 +2,7 @@
    Os livros ficam em S.books, na conta. Apagar manda para a Lixeira. */
 const Livros=(()=>{
 Object.assign(ICON_PATHS,{headphones:'M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3',tablet:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'});
-const V='20261228-juntos';
+const V='20261228-quadros';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));
@@ -173,8 +173,8 @@ function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Livro n
   (APPS[b.fmt]?'<div class="lvtg lvap">'+APPS[b.fmt].map(a=>'<button type="button" class="agc'+(b.app===a?' on':'')+'" data-ap="'+esc(a)+'">'+esc(a)+'</button>').join('')+'<input id="lap" class="lvapo" maxlength="40" placeholder="Outro app" value="'+esc(APPS[b.fmt].includes(b.app)?'':b.app||'')+'"></div>':'')+
   (isAud(b)?'<div class="f2">'+(b.st==='lendo'||b.st==='abandonei'?fd('Ouvi até','<input id="lam" inputmode="numeric" placeholder="2:15" value="'+hm(b.min)+'">'):'')+fd('Duração','<input id="lad" inputmode="numeric" placeholder="8:30" value="'+hm(b.mins)+'">')+'</div>'+(pct(b)?'<span class="lvb" style="margin:-4px 0 14px"><i style="width:'+pct(b)+'%"></i></span>':'')+'<p class="small mut lvdh">Horas e minutos, como 8:30. Para a meta, conta como '+(b.pagesEq||!(+b.pages>0)?'1 página a cada 1,5 minuto':'as páginas do livro')+'.</p>':'')+
   (!isAud(b)&&(b.st==='lendo'||b.st==='abandonei')?'<div class="f2">'+fd('Parei na página','<input id="lp" type="number" inputmode="numeric" min="0" value="'+(b.page||'')+'">')+fd('Total de páginas','<input id="lt" type="number" inputmode="numeric" min="1" value="'+(b.pages||'')+'">')+'</div>'+(pct(b)?'<span class="lvb" style="margin:-4px 0 14px"><i style="width:'+pct(b)+'%"></i></span>':'')+pagerH('lp',b.pages,0):'')+
-  (b.st!=='quero'?'<div class="f2">'+fd('Comecei','<input id="ls" type="date" value="'+esc(b.start||'')+'">')+(b.st==='lendo'?'':fd(b.st==='lido'?'Terminei':'Parei','<input id="le" type="date" value="'+esc(b.end||'')+'">'))+'</div>'+(b.st==='lido'&&!b.end?'<p class="small mut" style="margin:-6px 0 12px">Com a data em que terminou, ele conta na meta do ano.</p>':''):'')+
-  (b.st!=='lido'&&b.st!=='abandonei'?fd('Quero terminar até','<input id="ldu" type="date" value="'+esc(b.due||'')+'">')+'<p class="small mut lvdh" id="ldh">'+dueTxt(b)+'</p>':'')+
+  (b.st!=='quero'?'<div class="f2">'+fd('Comecei','<input id="ls" type="date" value="'+esc(b.start||'')+'">')+(b.st==='lendo'?fd('Quero terminar até','<input id="ldu" type="date" value="'+esc(b.due||'')+'">'):fd(b.st==='lido'?'Terminei':'Parei','<input id="le" type="date" value="'+esc(b.end||'')+'">'))+'</div>'+(b.st==='lendo'?'<p class="small mut lvdh" id="ldh">'+dueTxt(b)+'</p>':'')+(b.st==='lido'&&!b.end?'<p class="small mut" style="margin:-6px 0 12px">Com a data em que terminou, ele conta na meta do ano.</p>':''):'')+
+  (b.st==='quero'?fd('Quero terminar até','<input id="ldu" type="date" value="'+esc(b.due||'')+'">')+'<p class="small mut lvdh" id="ldh">'+dueTxt(b)+'</p>':'')+
   linkField('lk',b.link,'Cole o link do livro')+shops(b)+
   themeField(b.tags)+
   fd('Suas anotações','<textarea id="ln" placeholder="O que achou, trechos, ideias." style="min-height:110px">'+esc(b.notes||'')+'</textarea>')+

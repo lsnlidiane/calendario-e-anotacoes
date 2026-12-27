@@ -583,6 +583,9 @@ function graphData(){
  liveEvents().forEach(ev=>{const id='event:'+ev.id;nodes.push({id,label:ev.title||'Evento',kind:'event',refId:ev.id});seen.add(id);
   if(ev.calendarId&&seen.has('cal:'+ev.calendarId))edges.push([id,'cal:'+ev.calendarId]);
   if(ev.sourceItemId&&seen.has(ev.sourceItemId))edges.push([ev.sourceItemId,id])});
+/* quadros: ligados às páginas que citam e às páginas onde estão */
+ liveBoards().forEach(bd=>{const id='board:'+bd.id;nodes.push({id,label:bd.name||'Quadro',kind:'board',refId:bd.id});seen.add(id)});
+ liveItems().forEach(it=>{(it.blocks||[]).forEach(b=>{if(b.type==='quadro'&&b.refId&&seen.has('board:'+b.refId))edges.push([it.id,'board:'+b.refId])});boardMentions(it).forEach(bd=>edges.push(['board:'+bd.id,it.id]))});
  liveBoards().forEach(bd=>{(bd.elements||[]).forEach(e=>{if(e.kind==='cartao'&&e.refId&&seen.has(e.refId)){
   (bd.elements||[]).filter(x=>x.kind==='seta'&&(x.fromId===e.id||x.toId===e.id)).forEach(a=>{
    const other=bd.elements.find(x=>x.id===(a.fromId===e.id?a.toId:a.fromId));
@@ -666,6 +669,9 @@ function optionColor(p,v){const o=itemOptions(p).find(x=>x.value===v);return pas
 const isTitleProp=p=>p.type==='title'||['title','titulo','nome'].includes(String(p.key).toLowerCase());
 
 /* Quem aponta para esta página: menções, relações e links */
+/* quadros que citam a página: cartão da página no quadro, ou o nome dela num adesivo como [[Nome]] ou @Nome */
+function boardMentions(it){if(!it)return[];const t=String(it.title||'').trim(),lt=normTxt(t),id=String(it.id),re=t.length>=2?new RegExp('(?:\\[\\[\\s*'+lt.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*\\]\\]|@'+lt.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\p{N}]))','u'):null;
+ return liveBoards().filter(bd=>(bd.elements||[]).some(e=>e.kind==='cartao'&&!['task','event'].includes(e.refKind)&&same(e.refId,id)||re&&e.text&&re.test(normTxt(plainText(String(e.text))))))}
 function backlinks(it){const title=(it.title||'').trim().toLowerCase(),id=String(it.id);
  const rel=new Set(S.relations.filter(r=>same(r.toItemId,id)).map(r=>String(r.fromItemId)));
  return liveItems().filter(o=>{if(same(o.id,id)||same(o.parentId,id))return false;if(rel.has(String(o.id)))return true;

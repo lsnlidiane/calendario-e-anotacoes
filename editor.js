@@ -85,7 +85,7 @@ function coverBg(c){if(!c)return '';if(String(c).startsWith('url:'))return "back
 VIEWS.pagina=()=>{const it=page();if(!it)return '<div class="pad">'+empty('page','Página não encontrada','Ela pode ter sido apagada ou ainda está sincronizando.')+'</div>';
  if(isDeleted(it))return '<div class="pad">'+empty('trash','Esta página está na lixeira','','<button class="btn pri" data-a="restore" data-k="item" data-id="'+esc(it.id)+'">Restaurar</button>')+'</div>';
  if(!it.blocks.length){it.blocks.push({id:uid(),type:'text',text:it.body||''});it.body=''}
- const subs=liveItems().filter(x=>same(x.parentId,it.id)&&!it.blocks.some(b=>same(b.refId,x.id)||(b.pageIds||[]).some(y=>same(y,x.id)))).sort(byTitle),lg=Mapa.box(it.id),sets=S.reviews.sets.filter(s=>same(s.itemId,it.id)),oth=Liga.rest(it);
+ const subs=liveItems().filter(x=>same(x.parentId,it.id)&&!it.blocks.some(b=>same(b.refId,x.id)||(b.pageIds||[]).some(y=>same(y,x.id)))).sort(byTitle),lg=Mapa.box(it.id),sets=S.reviews.sets.filter(s=>same(s.itemId,it.id)),oth=Liga.rest(it),qb=boardMentions(it).filter(bd=>!it.blocks.some(b=>b.type==='quadro'&&same(b.refId,bd.id))),qh=qb.map(bd=>'<button class="live qbm" data-a="board" data-id="'+esc(bd.id)+'"><h4>'+icon('board')+esc(bd.name||'Quadro')+'</h4><div class="bprev" style="border-radius:10px">'+boardPreview(bd)+'</div></button>').join('');
  const det=(t,l,h,o)=>l?'<details'+(OPEN.get('d:'+t,!!o)?' open':'')+' data-det="'+t+'"><summary>'+t+' · '+l+'</summary>'+h+'</details>':'';
  return (it.cover?'<div class="cover" style="'+coverBg(it.cover)+'"><div class="cvt"><button class="btn sm" data-a="cover" data-id="'+esc(it.id)+'">Trocar capa</button></div></div>':'')+
  '<article class="doc'+(/wide|larga/.test(it.width||'')?' wide':'')+(it.smallText?' sm':'')+'">'+(it.icon?'<button class="dicon" data-a="icon" data-id="'+esc(it.id)+'" aria-label="Trocar ícone">'+pageIcon(it.icon)+'</button>':'')+
@@ -93,7 +93,7 @@ VIEWS.pagina=()=>{const it=page();if(!it)return '<div class="pad">'+empty('page'
  '<h1 id="title" contenteditable="true" spellcheck="true" aria-label="Título">'+esc(it.title)+'</h1>'+propsHtml(it)+
  '<div id="blocks" class="'+(it.blocks.length===1?'only':'')+'">'+it.blocks.map((b,i)=>blkHtml(it,b,i)).join('')+'</div><div class="tail" data-a="tail"></div>'+
  (normTxt(it.title)==='estudos'?studyHub():'')+
- (subs.length||lg||sets.length||oth.n?'<div class="foot">'+det('Tarefas e eventos',oth.n,oth.h,1)+det('Subpáginas',subs.length,subs.map(noteRow).join(''))+det('Revisões',sets.length,sets.map(setRow).join(''),1)+lg+'</div>':'')+'</article>'};
+ (subs.length||lg||sets.length||oth.n||qb.length?'<div class="foot">'+det('Tarefas e eventos',oth.n,oth.h,1)+det('Nos quadros',qb.length,'<div class="qbl">'+qh+'</div>',1)+det('Subpáginas',subs.length,subs.map(noteRow).join(''))+det('Revisões',sets.length,sets.map(setRow).join(''),1)+lg+'</div>':'')+'</article>'};
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.det&&OPEN.get('d:'+d.dataset.det,d.dataset.det==='Revisões')!==d.open)OPEN.flip('d:'+d.dataset.det,d.dataset.det==='Revisões')},true);
 AFTER.pagina=m=>colHandles(m);
 A['kid-new']=(el,e,d)=>{const b=baseById(d.base);if(b)fromTemplate(b,(b.templates||[]).find(t=>normTxt(t.name)===normTxt(d.m))||{})};
