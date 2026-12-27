@@ -413,3 +413,5 @@ input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--acc
 .fmst{display:flex;align-items:center;gap:6px;background:var(--bg3);border-radius:11px;padding:4px 6px 4px 12px;margin-bottom:12px}.fmst span{flex:1;font-size:14px}.fmst .num{min-width:24px;text-align:center}.fmst .ib b{font-size:19px;font-weight:500}
 .thf{display:flex;flex-wrap:wrap;gap:7px}.thc{display:inline-flex;align-items:center;min-height:36px;border-radius:10px;background:var(--accbg);color:var(--acc);font-size:14px;font-weight:550}.thc button{min-height:36px;padding:0 4px 0 11px;color:inherit}.thc button+button{padding:0 9px 0 4px}.thc svg{width:14px;height:14px;display:block}.thc.add{background:var(--bg3);color:var(--tx2);padding:0 12px;gap:6px}
 .thi{width:30px;height:44px;object-fit:cover;border-radius:5px;flex:none;margin-right:2px}
+
+.tmlogo{display:block;height:12px;width:auto;margin:0 0 8px}
