@@ -234,4 +234,4 @@ Object.assign(A,{'fc-sex':(el,e,d)=>{UI.fname=$('#fcn').value;UI.fsex=d.v;render
 /* atualiza medidores e saldo sem reiniciar a animação */
 function softCare(){const p=pet(),x=document.createElement('div');x.innerHTML=careHtml(p);const n=$('.fpn');if(tab==='cuidar'&&n){const seg=n.querySelector('.ftb');[...n.children].forEach(c=>c!==seg&&c.remove());n.append(...x.childNodes)}const c=$('.fcn b');if(c)c.textContent=p.coins||0}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)arm()});setTimeout(arm,1200);
-return{homeCard,scan,pet,T,answer,finish,cat,scene,stg}})();
+return{homeCard,scan,pet,T,answer,finish,cat,scene,stg,earn:(p,c,x)=>{earn(p,c,x);keep(p)}}})();
