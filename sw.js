@@ -8,7 +8,7 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261227-mapa2';
+var VERSION = '20261227-mapa3';
 var CACHE = 'lidesigner-shell-' + VERSION;
 var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './liga.js', './fin.js', './cofre.js', './news.js', './livros.js', './filmes.js', './mapa.js', './foco.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg', './ronronado.mp3', './gato-comer.mp3', './gato-comer2.mp3', './gato-beber.mp3', './gato-brincar.mp3', './gato-brincar2.mp3'];
 
