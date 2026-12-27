@@ -1,9 +1,0 @@
-<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>LiDesigner: comandos</title>
-<body style="font:16px system-ui;max-width:700px;margin:30px auto;padding:0 16px"><h1>Comandos do conector</h1><p id="who">Conferindo o login…</p><label for="t">Comandos</label><textarea id="t" style="width:100%;height:220px"></textarea><p><button id="go">Enviar</button></p><pre id="o" style="white-space:pre-wrap"></pre>
-<script src="config.js"></script><script src="supabase.js"></script><script>
-/* temporária: manda ao conector os mesmos comandos que o Claude mandaria, com o login de quem está no app */
-const C=window.APP_CONFIG||window.CONFIG||window.CFG||{},$=s=>document.getElementById(s),sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY);
-sb.auth.getSession().then(r=>{$('who').textContent=r.data.session?'Login conferido.':'Entre no app primeiro.'});
-$('go').onclick=async()=>{const say=x=>$('o').textContent+=x+'\n';$('o').textContent='';try{const [a,...b]=$('t').value.split('\n\n');let j=b.join('\n\n');a.split('\n').forEach(l=>{const i=l.indexOf('=');if(i>0)j=j.split('$'+l.slice(0,i)+'$').join(l.slice(i+1))});const steps=JSON.parse(j);
-for(const [name,args] of steps){const s=(await sb.auth.getSession()).data.session;if(!s)return say('Sem login.');const r=await fetch(C.SUPABASE_URL+'/functions/v1/mcp',{method:'POST',headers:{Authorization:'Bearer '+s.access_token,'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})}),k=await r.json(),x=k.result;say((x&&!x.isError?'ok ':'ERRO ')+name+' '+(x?x.content[0].text:JSON.stringify(k)).slice(0,name.startsWith('listar')?12000:300));if(!x||x.isError)return say('Parei aqui.')}say('Terminou.')}catch(e){say('ERRO '+e.message)}};
-</script></body></html>
