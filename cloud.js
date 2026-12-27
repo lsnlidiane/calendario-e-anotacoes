@@ -1331,6 +1331,8 @@
       if (!hits.length || !Array.isArray(st[key])) return;
       st[key].forEach(function (row) {
         var matches = hits.filter(function (c) {
+          /* mesmo nome não basta: com os dois ids do Google, só o mesmo item */
+          if (c.operation === 'delete' && row.googleId && c.googleId && row.googleId !== c.googleId) return false;
           return (String(row.id) === String(c.localId) ||
             (c.clientMutationId && row._clientMutationId === c.clientMutationId) ||
             (c.operation === 'delete' && row.googleId && c.googleId &&
@@ -2728,7 +2730,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261227-semana1'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261227-apagar1'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

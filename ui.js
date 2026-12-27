@@ -173,7 +173,39 @@ A.tpl=(el,e,d)=>{const it=newItem(Object.assign(fromTpl(TEMPLATES.find(t=>t.id==
 function trashIt(coll,x,label){const at=NOW(),before=x.updatedAt;x.deletedAt=at;x.updatedAt=at;save();const here=coll==='item'&&UI.view==='pagina'&&same(UI.pageId,x.id)||coll==='board'&&UI.view==='quadro';
  if(here)go(coll==='board'?'quadros':x.parentId&&itemById(x.parentId)?'pagina':'inicio',x.parentId||undefined,{replace:true});else render();
  toast(label+' na lixeira',()=>{const y={item:itemById,task:taskById,event:eventById,board:boardById,inbox:id=>S.inbox.find(i=>same(i.id,id)),book:id=>S.books.find(i=>same(i.id,id))}[coll](x.id);if(y)restore(coll,y);render()})}
-function restore(coll,x){x.deletedAt=null;touch(x);if((coll==='task'||coll==='event')&&x._googleDeleteConfirmedAt){delete x.googleId;delete x._googleHash;delete x._googleDeleteConfirmedAt;x.source='local';markLocalCreate(x)}save()}
+/* ---------- apagar evento ou tarefa: vai para o Google também; se repete, pergunta ---------- */
+/* o que aparece como um compromisso só (cópia importada, duplicata igual) sai junto, senão a cópia ressurgia */
+const twins=x=>liveEvents().filter(e=>e.id!==x.id&&dedupeEventsForDisplay([x,e]).length===1);
+const noWrite=x=>(S.calendars.find(c=>same(c.id,x.calendarId))||{}).writable===false;
+const later=f=>setTimeout(f,180);
+function trashRows(coll,l,msg){const at=NOW();l.forEach(x=>{x.deletedAt=at;x.updatedAt=at});save();gsync();render();const ids=l.map(x=>x.id);
+ toast(msg,()=>{ids.forEach(i=>{const y=coll==='task'?taskById(i):eventById(i);if(y)restore(coll,y)});gsync();render()})}
+function askDel(title,text,one,all,go1,go2){const w=$('#toast');if(w)w.classList.remove('on');dialog({title,body:'<p class="mut" style="margin-bottom:14px">'+text+'</p><div class="dlo"><button type="button" class="btn" data-v="1">'+one+'</button><button type="button" class="btn dan" data-v="2">'+all+'</button></div>',foot:[{t:'Cancelar'}],onOpen:o=>o.querySelectorAll('.dlo [data-v]').forEach(b=>b.onclick=()=>{closeDialog();later(b.dataset.v==='1'?go1:go2)})})}
+/* repetição pelo intervalo entre as datas: serve para recriar uma série tirada da lixeira */
+function guessRec(l){const d=[...new Set(l.map(e=>String(e.startAt).slice(0,10)))].sort(),g=d.slice(1).map((x,i)=>dayDiff(parseDate(d[i]+'T00:00'),parseDate(x+'T00:00')));if(!g.length)return null;if(g.every(x=>x===1))return 'daily';if(g.every(x=>x%7===0)&&g.includes(7))return 'weekly';if(d.every(x=>x.slice(8)===d[0].slice(8))&&g.some(x=>x<32))return 'monthly';return null}
+function delSeries(R){const at=NOW(),l=liveEvents().filter(e=>e.recurringEventId===R).sort((a,b)=>String(a.startAt).localeCompare(String(b.startAt)));if(!l.length)return;
+ const f=l.find(e=>String(e.startAt).slice(0,10)>=todayStr())||l[l.length-1],m=Object.assign(JSON.parse(JSON.stringify(f)),{id:'serie-'+R,googleId:R,recurringEventId:null,recurrence:guessRec(l),deletedAt:at,updatedAt:at,_series:l.length});
+ ['_googleHash','_googleDeleteConfirmedAt','_clientMutationId','_origin','_googleSentAt'].forEach(k=>delete m[k]);
+ /* um pedido só ao Google apaga a série; as repetições daqui já saem como resolvidas */
+ l.forEach(e=>{twins(e).filter(t=>!t.googleId).forEach(t=>{t.deletedAt=at;t.updatedAt=at;t._hide=1});Object.assign(e,{deletedAt:at,updatedAt:at,_hide:1,_googleDeleteConfirmedAt:Date.now(),_googleUpload:'deleted'})});
+ S.events=S.events.filter(e=>e.id!==m.id);S.events.push(m);save();gsync();render();toast('Todas as repetições foram apagadas')}
+function delEvent(x,k){if(!x)return;const day=String(k||'').split('|').pop(),rec=typeof x.recurrence==='string'?x.recurrence:(x.recurrence&&x.recurrence.freq)||'';
+ if(noWrite(x))return later(()=>ask('Agenda só para leitura','O Google não deixa apagar eventos da agenda “'+((S.calendars.find(c=>same(c.id,x.calendarId))||{}).name||'')+'”. Posso só tirar este do LiDesigner.','Tirar daqui',()=>{const e=eventById(x.id),at=NOW();if(!e)return;[e,...twins(e)].forEach(y=>Object.assign(y,{deletedAt:at,updatedAt:at},y.googleId&&noWrite(y)?{_googleDeleteConfirmedAt:Date.now(),_googleUpload:'deleted'}:{}));save();gsync();render()}));
+ const one=()=>{const e=eventById(x.id);if(e)trashRows('event',[e,...twins(e)],'Evento apagado')};
+ if(x.recurringEventId)return later(()=>askDel('Este evento se repete','Quer apagar só o de '+esc(fmtDate(String(x.startAt).slice(0,10)))+' ou todos? A escolha vale no Google Agenda também.','Só este','Todos, inclusive os que já passaram',one,()=>delSeries(x.recurringEventId)));
+ if(rec&&rec!=='none')return later(()=>{if(x.googleId||x._googleUpload==='pending'||x._googleUpload==='sending')return ask('Este evento se repete','Ele ainda está indo para o Google. Dá para apagar todas as repetições agora, ou esperar um minuto para apagar só uma.','Apagar todas',one);
+  if(!/^\d{4}-/.test(day))return ask('Este evento se repete','Apagar todas as repetições? Para apagar só uma, abra pelo calendário, no dia dela.','Apagar todas',one);
+  askDel('Este evento se repete','Quer apagar só o de '+esc(fmtDate(day))+' ou todos?','Só este','Todos, inclusive os que já passaram',()=>{const e=eventById(x.id);if(!e)return;e.exdates=[...new Set([...(e.exdates||[]),day])];touch(e);evMark(e.id+'|'+day,'concluido');render();toast('Evento apagado',()=>{const y=eventById(x.id);y.exdates=(y.exdates||[]).filter(d=>d!==day);touch(y);evMark(y.id+'|'+day,'');render()})},one)});
+ one()}
+/* o Google Tarefas não conta para outros apps quais se repetem: vale o mesmo nome, na mesma lista, em outra data */
+function delTask(x){if(!x)return;const n=normTxt(x.title).trim(),l=x.due&&n?liveTasks().filter(t=>t.id!==x.id&&t.due&&t.status!=='completed'&&same(t.listId,x.listId)&&!t.parentId===!x.parentId&&normTxt(t.title).trim()===n&&String(t.due).slice(0,10)!==String(x.due).slice(0,10)):[];
+ const one=()=>{const t=taskById(x.id);if(t)trashRows('task',[t],'Tarefa apagada')};
+ if(!l.length)return one();later(()=>askDel('Esta tarefa se repete','Achei mais '+l.length+(l.length>1?' tarefas abertas':' tarefa aberta')+' com o nome “'+esc(x.title)+'”, em '+(l.length>1?'outras datas':'outra data')+'. O que quer apagar?','Só esta','Todas ('+(l.length+1)+')',one,()=>trashRows('task',[x.id,...l.map(t=>t.id)].map(taskById).filter(Boolean),(l.length+1)+' tarefas apagadas')))}
+function restoreSeries(x){const R=x.googleId,l=S.events.filter(e=>e.recurringEventId===R&&e.deletedAt&&e._hide);
+ if(!x._googleDeleteConfirmedAt){l.forEach(e=>{e.deletedAt=null;delete e._hide;delete e._googleDeleteConfirmedAt;e._googleUpload='uploaded';touch(e)});x._googleDeleteConfirmedAt=Date.now();x._hide=1;save();gsync();return}
+ const n=Object.assign(JSON.parse(JSON.stringify(x)),{id:uid(),deletedAt:null,source:'local',createdAt:NOW()});['googleId','_googleHash','_googleDeleteConfirmedAt','_googleUpload','_series','googleRecurrence','_googleUpdatedAt','_clientMutationId'].forEach(k=>delete n[k]);touch(n);S.events.push(markLocalCreate(n));x._hide=1;save();gsync();
+ toast(n.recurrence?'Série recriada a partir de '+fmtDate(String(n.startAt).slice(0,10)):'Voltou só um evento: abra e escolha a repetição de novo')}
+function restore(coll,x){if(x._series)return restoreSeries(x);x.deletedAt=null;touch(x);if((coll==='task'||coll==='event')&&x._googleDeleteConfirmedAt){delete x.googleId;delete x._googleHash;delete x._googleDeleteConfirmedAt;x.source='local';markLocalCreate(x)}save()}
 function gsync(){if(window.GoogleAPI)try{GoogleAPI.syncNow({fromSave:true}).catch(()=>{})}catch(e){}}
 function capture(){dialog({title:'Captura rápida',body:'<textarea id="cap" autofocus placeholder="Escreva e organize depois. Use @tema se quiser." style="min-height:120px"></textarea>',foot:[{t:'Cancelar'},{t:'Guardar',cls:'pri',run:()=>addCapture($('#cap').value)}]})}
 function addCapture(text){text=String(text||'').trim();if(!text)return false;S.inbox.push({id:uid(),text,tags:extractTags(text),createdAt:NOW(),updatedAt:NOW(),deletedAt:null});save();render();toast('Guardado na caixa de entrada')}
@@ -220,3 +252,5 @@ function exportJson(){download(JSON.stringify(Object.assign({},S,{exportedAt:NOW
 function importJson(file){file.text().then(txt=>{const d=JSON.parse(txt);if(!d||!Array.isArray(d.items))throw 0;const fin=d.finance;delete d.finance;
   ['tasks','events'].forEach(k=>(d[k]||[]).forEach(x=>{if(!x.googleId){x._origin='import';x._googleUpload='blocked-import';delete x._clientMutationId}}));
   ask('Importar backup','O conteúdo atual será trocado pelo do arquivo. Uma cópia do que existe hoje fica guardada em Configurações.','Importar',()=>{Backups.daily('antes-de-importar-'+Date.now()).then(()=>{S=normalize(d);S._importedAt=Date.now();S._googleSyncPausedUntil=Date.now()+30000;saveNow('import');if(fin&&window.Fin)Fin.merge(fin);go('inicio');render();toast('Backup importado')})})}).catch(()=>toast('Não consegui ler esse arquivo.'))}
+/* repetições de séries já apagadas no Google: saem do arquivo depois de 2 dias */
+setTimeout(function sweepHidden(){try{if(typeof ready!=='undefined'&&!ready)return setTimeout(sweepHidden,30000);const lim=Date.now()-2*864e5,open=new Set(S.events.filter(e=>e._series&&e.deletedAt&&!e._googleDeleteConfirmedAt).map(e=>e.googleId)),n=S.events.length;S.events=S.events.filter(e=>!(e._hide&&e.deletedAt&&+e._googleDeleteConfirmedAt<lim&&!open.has(e.recurringEventId)));if(S.events.length!==n)save()}catch(e){}},25000);

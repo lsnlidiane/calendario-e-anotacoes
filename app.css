@@ -280,3 +280,10 @@ body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!importa
 .lvd{margin-bottom:14px}.lvd summary{cursor:pointer;font-weight:550;font-size:14px;padding:6px 0}.lvd p{color:var(--tx2);font-size:14px;line-height:1.55}
 .lvv{position:relative;border-radius:14px;overflow:hidden;background:#111;aspect-ratio:4/3;margin-bottom:12px}.lvv video{width:100%;height:100%;object-fit:cover;display:block}.lvv i{position:absolute;inset:26% 12%;border:2px solid #fff;border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.35)}
 @media(max-width:760px){.lvgd{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 12px}.lvt b{font-size:13px}.lvt .lvc>span{font-size:12px;padding:9px}.lvst{grid-template-columns:1fr 1fr}.lvst button{min-height:46px}}
+/* logo dos bancos */
+.ci.bk{position:relative;overflow:hidden;background:#fff;box-shadow:0 0 0 1px var(--bd);color:transparent}.ci.bk img{position:absolute;inset:0;width:100%;height:100%;padding:3px;object-fit:contain;background:#fff;border-radius:inherit}
+.bkm{width:15px;height:15px;border-radius:4px;object-fit:contain;background:#fff;vertical-align:-3px;margin-right:4px;display:inline-block}
+/* check dos eventos: na cor da agenda */
+.ck.evc{border-color:color-mix(in srgb,var(--c) 65%,var(--bd2))}.ck.evc.on{background:var(--c);border-color:var(--c);color:#fff}.dot.evd{display:inline-block;width:8px;height:8px;margin-right:7px;vertical-align:1px}
+.kt .ck.evc svg{width:13px;height:13px;margin:0;color:inherit}.kd.pa{opacity:.62}.ev.dn{opacity:.55;text-decoration:line-through}
+.dlo{display:grid;gap:10px}.dlo .btn{min-height:48px;justify-content:center;white-space:normal}

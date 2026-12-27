@@ -234,7 +234,7 @@ function liveTasks(){return S.tasks.filter(t=>!isDeleted(t))}
 function liveEvents(){return S.events.filter(e=>!isDeleted(e))}
 function liveBoards(){return S.boards.filter(b=>!isDeleted(b))}
 function liveInbox(){return (S.inbox||[]).filter(i=>!isDeleted(i))}
-function trashCount(){return S.items.filter(isDeleted).length+S.tasks.filter(isDeleted).length+S.events.filter(isDeleted).length+S.boards.filter(isDeleted).length+(S.inbox||[]).filter(isDeleted).length+(S.books||[]).filter(isDeleted).length}
+function trashCount(){return S.items.filter(isDeleted).length+S.tasks.filter(x=>isDeleted(x)&&!x._hide).length+S.events.filter(x=>isDeleted(x)&&!x._hide).length+S.boards.filter(isDeleted).length+(S.inbox||[]).filter(isDeleted).length+(S.books||[]).filter(isDeleted).length}
 function materiaBase(){return S.bases.find(b=>normTxt(b.name)==='materias')||null}
 function materiaItems(){const b=materiaBase();return b?liveItems().filter(i=>String(i.baseId)===String(b.id)&&(i.title||'').trim().length>=4):[]}
 function materiaFromIds(ids){const mb=materiaBase();if(!mb)return null;for(const id of(ids||[])){const it=itemById(id);if(it&&!isDeleted(it)&&String(it.baseId)===String(mb.id))return it}return null}
@@ -465,7 +465,7 @@ function occurrences(ev,from,to){
  const start=parseDate(String(ev.startAt||'').length<=10?String(ev.startAt||'')+'T00:00':ev.startAt);if(!start)return[];
  let end=parseDate(ev.endAt)||start;if(end<start)end=start;
  const dur=end-start,rec=typeof ev.recurrence==='string'?ev.recurrence:(ev.recurrence&&ev.recurrence.freq)||null;
- const out=[];const push=s=>{const e=new Date(s.getTime()+dur);if(e>=from&&s<to)out.push({s,e})};
+ const out=[],skip=ev.exdates||[];const push=s=>{const e=new Date(s.getTime()+dur);if(!(skip.length&&skip.includes(todayStr(s)))&&e>=from&&s<to)out.push({s,e})};
  const step={daily:1,diaria:1,weekly:7,semanal:7}[rec];
  if(step){let k=Math.max(0,Math.floor((from-dur-start)/864e5/step)-1),g=0;for(;g++<430;k++){const s=addDays(start,k*step);if(s>=to)break;push(s)}}
  else if(rec==='monthly'||rec==='mensal'||rec==='yearly'){const y=rec==='yearly'?12:1;

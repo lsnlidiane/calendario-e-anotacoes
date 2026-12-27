@@ -902,6 +902,10 @@ function applyCompletedToState(state, completed) {
     const rows = Array.isArray(state[key]) ? state[key] : [];
     for (const row of rows) {
       const matches = items.filter((c) =>
+        // Exclusão com os dois ids do Google só confirma o MESMO item. Nome
+        // igual ou id local reaproveitado dava por apagado o que seguia lá.
+        !(c.operation === "delete" && row.googleId && c.googleId &&
+          row.googleId !== c.googleId) &&
         (String(row.id) === String(c.localId) ||
          (c.clientMutationId && row._clientMutationId === c.clientMutationId) ||
          (c.operation === "delete" && row.googleId && c.googleId &&
@@ -987,8 +991,8 @@ async function enqueueDesired(ctx, ownerId, desired, force) {
         return r.payload_hash === item.payload_hash;
       }
       return r.operation === "delete" &&
-        (r.google_id === item.google_id ||
-         String(r.local_id) === String(item.local_id));
+        (r.google_id && item.google_id ? r.google_id === item.google_id
+          : String(r.local_id) === String(item.local_id));
     });
     if (alreadyDone) continue;
     let existing = null;
@@ -1128,6 +1132,18 @@ async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pull
   let stop = false;
   for (const job of Array.isArray(dueRows) ? dueRows : []) {
     if (stop) break;
+    // Restaurado antes de a exclusão sair: esquece o pedido, não apaga.
+    if (job.operation === "delete" && job.google_id) {
+      const rows = (job.kind === "task" ? state.tasks : state.events) || [];
+      const wanted = rows.some((r) => r.googleId === job.google_id &&
+        r.deletedAt && !isDeleteConfirmed(r));
+      const live = rows.some((r) => !r.deletedAt &&
+        (r.googleId === job.google_id || r.recurringEventId === job.google_id));
+      if (!wanted && live) {
+        await dbDelete(ctx, "google_outbox", { id: job.id }).catch(() => {});
+        continue;
+      }
+    }
     const claimed = await dbPatch(ctx, "google_outbox",
       { id: job.id, status: "pending" },
       { status: "sending", attempts: (job.attempts || 0) + 1,
@@ -1260,7 +1276,9 @@ async function processOutbox(ctx, ownerId, accessToken, refreshAccessToken, pull
           }
           await tryDelete(ordered.map((calendarId) =>
             CAL + "/calendars/" + q(calendarId) + "/events/" + q(googleId)));
-          pulled.events = pulled.events.filter((e) => e.googleId !== googleId);
+          // googleId pode ser a série inteira: as repetições saem junto.
+          pulled.events = pulled.events.filter((e) =>
+            e.googleId !== googleId && e.recurringEventId !== googleId);
         }
       }
       await dbPatch(ctx, "google_outbox", { id: job.id }, {
