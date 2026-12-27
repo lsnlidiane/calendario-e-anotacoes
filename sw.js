@@ -8,9 +8,9 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261227-grafico';
+var VERSION = '20261227-disponivel';
 var CACHE = 'lidesigner-shell-' + VERSION;
-var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './news.js', './livros.js', './foco.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg'];
+var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './fin.js', './cofre.js', './news.js', './livros.js', './foco.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg', './ronronado.mp3'];
 
 function freshFetch(req) {
   /* no-store: ignora o cache HTTP (max-age do GitHub Pages) e busca novo. */
@@ -66,7 +66,7 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return; /* Supabase/Google: direto */
   if (/\/baixar\//.test(url.pathname)) return; /* arquivo do aplicativo: sempre da rede, nunca guardado */
   var isAppCode = req.mode === 'navigate' ||
-    /\.(?:html|js|css|webmanifest)$/.test(url.pathname) ||
+    /\.(?:html|js|css|webmanifest|mp3)$/.test(url.pathname) ||
     url.pathname.endsWith('/');
   /* Arquivo com a versão atual no endereço não muda: abre do aparelho, na hora. */
   if (url.searchParams.get('v') === VERSION) {
