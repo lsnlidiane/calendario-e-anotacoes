@@ -414,7 +414,7 @@ function reminderParts(min){min=Math.max(0,Number(min)||0);
 function extractTags(text){const out=[];const re=/(?<![\p{L}\p{N}._\/&])(?:@|#(?=\p{L})(?!(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})(?![\p{L}\p{N}_-])))([\p{L}\p{N}_-]+)/gu;let m;while((m=re.exec(String(text||''))))if(!out.includes(m[1]))out.push(m[1]);return out}
 function pageToMarkdown(it){const lines=['# '+(it.title||'Sem título'),''];
  const st=itemStatusText(it);if(st&&normTxt(st)!=='sem status')lines.push('**Status:** '+st);
- if(itemDate(it))lines.push('**Data:** '+fmtDate(itemDate(it)));
+ if(itemDate(it))lines.push('**Data:** '+fmtWhen(itemDate(it)));
  if((it.tags||[]).length)lines.push('**Etiquetas:** '+it.tags.map(t=>'@'+t).join(', '));
  const base=baseById(it.baseId);
  if(base)base.properties.forEach(p=>{if(['title','titulo','nome'].includes(String(p.key).toLowerCase()))return;
@@ -539,7 +539,9 @@ function computeRollup(it,p){
 }
 function selectColorName(v){const known={'estudos':'azul','profissional':'roxo','pessoal':'rosa','referencias':'verde','trabalho':'laranja'};const k=typeof normTxt==='function'?normTxt(v):String(v||'').toLowerCase();if(known[k])return known[k];const names=['azul','verde','roxo','rosa','laranja','amarelo','marrom','vermelho','cinza'];let h=0;const t=String(v||'');for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0;return names[h%names.length]}
 function statusColor(s){return statusColorName(s)}
-const dateText=(it,p)=>{const a=it.props[p.key],z=it.props[p.key+'_fim'];return fmtDate(a)+(a&&z?' → '+fmtDate(z):'')};
+/* data com hora só quando a pessoa pôs hora: AAAA-MM-DDTHH:MM */
+const fmtWhen=s=>fmtDate(s)+(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(String(s||''))?', '+String(s).slice(11):'');
+const dateText=(it,p)=>{const a=it.props[p.key],z=it.props[p.key+'_fim'];return fmtWhen(a)+(a&&z?' → '+fmtDate(z):'')};
 function propText(it,p){
  if(p.type==='formula')return computeFormula(it,p);
  if(p.type==='rollup')return computeRollup(it,p);
@@ -648,9 +650,9 @@ let calItems=function(from,to,show){
   if(d&&d>=from&&d<to)out.push({kind:'task',id:t.id,title:t.title||'Tarefa',date:d,allDay:!t.time,task:t})});
  if(show.notes!==false){const tk=new Set(liveTasks().map(t=>String(t.id))),ek=new Set(liveEvents().map(t=>String(t.id)));
   const no=new Set(S.bases.filter(b=>b.noCal).map(b=>String(b.id)));
-  liveItems().forEach(it=>{if(no.has(String(it.baseId)))return;const d=parseDate(String(itemDate(it)||'').slice(0,10)+'T00:00');if(!d||d<from||d>=to)return;
+  liveItems().forEach(it=>{if(no.has(String(it.baseId)))return;const ds=String(itemDate(it)||''),h=/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(ds),d=parseDate(ds.slice(0,10)+(h?ds.slice(10):'T00:00'));if(!d||d<from||d>=to)return;
    if(it.linkedTaskId&&tk.has(String(it.linkedTaskId))||it.linkedEventId&&ek.has(String(it.linkedEventId)))return;
-   out.push({kind:'note',id:it.id,title:it.title||'Sem título',date:d,allDay:true,item:it})})}
+   out.push({kind:'note',id:it.id,title:it.title||'Sem título',date:d,allDay:!h,item:it})})}
  return out.sort((a,b)=>(b.allDay-a.allDay)||a.date-b.date);
 };
 function itemOptions(p){return (p.options||[]).map(o=>typeof o==='string'?{value:o}:o).filter(o=>o&&o.value!=null)}
