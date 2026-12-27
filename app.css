@@ -415,3 +415,4 @@ input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--acc
 .thi{width:30px;height:44px;object-fit:cover;border-radius:5px;flex:none;margin-right:2px}
 
 .tmlogo{display:block;height:12px;width:auto;margin:0 0 8px}
+.lvtg{display:flex;flex-wrap:wrap;gap:8px}.lvtl{font-size:13px;font-weight:600;color:var(--mut);margin:18px 0 9px}.lvtl:first-child{margin-top:2px}

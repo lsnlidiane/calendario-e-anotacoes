@@ -73,3 +73,31 @@ export async function byIsbn(code, { get, key } = {}) {
   if (!b.cover || !b.desc) { const m = (await search(b.title + ' ' + (b.authors[0] || ''), { get, key, max: 5 })).books.find((x) => same(b, Object.assign({}, x, { isbn: '' }))); if (m) fill(b, m); }
   return { books: [b], down: false };
 }
+
+/* ---------- em alta ---------- */
+/** Mais vendidos da Apple Livros no Brasil por categoria, com editora. Só em português e sem os de autopublicação muito baratos. */
+const pt = (s) => (String(s).match(/(^|\s)(uma|não|você|são|com|dos|das|pelo|pela|seu|sua|mais|em|ao)(?=[\s,.;])/gi) || []).length >= 3;
+const lab = (x) => (x && x.label) || '';
+const chart = (j) => [].concat((j.feed || {}).entry || []).map((x) => { const a = lab(x['im:artist']), pub = clean(lab(x['im:publisher']), 120), im = [].concat(x['im:image'] || []).pop(); return {
+  title: clean(lab(x['im:name'])), sub: clean(lab(x.subtitle)), authors: a.split(/\s*[,&]\s*/).map((n) => clean(n, 120)).filter(Boolean).slice(0, 6), publisher: pub, year: null, pages: null, isbn: '',
+  cover: https(lab(im)).replace(/\/\d+x\d+bb\.\w+$/, '/400x600bb.jpg'), desc: clean(lab(x.summary), 900), src: 'apple',
+  low: +(((x['im:price'] || {}).attributes || {}).amount || 0) < 3.5 || norm(pub) === norm(a) }; });
+export async function tops(genre, { get } = {}) {
+  get = get || ((u, o) => fetch(u, o));
+  return chart(await json('https://itunes.apple.com/br/rss/toppaidebooks/limit=100/genre=' + (+genre || 38) + '/json', get, 12000)).filter((b) => b.title && b.cover && !b.low && pt(b.desc));
+}
+/** Livros de uma editora, em português, dos mais novos aos mais antigos (Open Library). */
+export async function press(name, { get } = {}) {
+  get = get || ((u, o) => fetch(u, o));
+  const n = norm(name).replace(/^editora (?=\D)/, ''), j = await json('https://openlibrary.org/search.json?limit=40&sort=new&language=por&q=' + encodeURIComponent('publisher:"' + n + '"') + O, get, 12000);
+  return open(j).filter((b) => b.title && b.cover).map((b) => Object.assign(b, { publisher: String(name).slice(0, 120) }));
+}
+/** Assuntos que não têm lista própria: junta buscas por palavra. */
+export async function about(words, { get } = {}) {
+  get = get || ((u, o) => fetch(u, o));
+  const r = await Promise.allSettled(words.map((w) => json('https://itunes.apple.com/search?country=BR&media=ebook&limit=40&term=' + encodeURIComponent(w), get, 9000).then(apple)));
+  if (r.every((x) => x.status !== 'fulfilled')) throw r[0].reason;
+  const l = r.map((x) => (x.status === 'fulfilled' ? x.value.filter((b) => b.cover && pt(b.desc)) : [])), out = [];
+  for (let i = 0; i < 40; i++) l.forEach((k) => { if (k[i] && !out.some((b) => same(b, k[i]))) out.push(Object.assign(k[i], { desc: k[i].desc.slice(0, 900) })); });
+  return out;
+}
