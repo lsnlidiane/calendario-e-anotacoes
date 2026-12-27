@@ -1,7 +1,7 @@
 /* LiDesigner — Livros: estante com busca nos catálogos (catalogo.js), câmera, nota, progresso e meta do ano.
    Os livros ficam em S.books, na conta. Apagar manda para a Lixeira. */
 const Livros=(()=>{
-const V='20261227-musica';
+const V='20261227-filmes';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));
@@ -18,7 +18,7 @@ const stars=(n,big)=>'<span class="lvs'+(big?' big':'')+'">'+[1,2,3,4,5].map(i=>
 const order={lendo:(a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)),quero:(a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)),lido:(a,b)=>String(b.end||'').localeCompare(String(a.end||''))||String(b.createdAt).localeCompare(String(a.createdAt))};
 const list=st=>live().filter(b=>b.st===st).sort(order[st]||order.quero);
 const tile=b=>'<button class="lvt" data-a="book" data-id="'+esc(b.id)+'">'+cover(b)+'<b class="trunc">'+esc(b.title)+'</b><small class="trunc">'+esc(who(b)||' ')+'</small>'+(b.rate?stars(b.rate):'')+'</button>';
-const now1=b=>'<button class="lvn" data-a="book" data-id="'+esc(b.id)+'">'+cover(b)+'<span class="sp"><b>'+esc(b.title)+'</b><small>'+esc(who(b))+'</small><span class="lvb"><i style="width:'+pct(b)+'%"></i></span><small>'+(b.page?'Página '+b.page+(b.pages?' de '+b.pages+' · '+pct(b)+'%':''):'Toque para marcar a página')+'</small></span></button>';
+const now1=b=>'<div class="lvn"><button class="lvnb" data-a="book" data-id="'+esc(b.id)+'">'+cover(b)+'<span class="sp"><b>'+esc(b.title)+'</b><small>'+esc(who(b))+'</small><span class="lvb"><i style="width:'+pct(b)+'%"></i></span><small>'+(b.page?'Página '+b.page+(b.pages?' de '+b.pages+' · '+pct(b)+'%':''):'Toque para marcar a página')+'</small></span></button>'+linkBtn(b.link,b.title)+'</div>';
 const row=(b,i,own)=>'<button class="lvr" data-a="'+(own?'book':'book-pick')+'" data-id="'+esc(own?b.id:i)+'">'+cover(b)+'<span class="sp"><b>'+esc(b.title)+'</b><small>'+esc([who(b),b.year,b.pages&&b.pages+' págs.'].filter(Boolean).join(' · '))+'</small></span>'+(own?'<span class="chip">'+ST[own.st]+'</span>':'<span class="ib" aria-hidden="true">'+icon('plus')+'</span>')+'</button>';
 function goal(){const y=new Date().getFullYear(),n=live().filter(b=>b.st==='lido'&&String(b.end||'').startsWith(y)).length,g=+((S.settings.bookGoal||{})[y])||0;
  return '<button class="lvg" data-a="book-goal"><span class="row"><b class="sp">'+(g?'Meta de '+y:'Criar meta de leitura de '+y)+'</b><span class="num">'+(g?n+' de '+g:n?n+(n>1?' lidos':' lido'):'')+'</span></span>'+(g?'<span class="lvb"><i style="width:'+Math.min(100,n/g*100)+'%"></i></span>':'')+(g&&n>=g?'<small>Meta batida!</small>':'')+'</button>'}
@@ -38,7 +38,7 @@ let mod;const cat=()=>mod||(mod=import('./catalogo.js?v='+V).catch(e=>{mod=null;
 async function lookup(q){const c=window.CloudAPI&&CloudAPI.client&&CloudAPI.client();if(c&&currentOwnerId)try{const r=await c.sb.functions.invoke('livros',{body:{q}});if(!r.error&&r.data&&Array.isArray(r.data.books)&&!r.data.down&&r.data.books.length)return r.data}catch(e){}
  try{return await(await cat()).search(q)}catch(e){return{books:[],down:true}}}
 async function find(){const q=fl.q,me=++fl.seq;if(!q)return;fl.busy=true;paint();const r=await lookup(q);if(me!==fl.seq)return;fl.busy=false;fl.res=r.books;fl.down=r.down;fl.done=q;paint()}
-function add(x,st){const t=NOW(),b={id:uid(),title:x.title,sub:x.sub||'',authors:x.authors||[],publisher:x.publisher||'',year:x.year||null,pages:x.pages||null,isbn:x.isbn||'',cover:x.cover||'',desc:x.desc||'',st,rate:0,start:st==='lendo'?todayStr():null,end:null,page:null,notes:'',createdAt:t,updatedAt:t,deletedAt:null};(S.books=S.books||[]).push(b);save();return b}
+function add(x,st){const t=NOW(),b={id:uid(),title:x.title,sub:x.sub||'',authors:x.authors||[],publisher:x.publisher||'',year:x.year||null,pages:x.pages||null,isbn:x.isbn||'',cover:x.cover||'',desc:x.desc||'',st,rate:0,start:st==='lendo'?todayStr():null,end:null,page:null,link:'',notes:'',createdAt:t,updatedAt:t,deletedAt:null};(S.books=S.books||[]).push(b);save();return b}
 function choose(at,x,then){const h=mine(x);if(h)return sheet(h.id);openMenu(at,[{head:x.title},...Object.keys(ONE).map(k=>({t:ONE[k],icon:SI[k],run:()=>{const b=add(x,k);if(then)then(b);else{if(UI.view==='livros')render();toast('Guardado em '+ST[k])}}}))],{right:true})}
 function status(id,st){const b=byId(id),o={st};if(!b||b.st===st)return;if(st==='lendo'&&!b.start)o.start=todayStr();if(st==='lido'&&b.st==='lendo'){if(!b.end)o.end=todayStr();if(b.pages)o.page=b.pages}if(st==='quero'||st==='lendo')o.end=null;put(id,o)}
 
@@ -48,15 +48,16 @@ function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Livro n
   '<div class="lvst" role="group" aria-label="Situação">'+Object.keys(ONE).map(k=>'<button type="button" data-st="'+k+'" class="'+(b.st===k?'on':'')+'" aria-pressed="'+(b.st===k)+'">'+icon(SI[k])+ONE[k]+'</button>').join('')+'</div>'+
   (b.st==='lendo'||b.st==='abandonei'?'<div class="f2">'+fd('Parei na página','<input id="lp" type="number" inputmode="numeric" min="0" value="'+(b.page||'')+'">')+fd('Total de páginas','<input id="lt" type="number" inputmode="numeric" min="1" value="'+(b.pages||'')+'">')+'</div>'+(pct(b)?'<span class="lvb" style="margin:-4px 0 14px"><i style="width:'+pct(b)+'%"></i></span>':''):'')+
   (b.st!=='quero'?'<div class="f2">'+fd('Comecei','<input id="ls" type="date" value="'+esc(b.start||'')+'">')+(b.st==='lendo'?'':fd(b.st==='lido'?'Terminei':'Parei','<input id="le" type="date" value="'+esc(b.end||'')+'">'))+'</div>'+(b.st==='lido'&&!b.end?'<p class="small mut" style="margin:-6px 0 12px">Com a data em que terminou, ele conta na meta do ano.</p>':''):'')+
+  linkField('lk',b.link,'Cole o link do livro')+
   fd('Suas anotações','<textarea id="ln" placeholder="O que achou, trechos, ideias. Use @tema ou #tema para juntar com suas notas." style="min-height:110px">'+esc(b.notes||'')+'</textarea>')+
   (b.desc?'<details class="lvd"><summary>Sinopse</summary><p>'+esc(b.desc)+'</p></details>':'')+
   '<div class="row wrap"><button type="button" class="btn sm" data-x="edit">'+icon('edit')+'Editar dados</button><label class="btn sm">'+icon('image')+'Trocar capa<input type="file" accept="image/*" id="lc" hidden></label></div>'};
  const keep=ov=>{const b=byId(id),v=k=>ov.querySelector(k),o={};if(!b)return;const int=e=>{const n=parseInt(e.value,10);return n>0?Math.min(n,99999):null},set=(k,x)=>{if((b[k]||null)!==(x||null))o[k]=x};
-  if(v('#lp')){set('page',int(v('#lp')));set('pages',int(v('#lt')))}if(v('#ls'))set('start',v('#ls').value||null);if(v('#le'))set('end',v('#le').value||null);if(v('#ln')&&v('#ln').value!==(b.notes||''))o.notes=v('#ln').value.slice(0,20000);if(Object.keys(o).length)put(id,o)};
+  if(v('#lp')){set('page',int(v('#lp')));set('pages',int(v('#lt')))}if(v('#lk'))set('link',fixUrl(v('#lk').value).slice(0,2000));if(v('#ls'))set('start',v('#ls').value||null);if(v('#le'))set('end',v('#le').value||null);if(v('#ln')&&v('#ln').value!==(b.notes||''))o.notes=v('#ln').value.slice(0,20000);if(Object.keys(o).length)put(id,o)};
  const wire=ov=>{const bd=ov.querySelector('.bd'),draw=()=>{const y=bd.scrollTop;bd.innerHTML=html();bd.scrollTop=y;bind()},bind=()=>{
    bd.querySelectorAll('[data-star]').forEach(e=>e.onclick=()=>{keep(ov);const n=+e.dataset.star;put(id,{rate:byId(id).rate===n?0:n});draw()});
    bd.querySelectorAll('[data-st]').forEach(e=>e.onclick=()=>{keep(ov);status(id,e.dataset.st);draw()});
-   bd.querySelectorAll('#lp,#lt,#ls,#le').forEach(e=>e.onchange=()=>{keep(ov);const b=byId(id);if(e.id==='lp'&&b.st==='lendo'&&b.pages&&b.page>=b.pages){status(id,'lido');toast('Livro terminado!');draw()}});
+   bd.querySelectorAll('#lp,#lt,#ls,#le,#lk').forEach(e=>e.onchange=()=>{keep(ov);if(e.id==='lk')return linkSoft(bd,byId(id).link);const b=byId(id);if(e.id==='lp'&&b.st==='lendo'&&b.pages&&b.page>=b.pages){status(id,'lido');toast('Livro terminado!');draw()}});
    const n=bd.querySelector('#ln');let t;n.oninput=()=>{clearTimeout(t);t=setTimeout(()=>{if(ov.isConnected)keep(ov)},900)};
    bd.querySelector('[data-x=edit]').onclick=()=>{keep(ov);form(byId(id))};
    bd.querySelector('#lc').onchange=async e=>{const f=e.target.files[0];if(!f)return;const u=await shrink(f).catch(()=>null);if(!u)return toast('Não consegui abrir essa imagem.');put(id,{cover:u});draw()}};bind()};

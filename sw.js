@@ -8,9 +8,9 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20261227-musica';
+var VERSION = '20261227-filmes';
 var CACHE = 'lidesigner-shell-' + VERSION;
-var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './liga.js', './fin.js', './cofre.js', './news.js', './livros.js', './foco.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg', './ronronado.mp3'];
+var SHELL = ['./', './index.html', './app.css', './core.js', './ui.js', './editor.js', './views.js', './liga.js', './fin.js', './cofre.js', './news.js', './livros.js', './filmes.js', './foco.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg', './ronronado.mp3'];
 
 function freshFetch(req) {
   /* no-store: ignora o cache HTTP (max-age do GitHub Pages) e busca novo. */
