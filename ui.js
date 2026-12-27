@@ -53,7 +53,7 @@ const ib=(a,ic,label,extra)=>'<button class="ib" data-a="'+a+'" title="'+esc(lab
 const empty=(ic,t,s,btn)=>'<div class="empty">'+icon(ic)+'<b>'+esc(t)+'</b>'+esc(s||'')+(btn?'<br>'+btn:'')+'</div>';
 
 /* ---------- navegação ---------- */
-const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',noticias:'Notícias',livros:'Livros',filmes:'Filmes e séries',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa de conexões',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
+const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',noticias:'Notícias',livros:'Livros',filmes:'Filmes e séries',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
 const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',noticias:'news',livros:'book',filmes:'film',foco:'cat',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
 const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme'};
 function hashOf(){const k=IDKEY[UI.view];return '#v='+UI.view+(k&&UI[k]!=null?'&id='+encodeURIComponent(UI[k]):'')}

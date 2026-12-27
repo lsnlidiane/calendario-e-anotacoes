@@ -572,6 +572,8 @@ function graphData(){
  liveItems().forEach(it=>{nodes.push({id:it.id,label:it.title||'Sem título',kind:'page',color:colorName(it.bgColor||it.color)});seen.add(it.id)});
  S.bases.forEach(bs=>{const id='base:'+bs.id;nodes.push({id,label:bs.name||'Base',kind:'base',refId:bs.id});seen.add(id);
   liveItems().filter(i=>String(i.baseId)===String(bs.id)).forEach(i=>edges.push([i.id,id]))});
+ /* livros, filmes e séries entram pelos temas */
+ [[S.books,'livro:','book'],[S.shows,'filme:','show']].forEach(([l,p,kind])=>(l||[]).forEach(b=>{if(b.deletedAt)return;const id=p+b.id;nodes.push({id,label:b.title||'Sem título',kind,refId:b.id});seen.add(id)}));
  (S.taskLists||[]).forEach(l=>{const id='list:'+l.id;nodes.push({id,label:l.title||'Lista',kind:'tasklist',refId:l.id});seen.add(id)});
  liveTasks().forEach(t=>{const id='task:'+t.id;nodes.push({id,label:t.title||'Tarefa',kind:'task',refId:t.id});seen.add(id);
   if(t.listId&&seen.has('list:'+t.listId))edges.push([id,'list:'+t.listId]);
