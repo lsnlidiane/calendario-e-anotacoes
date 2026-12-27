@@ -101,3 +101,13 @@ export async function about(words, { get } = {}) {
   for (let i = 0; i < 40; i++) l.forEach((k) => { if (k[i] && !out.some((b) => same(b, k[i]))) out.push(Object.assign(k[i], { desc: k[i].desc.slice(0, 900) })); });
   return out;
 }
+/** Audiolivros da Apple Livros no Brasil, por nome ou autor. */
+export async function audio(q, { get } = {}) {
+  get = get || ((u, o) => fetch(u, o)); q = String(q || '').trim().slice(0, 200); if (!q || isbn13(q)) return [];
+  const j = await json('https://itunes.apple.com/search?country=BR&media=audiobook&limit=15&term=' + encodeURIComponent(q), get, 7000);
+  const w = norm(q).split(' ').filter(Boolean);
+  return (j.results || []).filter((x) => x.collectionName).map((x) => ({
+    title: clean(x.collectionName), sub: '', authors: String(x.artistName || '').split(/\s*[,&]\s*/).map((a) => clean(a, 120)).filter(Boolean).slice(0, 6), publisher: '', year: year(x.releaseDate), pages: null, isbn: '',
+    cover: https(x.artworkUrl100).replace(/\/\d+x\d+bb/, '/400x600bb'), desc: clean(String(x.description || '').replace(/<[^>]+>/g, ' '), 1500), lang: '', src: 'apple-audio', ref: String(x.collectionId || ''), fmt: 'audio' }))
+    .filter((b) => { const s = norm(b.title + ' ' + b.authors.join(' ')); return w.every((x) => s.includes(x)); });
+}
