@@ -16,6 +16,8 @@ const QL_DEFAULTS=[]; /* nenhum acesso pessoal embutido: cada conta adiciona os 
 const HOME_SECTIONS={hoje:'Hoje',calendario:'Calendário',prazos:'Próximos prazos',acessos:'Acessos rápidos',revisoes:'Revisões de hoje',sugestoes:'Sugestões de notas'};
 /* Ícones de traço: Lucide (lucide.dev), licença ISC, Copyright (c) Lucide Icons and Contributors. */
 const ICON_PATHS={
+ skipF:'M21 4v16M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z',
+ skipB:'M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432zM3 20V4',
  home:'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
  page:'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2zM14 2v5a1 1 0 0 0 1 1h5M10 9H8M16 13H8M16 17H8',
  cal:'M8 2v3M16 2v3M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2zM3 9h18',
