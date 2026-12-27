@@ -443,3 +443,4 @@ input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--acc
 /* anexos em tarefas e eventos */
 .anx{margin:2px 0 14px}.anxt{display:block;font-size:13px;font-weight:600;color:var(--mut);margin-bottom:7px}.anxl{display:flex;flex-direction:column;gap:5px}.anxl:not(:empty){margin-bottom:8px}.anxr{display:flex;align-items:center;gap:10px;width:100%;padding:9px 11px;border-radius:10px;background:var(--bg3);text-align:left;font-size:14px;transition:background .18s}.anxr:hover{background:var(--hover)}.anxr svg{width:16px;height:16px;color:var(--mut);flex:none}.anxr small{color:var(--mut);font-size:12px;flex:none}.anxb{display:inline-flex;cursor:pointer}.anx.busy .anxb{opacity:.55;pointer-events:none}.anxh{margin-top:6px}
 .fvz{margin-bottom:8px}.fvz .agc svg{width:16px;height:16px}
+.lvdh{margin:-6px 0 14px;line-height:1.45}.lvdh b{color:var(--acc)}.lvn .lvdu{color:var(--acc)}.lvr.late small{color:var(--danger)}.lvdl2{margin-bottom:6px}
