@@ -539,3 +539,6 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 .crow{display:grid;gap:40px;position:relative;margin:2px 0}.ccol{min-width:0}.ccol>.blk:first-child{margin-top:0}.ccol+.ccol [data-a=blk-add]{display:none}
 .dropln.v{width:4px;height:auto}.crow>.cdiv{width:14px;margin-left:-7px}
 @media(max-width:900px){.crow{grid-template-columns:minmax(0,1fr)!important;gap:0}}
+/* evento: aviso de repetição e tarefas */
+.repi{display:flex;align-items:center;gap:11px;padding:10px 13px;margin-bottom:13px;border-radius:12px;background:var(--bg2);font-size:14px;font-weight:550}.repi svg{width:17px;height:17px;flex:none;color:var(--mut)}.repi small{display:block;font-size:12.5px;font-weight:400;color:var(--mut);margin-top:1px}[data-theme=dark] .repi{background:var(--bg3)}
+.fd.evt .quick .btn{flex:none}.fd.evt .quick .btn[hidden]{display:none}
