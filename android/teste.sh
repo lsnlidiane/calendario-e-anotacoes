@@ -36,7 +36,7 @@ adb shell am start -a android.intent.action.VIEW -d "lidesigner://entrar?code=ab
 js "CloudAPI.signInWithGoogle(false).catch(e=>String(e)),1"; sleep 5; adb shell dumpsys activity activities | grep -m1 topResumed; shot 9-google
 # widget das gatinhas: dados de exemplo, desenho acordadas, felizes e dormindo
 wb(){ adb shell am broadcast -a $P.TESTE -n $P/.TestReceiver --ez widget true --es n $1 >/dev/null; sleep 2; adb exec-out run-as $P cat cache/widget-$1.png > $O/w-$1.png; }
-js "S.pets=[{id:'t1',name:'Mel',coat:'creme',xp:900},{id:'t2',name:'Luna',coat:'preto',xp:900},{id:'t3',name:'Tom',coat:'laranja',xp:900}];S.settings.readHit={};S.settings.sleepHours=null;LiNativo.widget().then(()=>'enviado '+Foco.pets().length)"; sleep 4; wb 1-normal
+js "S.pets=[{id:'t1',name:'Mel',coat:'creme',xp:900},{id:'t2',name:'Luna',coat:'preto',xp:900},{id:'t3',name:'Tom',coat:'laranja',xp:900}];S.settings.readHit={};S.settings.sleepHours=null;LiNativo.widget().then(r=>'enviado '+r)"; sleep 4; wb 1-normal
 js "const d=new Date(),t=todayStr(d);S.settings.readHit={[t]:1,[todayStr(addDays(d,-1))]:1};LiNativo.widget().then(()=>Livros.widget())"; sleep 4; wb 2-feliz
 js "const n=new Date(),f=x=>String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0');S.settings.sleepHours={d:f(new Date(+n-36e5)),a:f(new Date(+n+36e5)),fs:false};LiNativo.widget().then(()=>'noite')"; sleep 4; wb 3-dorme
 js "S.pets=[S.pets[0]];S.settings.sleepHours=null;S.settings.readHit={};LiNativo.widget().then(()=>'uma')"; sleep 4; wb 4-uma
