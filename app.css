@@ -535,3 +535,7 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 /* botão Criar no começo da barra lateral */
 .snew{display:flex;width:100%;flex:none;margin:8px 0 6px;min-height:36px}.side-mini .snew{padding:0}.side-mini .snew span{display:none}.side-mini .snew svg{width:18px;height:18px}
 @media(max-width:900px){.snew{min-height:44px;font-size:15px}}
+/* blocos lado a lado */
+.crow{display:grid;gap:40px;position:relative;margin:2px 0}.ccol{min-width:0}.ccol>.blk:first-child{margin-top:0}.ccol+.ccol [data-a=blk-add]{display:none}
+.dropln.v{width:4px;height:auto}.crow>.cdiv{width:14px;margin-left:-7px}
+@media(max-width:900px){.crow{grid-template-columns:minmax(0,1fr)!important;gap:0}}

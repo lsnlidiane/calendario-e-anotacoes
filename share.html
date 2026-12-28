@@ -161,6 +161,7 @@
   @media(max-width:430px){:root{--gutter:20px}}
   @media(max-width:340px){:root{--gutter:18px}}
 
+.crow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:32px}@media(max-width:640px){.crow{display:block}}
 </style>
 </head>
 <body>
@@ -170,7 +171,7 @@
 </main>
 <footer><strong>LiDesigner</strong> — página compartilhada, somente leitura</footer>
 
-<script src="config.js?v=20261228-criar"></script>
+<script src="config.js?v=20261228-colunas"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function () {
@@ -280,6 +281,24 @@
   }
 
   // Listas consecutivas viram um único <ul>/<ol>
+  /* blocos lado a lado: mesma fileira (cr), coluna em cc */
+  function colsHtml(blocks) {
+    var html = "", plain = [], i = 0;
+    function flush() { html += blocksHtml(plain); plain = []; }
+    while (i < blocks.length) {
+      var b = blocks[i] || {}, j = i, cols = [];
+      while (b.cr && j < blocks.length && blocks[j].cr === b.cr && (j === i || blocks[j].cc >= blocks[j - 1].cc)) {
+        if (j === i || blocks[j].cc !== blocks[j - 1].cc) cols.push([]);
+        cols[cols.length - 1].push(blocks[j++]);
+      }
+      if (cols.length < 2) { plain.push(blocks[i++]); continue; }
+      flush();
+      html += '<div class="crow">' + cols.map(function (c) { return "<div>" + blocksHtml(c) + "</div>"; }).join("") + "</div>";
+      i = j;
+    }
+    flush();
+    return html;
+  }
   function blocksHtml(blocks) {
     var html = "", listType = null;
     function closeList() { if (listType) { html += "</" + listType + ">"; listType = null; } }
@@ -367,7 +386,7 @@
       '<h1 class="title">' + esc(title) + "</h1>" +
       '<div class="meta">' + esc(meta) + "</div>" +
       propertiesHtml(snapshot.properties || snapshot.props) +
-      '<section aria-label="Conteúdo">' + blocksHtml(snapshot.blocks || []) + "</section>";
+      '<section aria-label="Conteúdo">' + colsHtml(snapshot.blocks || []) + "</section>";
   }
 
   function main() {

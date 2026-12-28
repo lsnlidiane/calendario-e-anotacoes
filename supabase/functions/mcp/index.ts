@@ -95,7 +95,7 @@ export function toBlocks(txt) {
   return out.map((b) => ({ id: uid(), ...b }));
 }
 const SIMPLE = ["text", "h1", "h2", "h3", "bullet", "numbered", "todo", "quote", "code", "divider"];
-const simple = (it) => (it.blocks || []).every((b) => SIMPLE.includes(b.type) && !/<a\s+data-page|<span|<u>|<s>/.test(b.text || ""));
+const simple = (it) => (it.blocks || []).every((b) => !b.cr && SIMPLE.includes(b.type) && !/<a\s+data-page|<span|<u>|<s>/.test(b.text || ""));
 const TXT = ["text", "text2", "title", "caption"];
 /* textos dentro de colunas, tabelas e outros blocos que têm blocos dentro */
 function deep(b, d = 0) {

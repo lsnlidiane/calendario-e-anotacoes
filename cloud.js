@@ -1712,7 +1712,7 @@
       properties: Object.keys(it.props || {}).filter(function (k) { return it.props[k] !== '' && it.props[k] != null; })
         .map(function (k) { return { name: propName(it, k), value: String(it.props[k]) }; }),
       blocks: (it.blocks || []).map(function (b) {
-        return { type: b.type, text: b.text || '', checked: !!b.checked, color: b.color || null, bgColor: b.bgColor || null, art: b.type === 'callout' ? artOf(b.emoji, 'light') : undefined,
+        return { type: b.type, text: b.text || '', cr: b.cr || undefined, cc: b.cr ? b.cc : undefined, checked: !!b.checked, color: b.color || null, bgColor: b.bgColor || null, art: b.type === 'callout' ? artOf(b.emoji, 'light') : undefined,
           children: (b.children || []).map(function (c) { return { type: c.type, text: c.text || '', checked: !!c.checked }; }) };
       }),
       updatedAt: new Date().toISOString()
@@ -2742,7 +2742,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261228-criar'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261228-colunas'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
