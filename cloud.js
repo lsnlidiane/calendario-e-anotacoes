@@ -2742,7 +2742,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261228-finpag'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261228-logo2'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -3035,7 +3035,7 @@
     wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,15,15,.42);backdrop-filter:blur(3px);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;animation:cloudFade .17s ease both'; if(!document.getElementById('cloud-anim')){var st=document.createElement('style');st.id='cloud-anim';st.textContent='@keyframes cloudFade{from{opacity:0}to{opacity:1}}@keyframes cloudIn{from{opacity:0;transform:translateY(10px) scale(.99)}to{opacity:1;transform:none}}@media(max-width:640px){#cloud-panel{align-items:flex-end!important;padding:0!important}#cloud-panel>div{max-width:none!important;width:100%!important;max-height:94dvh;overflow:auto;border-radius:16px 16px 0 0!important;padding:20px max(20px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))!important}#cloud-panel button{min-height:46px}#cloud-panel input{min-height:46px;font-size:16px}#cloud-close{min-width:44px;min-height:44px}}@media(prefers-reduced-motion:reduce){#cloud-panel,#cloud-panel>div{animation-duration:.01ms!important}}';document.head.appendChild(st)}
     var card = document.createElement('div');
     card.style.cssText = 'background:var(--bg,#fff);color:var(--tx,#37352f);border:1px solid var(--bd,#e9e9e7);border-radius:10px;box-shadow:0 16px 44px rgba(15,15,15,.18);max-width:400px;width:100%;padding:22px;font:14px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;animation:cloudIn .21s cubic-bezier(.22,.61,.36,1) both';
-    var html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><span aria-hidden="true" style="width:27px;height:27px;border-radius:6px;background:#111 url(brand/marca.svg) center/56% no-repeat;display:inline-block"></span><span role="img" aria-label="LiDesigner" style="display:inline-block;width:104px;height:24px;background:currentColor;-webkit-mask:url(brand/nome.svg) left center/contain no-repeat;mask:url(brand/nome.svg) left center/contain no-repeat"></span></div>' +
+    var html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><span aria-hidden="true" style="width:21px;height:28px;display:inline-block;color:currentColor"><svg viewBox="575 444 782 1043" aria-hidden="true" style="height:100%;width:auto;display:block"><path fill="#A6A9AD" d="M632 444H1075L1357 726V1258H804V616Z"/><path fill="currentColor" d="M575 502L747 674V1315H1279L1107 1487H575Z"/></svg></span><span role="img" aria-label="LiDesigner" style="display:inline-block;width:104px;height:24px;background:currentColor;-webkit-mask:url(brand/nome.svg) left center/contain no-repeat;mask:url(brand/nome.svg) left center/contain no-repeat"></span></div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center"><strong>Conta e sincronização</strong>' +
       '<button id="cloud-close" style="background:none;border:0;font-size:18px;cursor:pointer;color:inherit">×</button></div>';
     if (!hasSupabase && !hasGoogle) {

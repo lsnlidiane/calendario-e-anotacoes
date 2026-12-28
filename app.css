@@ -543,7 +543,7 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 .hpv{display:inline-flex;align-items:center;gap:4px;flex:none;max-width:40%;overflow:hidden;font-size:12.5px;color:var(--mut);margin-left:6px;white-space:nowrap}.hpv small{opacity:.8}
 
 /* marca: símbolo e nome oficiais (brand/) */
-.brand i{background:#111 url(brand/marca.svg) center/56% no-repeat!important;color:transparent!important;font-size:0!important}
+.brand i{background:none!important;color:var(--tx)!important;font-size:0!important;width:20px!important;height:26px!important;border-radius:0!important;display:block!important}
 .wmk{display:block;width:92px;height:21px;background:currentColor;-webkit-mask:url(brand/nome.svg) left center/contain no-repeat;mask:url(brand/nome.svg) left center/contain no-repeat}
 .side-mini .wmk{display:none}
 
