@@ -285,9 +285,12 @@ Object.assign(A,{'fc-sex':(el,e,d)=>{UI.fname=$('#fcn').value;UI.fsex=d.v;render
 function softCare(){const p=pet(),x=document.createElement('div');x.innerHTML=careHtml(p);const n=$('.fpn');if(tab==='cuidar'&&n){const seg=n.querySelector('.ftb');[...n.children].forEach(c=>c!==seg&&c.remove());n.append(...x.childNodes)}const c=$('.fcn b');if(c)c.textContent=p.coins||0}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)arm()});setTimeout(arm,1200);
 /* desenho do widget do celular: só os bichinhos, grandes e cortados embaixo, fundo transparente. m: 'feliz' | 'normal' | 'dorme' */
-function widgetArt(m){const l=pets().slice(0,MAXP),n=l.length,sl=m==='dorme',xs=n===1?[180]:n===2?[104,256]:[62,180,298],sc=(n===1?1.5:n===2?1.28:1.02)*(sl&&n>1?.9:1),by=sl?(n===1?160:164):(n===1?222:n===2?204:194);
+function widgetArt(m){const l=pets().slice(0,MAXP),n=l.length,sl=m==='dorme';
+ /* [x, chão, escala] de cada bichinho; com 3, dois atrás e um na frente */
+ const P=sl?(n===1?[[180,236,1.9]]:n===2?[[100,226,1.25],[262,226,1.25]]:[[96,168,1.05],[266,168,1.05],[180,246,1.2]]):(n===1?[[180,300,1.9]]:n===2?[[110,288,1.58],[250,288,1.58]]:[[90,214,1.28],[270,214,1.28],[180,302,1.45]]);
  const st='<style>.cl,.tng,.jh,.jhh,.zs{opacity:0}.zz .op{opacity:0}.zz .cl{opacity:1}'+(m==='feliz'?'.cey .op{opacity:0}.cey .cl{opacity:1}':'')+'</style>';
- const hs=m==='feliz'?'<g fill="#F08A9B"><path d="M26 36c-4-5-12-1-8 5l8 8 8-8c4-6-4-10-8-5z"/><path d="M334 22c-3.2-4-9.6-1-6.4 4l6.4 6.4 6.4-6.4c3.2-5-3.2-8-6.4-4z"/></g>':'',
-  zs=sl?'<g fill="#C9C3E6" font-family="sans-serif" font-weight="700"><text x="300" y="58" font-size="20">z</text><text x="316" y="38" font-size="26">z</text><text x="336" y="16" font-size="30">z</text></g>':'';
- return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 170" width="720" height="340">'+st+hs+l.map((p,i)=>'<g transform="translate('+xs[i]+','+by+') scale('+sc+')">'+cat(p.coat,Math.min(3,stg(p.xp)),{sleep:sl})+'</g>').join('')+zs+'</svg>'}
+ const hs=m==='feliz'?'<g fill="#F08A9B"><path d="M26 46c-4-5-12-1-8 5l8 8 8-8c4-6-4-10-8-5z"/><path d="M334 30c-3.2-4-9.6-1-6.4 4l6.4 6.4 6.4-6.4c3.2-5-3.2-8-6.4-4z"/><path d="M320 92c-2.4-3-7.2-.8-4.8 3l4.8 4.8 4.8-4.8c2.4-3.8-2.4-6-4.8-3z"/></g>':'',
+  zs=sl?'<g fill="#C9C3E6" font-family="sans-serif" font-weight="700"><text x="296" y="78" font-size="22">z</text><text x="314" y="54" font-size="28">z</text><text x="334" y="28" font-size="34">z</text></g>':'';
+ const ord=n===3?[1,2,0]:l.map((x,i)=>i);
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 250" width="720" height="500">'+st+hs+ord.map((j,i)=>{const p=l[j],q=P[i];return '<g transform="translate('+q[0]+','+q[1]+') scale('+q[2]+')">'+cat(p.coat,Math.min(3,stg(p.xp)),{sleep:sl})+'</g>'}).join('')+zs+'</svg>'}
 return{homeCard,scan,pet,pets,T,answer,finish,cat,scene,stg,widgetArt,earn:(p,c,x)=>{earn(p,c,x);keep(p)}}})();
