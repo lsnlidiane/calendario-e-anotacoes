@@ -522,3 +522,13 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 @media(min-width:901px){.hgrid{position:relative;grid-template-columns:minmax(0,var(--hl,1fr)) minmax(0,var(--hr,1fr))}.hcol{container-type:inline-size}
  #hgrip{display:block;position:absolute;top:0;bottom:0;width:18px;left:calc((100% - 18px)*var(--hp,.5));cursor:col-resize;touch-action:none;outline:none}#hgrip::after{content:"";position:absolute;left:8px;top:0;bottom:0;width:3px;border-radius:3px;background:var(--acc);opacity:0;transition:opacity .15s}#hgrip:is(:hover,:focus-visible,.on)::after{opacity:.55}}
 @container (max-width:330px){.ql{grid-template-columns:minmax(0,1fr)}}@container (min-width:560px){.ql{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* páginas, favoritas e bases em quadrados ou retângulos */
+.gbox:is(.sv-quadros,.sv-blocos)>.si{padding-left:4px;overflow:hidden}.gbox.sv-blocos>.si{padding-left:10px}.gbox:is(.sv-quadros,.sv-blocos)>.node .pi{margin:0}.gbox.sv-quadros>.si .pi{width:20px;height:20px}
+.gbox:is(.sv-quadros,.sv-blocos)>.node .tw{position:absolute;left:2px;top:2px;margin:0}.gbox.sv-blocos>.node .tw{left:auto;right:4px;top:auto;bottom:6px}.gbox:is(.sv-quadros,.sv-blocos)>.node .na{position:absolute;right:3px;top:3px;margin:0;background:inherit;border-radius:var(--rs)}.gbox:is(.sv-quadros,.sv-blocos)>.node .na .ib+.ib{display:none}
+.gbox:is(.sv-quadros,.sv-blocos)>.node[style]:not([style*="--d:0"]){background:var(--bg3)}
+.side-mini #sidebar .gbox{display:block;padding:0}
+/* margens: busca, subtítulos e espaços entre blocos */
+.pal .in{gap:12px;padding:12px 14px 12px 22px}.pal .in>svg{width:20px;height:20px;flex:none}.pal .in input,.pal .in input:focus{flex:1;min-width:0;border:0!important;background:none!important;box-shadow:none!important;padding:0!important}.pal .rs{padding:8px 12px 14px}.pal .mi{min-height:42px;padding:7px 10px;gap:12px}.pal .mi>:is(svg,.pi):first-child{width:18px;height:18px;flex:none}.pal .mh{padding:12px 10px 6px}
+.ph .sub{flex:1 1 100%;margin-left:0;padding:0;font-weight:400}.ph .sub:hover{background:none}
+.recent{padding-bottom:18px}.sline+#tsh[hidden]+.fd{margin-top:14px}#lgl p{margin-bottom:9px}
+@media(max-width:900px){.dl.pal{border-radius:0}.pal .in{padding:calc(10px + env(safe-area-inset-top)) 10px 10px 18px}.pal .rs{padding:6px 8px calc(16px + env(safe-area-inset-bottom))}.fin>.ph h1{flex:1 1 calc(100% - 120px)}.fin>.ph>:not(h1,.pri){order:1}}
