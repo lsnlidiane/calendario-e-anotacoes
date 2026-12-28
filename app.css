@@ -532,3 +532,6 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 .ph .sub{flex:1 1 100%;margin-left:0;padding:0;font-weight:400}.ph .sub:hover{background:none}
 .recent{padding-bottom:18px}.sline+#tsh[hidden]+.fd{margin-top:14px}#lgl p{margin-bottom:9px}
 @media(max-width:900px){.dl.pal{border-radius:0}.pal .in{padding:calc(10px + env(safe-area-inset-top)) 10px 10px 18px}.pal .rs{padding:6px 8px calc(16px + env(safe-area-inset-bottom))}.fin>.ph h1{flex:1 1 calc(100% - 120px)}.fin>.ph>:not(h1,.pri){order:1}}
+/* botão Criar no começo da barra lateral */
+.snew{display:flex;width:100%;flex:none;margin:8px 0 6px;min-height:36px}.side-mini .snew{padding:0}.side-mini .snew span{display:none}.side-mini .snew svg{width:18px;height:18px}
+@media(max-width:900px){.snew{min-height:44px;font-size:15px}}
