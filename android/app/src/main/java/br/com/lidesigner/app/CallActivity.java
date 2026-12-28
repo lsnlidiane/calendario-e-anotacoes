@@ -26,6 +26,7 @@ public class CallActivity extends Activity {
     build(getIntent());
   }
   protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); build(i); }
+  protected void onResume() { super.onResume(); RingService.calm(this); }
   protected void onDestroy() { if (cur.get() == this) cur.clear(); super.onDestroy(); }
 
   private TextView text(String s, float size, int color, Typeface tf) {

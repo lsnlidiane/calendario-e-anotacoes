@@ -28,9 +28,9 @@ public class RingService extends Service {
     PendingIntent full = PendingIntent.getActivity(this, 7, screen(this, id, title, at), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     /* em uso, com a tela de ligação abrindo por cima, o aviso do topo fica quieto para não cobrir */
     boolean direct = (MainActivity.visible || Perms.over(this)) && getSystemService(PowerManager.class).isInteractive() && !getSystemService(KeyguardManager.class).isKeyguardLocked();
-    Notification.Builder nb = Notify.base(this, direct ? Agenda.CH_ON : Agenda.CH_CALL, id, title, "LiDesigner está ligando · " + Notify.when(at)).setCategory(Notification.CATEGORY_CALL).setPriority(Notification.PRIORITY_MAX)
-      .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setContentIntent(full);
-    Notification n = (direct ? nb : nb.setFullScreenIntent(full, true)).build();
+    /* sempre com o aviso no topo e a tela cheia: se a tela de ligação não conseguir abrir, o aviso fica visível com Parar, Feito e Adiar.
+       Quando a tela de ligação abre, ela troca o aviso por um quieto (calm) para não cobrir os botões. */
+    Notification n = note(Agenda.CH_CALL, full);
     try {
       if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK); else startForeground(1, n);
     } catch (RuntimeException e) { Notify.missed(this, id, title, at); stopSelf(); return START_NOT_STICKY; }
@@ -41,6 +41,17 @@ public class RingService extends Service {
     ring(); h.postDelayed(this::stopSelf, 60000);
     return START_NOT_STICKY;
   }
+  private Notification note(String ch, PendingIntent full) {
+    Notification.Builder nb = Notify.base(this, ch, id, title, "LiDesigner está ligando · " + Notify.when(at)).setCategory(Notification.CATEGORY_CALL).setPriority(Notification.PRIORITY_MAX)
+      .setVisibility(Notification.VISIBILITY_PUBLIC).setOngoing(true).setContentIntent(full).setOnlyAlertOnce(true);
+    nb.addAction(new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_bell), "Parar", Notify.action(this, id, "parar")).build());
+    if (Agenda.CH_CALL.equals(ch)) nb.setFullScreenIntent(full, true);
+    return nb.build();
+  }
+  /** A tela de ligação abriu: o aviso do topo fica quieto. */
+  static void calm(Context c) { RingService s = me; if (s == null || !on) return; try { PendingIntent full = PendingIntent.getActivity(s, 7, screen(s, s.id, s.title, s.at), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT); s.getSystemService(NotificationManager.class).notify(1, s.note(Agenda.CH_ON, full)); } catch (RuntimeException e) { /* fica o aviso de antes */ } }
+  private static RingService me;
+  public void onCreate() { super.onCreate(); me = this; }
   private void ring() {
     AudioAttributes aa = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
     for (int type : new int[]{RingtoneManager.TYPE_RINGTONE, RingtoneManager.TYPE_ALARM, RingtoneManager.TYPE_NOTIFICATION}) {
@@ -53,7 +64,7 @@ public class RingService extends Service {
   }
   void quiet() { if (mp != null) { try { mp.stop(); } catch (IllegalStateException e) { /* já parou */ } mp.release(); mp = null; } if (vib != null) vib.cancel(); }
   public void onDestroy() {
-    h.removeCallbacksAndMessages(null); quiet(); on = false; if (wl != null && wl.isHeld()) wl.release();
+    if (me == this) me = null; h.removeCallbacksAndMessages(null); quiet(); on = false; if (wl != null && wl.isHeld()) wl.release();
     stopForeground(STOP_FOREGROUND_REMOVE); CallActivity.close();
     if (!answered && !id.isEmpty()) Notify.missed(this, id, title, at);
     Agenda.schedule(this); super.onDestroy();
