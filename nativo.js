@@ -38,7 +38,9 @@ window.addEventListener('cloud-ready',()=>{link();setTimeout(()=>{ready=true;sen
 setInterval(()=>{link();send()},20000);
 /* baixar arquivo: o aplicativo salva em Downloads */
 window.download=(data,name,type)=>{const f=new FileReader();f.onload=()=>post({t:'baixar',n:name,d:String(f.result).split(',')[1]||'',m:(type||'application/json').split(';')[0]});f.readAsDataURL(new Blob([data]))};
-window.LiNativo={open:u=>post({t:'abrir',u}),test:()=>post({t:'teste'}),perms:()=>post({t:'permissoes'}),get info(){return info}};
+/* compartilhar (aplicativo 1.4 em diante): abre o menu do Android com o arquivo */
+const share=(data,name,type)=>{const f=new FileReader();f.onload=()=>post({t:'compartilhar',n:name,d:String(f.result).split(',')[1]||'',m:(type||'application/octet-stream').split(';')[0]});f.readAsDataURL(new Blob([data]))};
+window.LiNativo={open:u=>post({t:'abrir',u}),share,get canShare(){return info.v>=5},test:()=>post({t:'teste'}),perms:()=>post({t:'permissoes'}),get info(){return info}};
 document.documentElement.classList.add('nativo');
 post({t:'ola'});
 })();

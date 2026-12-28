@@ -17,6 +17,8 @@ jobs:
           mkdir -p /tmp/saida; cd android
           gradle --no-daemon assembleDebug assembleRelease 2>&1 | tee /tmp/saida/log.txt; r=${PIPESTATUS[0]}
           cp app/build/outputs/apk/release/*.apk /tmp/saida/sem-assinatura.apk || true
+          bt=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1); mkdir -p /tmp/saida/ferramentas
+          cp $bt/lib/apksigner.jar $bt/zipalign /tmp/saida/ferramentas/ || true; cp -r $bt/lib64 /tmp/saida/ferramentas/ 2>/dev/null || true
           echo "r=$r" >> $GITHUB_ENV
       - name: Liga o acelerador do celular virtual
         if: env.r == '0'

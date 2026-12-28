@@ -82,6 +82,7 @@ public class MainActivity extends Activity {
       case "teste": Agenda.sp(this).edit().putLong("test", System.currentTimeMillis() + 10000).commit(); Agenda.schedule(this); break;
       case "voltar": moveTaskToBack(true); break;
       case "baixar": save(m.optString("n"), m.optString("m"), m.optString("d")); break;
+      case "compartilhar": share(m.optString("n"), m.optString("m"), m.optString("d")); break;
       default: break;
     }
   }
@@ -92,6 +93,15 @@ public class MainActivity extends Activity {
       ContentValues v = new ContentValues(); v.put(MediaStore.Downloads.DISPLAY_NAME, name); v.put(MediaStore.Downloads.MIME_TYPE, mime);
       write(getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v), data); toast("Salvo em Downloads: " + name);
     } catch (Exception e) { toast("Não consegui salvar o arquivo."); }
+  }
+  private void share(String name, String mime, String b64) {
+    try {
+      byte[] data = Base64.decode(b64, Base64.DEFAULT); name = name.replaceAll("[\\\\/:*?\"<>|]", "-").replaceAll("^\\.+", ""); if (name.isEmpty()) name = "arquivo";
+      Uri u = Partilha.put(this, name, data); if (mime == null || mime.isEmpty()) mime = "application/octet-stream";
+      Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      i.setClipData(ClipData.newRawUri(name, u));
+      startActivity(Intent.createChooser(i, "Compartilhar " + name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+    } catch (Exception e) { toast("Não consegui compartilhar o arquivo."); }
   }
   private byte[] pending;
   private void write(Uri u, byte[] d) throws Exception { try (OutputStream o = getContentResolver().openOutputStream(u)) { o.write(d); } }
