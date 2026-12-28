@@ -2742,7 +2742,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261228-listas'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261228-servidor'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -3149,10 +3149,28 @@
         .catch(function (e) { if (e && e.code === 401) { asked = true; return ask().then(call); } throw e; })
         .then(function (r) { drop(); return r; }, function (e) { drop(); throw e; });
     }
-    function renameGoogleList(id, name) { return gclick(TASKS + '/users/@me/lists/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ title: name }) }); }
+    /* primeiro o servidor (serve no celular e não abre janela). Só cai para a conexão deste aparelho quando é certo que o
+       servidor não fez nada: função ainda sem este pedido (unknown_action) ou sem autorização. Falha incerta não repete, para não duplicar */
+    function viaServer(action, extra, local) {
+      return checkServerSync().then(function (s) {
+        if (!s.connected) return local();
+        return invokeGoogleSyncFunction(action, extra).catch(function (e) {
+          if (e.message === 'server_unavailable' || e.serverCode === 'unknown_action' || e.serverCode === 'needs_consent') return local();
+          throw e;
+        });
+      });
+    }
+    function renameGoogleList(id, name) { return viaServer('rename_list', { id: id, name: name }, function () { return renameHere(id, name); }); }
+    function renameHere(id, name) { return gclick(TASKS + '/users/@me/lists/' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify({ title: name }) }); }
     /* lista de tarefas ou agenda nova, criada direto no Google */
     function createGoogle(kind, name) {
       if (!user || !hasGoogle) { var e = new Error('sem_google'); e.code = 'sem_google'; return Promise.reject(e); }
+      return viaServer('create_dest', { kind: kind === 'list' ? 'list' : 'calendar', name: name }, function () { return createHere(kind, name); }).then(function (r) {
+        return r.source ? r : kind === 'list' ? { id: r.id, googleId: r.id, title: r.title, name: r.title, source: 'google' }
+          : { id: r.id, googleId: r.id, name: r.title, title: r.title, color: null, primary: false, selected: true, source: 'google', accessRole: 'owner', writable: true };
+      });
+    }
+    function createHere(kind, name) {
       return kind === 'list'
         ? gclick(TASKS + '/users/@me/lists', { method: 'POST', body: JSON.stringify({ title: name }) }).then(function (l) { return { id: l.id, googleId: l.id, title: l.title || name, name: l.title || name, source: 'google' }; })
         : gclick(CAL + '/calendars', { method: 'POST', body: JSON.stringify({ summary: name, timeZone: 'America/Sao_Paulo' }) }).then(function (c) { return { id: c.id, googleId: c.id, name: c.summary || name, title: c.summary || name, color: null, primary: false, selected: true, source: 'google', accessRole: 'owner', writable: true }; });

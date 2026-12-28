@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, finanças, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261228-listas">
+<link rel="manifest" href="manifest.webmanifest?v=20261228-servidor">
 <link rel="icon" type="image/png" sizes="192x192" href="icon.svg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1a1a'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='Helvetica,Arial,sans-serif' font-size='28' font-weight='700' letter-spacing='-1' fill='%23ffffff'%3ELi%3C/text%3E%3C/svg%3E">
@@ -26,19 +26,19 @@
  if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
  var had=!!navigator.serviceWorker.controller,guard=false;
  navigator.serviceWorker.addEventListener('controllerchange',function(){
-  var c=navigator.serviceWorker.controller;if(guard||!had||(c&&c.scriptURL.indexOf('v=20261228-listas')>0))return;
+  var c=navigator.serviceWorker.controller;if(guard||!had||(c&&c.scriptURL.indexOf('v=20261228-servidor')>0))return;
   var last=0;try{last=+(sessionStorage.getItem('lidesigner-sw-reloaded-at')||0)}catch(e){}
   if(Date.now()-last<30000)return;guard=true;
   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
   location.reload();
  });
- navigator.serviceWorker.register('sw.js?v=20261228-listas',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20261228-servidor',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="app.css?v=20261228-listas">
+<link rel="stylesheet" href="app.css?v=20261228-servidor">
 </head>
 <body>
 <div id="app">
@@ -49,20 +49,20 @@
 <div id="mscrim"></div><div id="menu" hidden></div>
 <div id="modal-root"></div><div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=20261228-listas"></script>
-<script src="core.js?v=20261228-listas"></script>
-<script src="ui.js?v=20261228-listas"></script>
-<script src="editor.js?v=20261228-listas"></script>
-<script src="views.js?v=20261228-listas"></script>
-<script src="anexos.js?v=20261228-listas"></script>
-<script src="liga.js?v=20261228-listas"></script>
-<script src="fin.js?v=20261228-listas"></script>
-<script src="cofre.js?v=20261228-listas"></script>
-<script src="news.js?v=20261228-listas"></script>
-<script src="livros.js?v=20261228-listas"></script>
-<script src="filmes.js?v=20261228-listas"></script>
-<script src="mapa.js?v=20261228-listas"></script>
-<script src="foco.js?v=20261228-listas"></script>
+<script src="config.js?v=20261228-servidor"></script>
+<script src="core.js?v=20261228-servidor"></script>
+<script src="ui.js?v=20261228-servidor"></script>
+<script src="editor.js?v=20261228-servidor"></script>
+<script src="views.js?v=20261228-servidor"></script>
+<script src="anexos.js?v=20261228-servidor"></script>
+<script src="liga.js?v=20261228-servidor"></script>
+<script src="fin.js?v=20261228-servidor"></script>
+<script src="cofre.js?v=20261228-servidor"></script>
+<script src="news.js?v=20261228-servidor"></script>
+<script src="livros.js?v=20261228-servidor"></script>
+<script src="filmes.js?v=20261228-servidor"></script>
+<script src="mapa.js?v=20261228-servidor"></script>
+<script src="foco.js?v=20261228-servidor"></script>
 <script>
 /* Início do app */
 (function(){
@@ -84,7 +84,7 @@
   if(ok||++n>8)history.replaceState(null,'',location.pathname+hashOf());else setTimeout(tryOpen,1000)})();
 })();
 </script>
-<script src="nativo.js?v=20261228-listas"></script>
-<script src="cloud.js?v=20261228-listas"></script>
+<script src="nativo.js?v=20261228-servidor"></script>
+<script src="cloud.js?v=20261228-servidor"></script>
 </body>
 </html>

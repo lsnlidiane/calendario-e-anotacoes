@@ -1800,6 +1800,34 @@ async function statusFor(ctx, ownerId) {
     errorCode: state.last_error_code || null,
   };
 }
+// Lista de tarefas ou agenda nova, e novo nome de lista, pedidos no app. Usa a
+// autorização guardada aqui: funciona no aplicativo do celular, sem janela.
+// A próxima sincronização traz a lista para o estado salvo.
+async function manageDest(ctx, ownerId, action, body) {
+  const name = String(body.name || "").trim().slice(0, 80);
+  const fail = (code, status) => { const e = new Error(code); e.syncCode = code; e.code = status; return e; };
+  if (!name) throw fail("missing_name", 400);
+  const kind = body.kind === "calendar" ? "calendar" : "list";
+  const id = String(body.id || "");
+  if (action === "rename_list" && !/^[\w-]{1,200}$/.test(id)) throw fail("missing_id", 400);
+  const credential = await dbSelectOne(ctx, "google_credentials", { owner_id: ownerId }, "*");
+  if (!credential || credential.revoked_at) {
+    const e = fail("needs_consent", 409); e.needsReconnect = true; throw e;
+  }
+  const token = await getAccessToken(ctx, ownerId, credential, false);
+  const refresh = () => getAccessToken(ctx, ownerId, credential, true);
+  if (action === "rename_list") {
+    const l = await googleFetch(ctx, token, TASKS + "/users/@me/lists/" + q(id),
+      { method: "PATCH", body: { title: name } }, refresh);
+    return { id: l.id, title: l.title || name };
+  }
+  const r = kind === "list"
+    ? await googleFetch(ctx, token, TASKS + "/users/@me/lists",
+      { method: "POST", body: { title: name } }, refresh)
+    : await googleFetch(ctx, token, CAL + "/calendars",
+      { method: "POST", body: { summary: name, timeZone: "America/Sao_Paulo" } }, refresh);
+  return { id: r.id, title: r.title || r.summary || name };
+}
 async function disconnectGoogle(ctx, ownerId) {
   const credential = await dbSelectOne(ctx, "google_credentials",
     { owner_id: ownerId }, "*");
@@ -2248,6 +2276,7 @@ export function createHandler(deps) {
       if (body.action === "status") result = await statusFor(ctx, user.id);
       else if (body.action === "connect") result = await connectGoogle(ctx, user, body.code);
       else if (body.action === "sync") result = await syncOwner(ctx, user.id, { force: !!body.force });
+      else if (body.action === "create_dest" || body.action === "rename_list") result = await manageDest(ctx, user.id, body.action, body);
       else if (body.action === "disconnect") result = await disconnectGoogle(ctx, user.id);
       else return jsonResponse(ctx, req, 400, { ok: false, code: "unknown_action" });
       return jsonResponse(ctx, req, 200, Object.assign({ ok: true }, result));
