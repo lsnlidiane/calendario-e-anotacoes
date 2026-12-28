@@ -2372,7 +2372,9 @@
             t._googleUpload = 'sending'; t._googleUploadStartedAt = Date.now();
             persistGoogleRowPatch('task', oldTaskId, mutationId,
               { _googleUpload: 'sending', _googleUploadStartedAt: t._googleUploadStartedAt }, syncOwnerId);
-            return gfetch(TASKS + '/lists/' + encodeURIComponent(listId) + '/tasks',
+            /* subtarefa: vai para baixo da tarefa de cima no Google (lá só existe um nível, então usa a mais alta) */
+            var pg = googleParentOf(t, listId);
+            return gfetch(TASKS + '/lists/' + encodeURIComponent(listId) + '/tasks' + (pg ? '?parent=' + encodeURIComponent(pg) : ''),
               { method: 'POST', body: JSON.stringify({ title: t.title || 'Sem título', notes: [t.notes || t.description || '', t.time ? 'Hora: ' + t.time : ''].filter(Boolean).join('\n'),
                 due: due ? String(due).slice(0, 10) + 'T00:00:00.000Z' : undefined,
                 status: (t.status === 'completed' || t.done) ? 'completed' : 'needsAction' }) })
@@ -2399,6 +2401,12 @@
           var backoffBase = CFG.GOOGLE_BACKOFF_MS != null ? CFG.GOOGLE_BACKOFF_MS : 2000;
           var sleep = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
           var rateLimited = false, sentJobs = 0;
+          function googleParentOf(t, listId) {
+            var all = (typeof S !== 'undefined' && S.tasks) || [], seen = 0, cur = t, top = null;
+            var up = function (x) { return x.parentId == null && !x.parentM ? null : all.find(function (y) { return !y.deletedAt && (String(y.id) === String(x.parentId) || (y.googleId && (String(y.googleId) === String(x.parentId) || 'gt-' + y.googleId === String(x.parentId))) || (x.parentM && y._clientMutationId === x.parentM)); }) || null; };
+            while (seen++ < 8) { var u = up(cur); if (!u) break; top = u; cur = u; }
+            return top && top.googleId && (!top.listId || top.listId === listId) ? top.googleId : null;
+          }
           function runSendQueue(jobs) {
             var queue = jobs.slice(0, SEND_LIMIT);
             if (jobs.length > SEND_LIMIT) {
@@ -2732,7 +2740,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261228-lendo'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261228-caixinhas'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
