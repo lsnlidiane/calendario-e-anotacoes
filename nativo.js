@@ -31,7 +31,7 @@ function drain(){if(!queue.length||!ready||!currentOwnerId)return;const left=[],
 N.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
  if(m.t==='info'){info=m;link();if(window.PushAPI)PushAPI.renderSettings();window.dispatchEvent(new Event('li-info'))}
  else if(m.t==='pendentes'){const k=new Set(queue.map(a=>a.k));(m.l||[]).forEach(a=>{if(!k.has(a.k))queue.push(a)});drain()}
- else if(m.t==='voltar'){const p=document.getElementById('cloud-panel'),x=document.querySelector('#modal-root [data-a="dlg-x"],#modal-root .x');
+ else if(m.t==='voltar'){const p=document.querySelector('.anxv')||document.getElementById('cloud-panel'),x=document.querySelector('#modal-root [data-a="dlg-x"],#modal-root .x');
   if(p)p.remove();else if(document.querySelector('#modal-root').children.length&&typeof closeDialog==='function')closeDialog();else if(document.body.classList.contains('side-open')){const s=document.getElementById('scrim');s&&s.click()}else post({t:'voltar'})}};
 window.addEventListener('app-state-changed',()=>setTimeout(send,300));
 window.addEventListener('cloud-ready',()=>{link();setTimeout(()=>{ready=true;send();drain()},4000)});
