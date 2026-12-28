@@ -546,3 +546,5 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 .brand i{background:#111 url(brand/marca.svg) center/56% no-repeat!important;color:transparent!important;font-size:0!important}
 .wmk{display:block;width:92px;height:21px;background:currentColor;-webkit-mask:url(brand/nome.svg) left center/contain no-repeat;mask:url(brand/nome.svg) left center/contain no-repeat}
 .side-mini .wmk{display:none}
+
+.bfin{flex:none;color:var(--mut);font-weight:450}.lgk.fin-in b{color:var(--green,#2E9E5B)}
