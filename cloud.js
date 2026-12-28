@@ -2467,6 +2467,8 @@
                 t._googleUpload = 'uploaded';
                 if ((old.reminders || []).length) t.reminders = old.reminders;
                 if ((old.tags || []).length) t.tags = old.tags;
+                /* status criado no app e evento da tarefa: o Google não conhece */
+                ['stage', 'evId', 'evM', 'evG', 'evDay'].forEach(function (k) { if (old[k]) t[k] = old[k]; });
                 if (old.sourceItemId) t.sourceItemId = old.sourceItemId; } });
             gEvents.forEach(function (e) { var old = adoptedExtras[e.googleId];
               if (old) { if (old._origin) e._origin = old._origin;
@@ -2740,7 +2742,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261228-destino'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261228-organiza'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

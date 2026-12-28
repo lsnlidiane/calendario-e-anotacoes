@@ -381,7 +381,7 @@ const STATUS_COLORS={'em andamento':'azul','nao iniciada':'cinza','nao iniciado'
 function normTxt(s){return String(s==null?'':s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim()}
 function statusColorName(s){const k=normTxt(s);if(!k||k==='sem status')return null;return STATUS_COLORS[k]||null}
 function itemStatusText(it){if(!it)return '';const v=it.props&&it.props.status;const t=Array.isArray(v)?v[0]:v;if(t)return String(t);return STATUS_LABEL[itemStatus(it)]||''}
-function taskStatusText(t){if(!t)return '';if(t.status==='completed'||t.kanban==='concluido')return 'Concluído';if(t.kanban==='em_andamento')return 'Em andamento';return 'A fazer'}
+function taskStatusText(t){if(!t)return '';if(t.status==='completed'||t.kanban==='concluido')return 'Concluído';return statTxt(taskStage(t))}
 function eventStatusText(ev){if(!ev)return '';if(ev.status&&STATUS_LABEL[ev.status])return STATUS_LABEL[ev.status];if(ev.status&&statusColorName(ev.status))return String(ev.status);const v=ev.props&&ev.props.status;return String(Array.isArray(v)?(v[0]||''):(v||''))}
 function statusPastel(text){return pastel(statusColorName(text))}
 function statusChipHtml(text){const p=statusPastel(text);if(!p||!text)return '';return '<span class="chip status-pill" style="background:'+p[1]+';color:'+p[0]+'"><span class="status-dot" style="background:'+p[0]+'"></span>'+esc(text)+'</span>'}

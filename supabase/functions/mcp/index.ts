@@ -163,7 +163,7 @@ function setTask(S, t, a, now) {
   if (!t.due) { if (a.hora) oops("Para ter hora, a tarefa precisa de uma data."); t.time = null; }
   if (a.lista) t.listId = byName(S.taskLists, "title", a.lista, "a lista").id;
   if (a.situacao) { const s = a.situacao; if (!["a_fazer", "em_andamento", "concluida"].includes(s)) oops("situacao: use a_fazer, em_andamento ou concluida.");
-    t.done = s === "concluida"; t.status = t.done ? "completed" : "needsAction"; t.kanban = t.done ? "concluido" : s; }
+    t.done = s === "concluida"; t.status = t.done ? "completed" : "needsAction"; t.kanban = t.done ? "concluido" : s; t.stage = null; }
   if (a.aviso_forte !== undefined) { t.reminders = strong(t.reminders, !!a.aviso_forte); if (a.aviso_forte && !t.due) oops("O aviso forte precisa de uma data."); }
   return stamp(t, now);
 }
