@@ -36,11 +36,11 @@ N.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
   if(p)p.remove();else if(document.querySelector('#modal-root').children.length&&typeof closeDialog==='function')closeDialog();else if(document.body.classList.contains('side-open')){const s=document.getElementById('scrim');s&&s.click()}else post({t:'voltar'})}};
 window.addEventListener('app-state-changed',()=>setTimeout(send,300));
 /* widget da tela inicial (aplicativo 1.5 em diante): desenha os bichinhos em 3 jeitos e manda com a ofensiva e o horário de dormir */
-const png=svg=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=720;c.height=340;c.getContext('2d').drawImage(i,0,0,720,340);ok(c.toDataURL('image/png').split(',')[1])};i.onerror=no;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+const png=svg=>new Promise((ok,no)=>{const m=/width="(\d+)" height="(\d+)"/.exec(svg),W=m?+m[1]:720,H=m?+m[2]:400,i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(i,0,0,W,H);ok(c.toDataURL('image/png').split(',')[1])};i.onerror=no;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
 let wkey='',wbusy=false,wt=0;
 async function widget(f){if(!(info.v>=6)||wbusy||!ready&&!f||typeof Foco==='undefined'||!Foco.widgetArt||typeof Livros==='undefined'||!Livros.widget)return'sem';let l;try{l=Foco.pets()}catch(e){return}if(!l||!l.length)return;
- const r=Livros.widget(),h=S.settings.sleepHours||null,k=JSON.stringify([l.map(p=>[p.name,p.coat,Foco.stg(p.xp)]),r,h]);if(k===wkey)return;wbusy=true;
- try{const[a,b,z]=await Promise.all(['feliz','normal','dorme'].map(m=>png(Foco.widgetArt(m))));post({t:'widget',a,b,z,s:r.s,lh:r.lh,h});wkey=k}catch(e){wbusy=false;return 'erro '+e}wbusy=false;return'ok'}
+ const r=Livros.widget(),h=S.settings.sleepHours||null,k=JSON.stringify([2,l.map(p=>[p.name,p.coat,Foco.stg(p.xp)]),r,h]);if(k===wkey)return;wbusy=true;
+ try{const M=['feliz','normal','dorme'],[a,b,z,aw,bw,zw]=await Promise.all(M.map(m=>png(Foco.widgetArt(m,'t'))).concat(M.map(m=>png(Foco.widgetArt(m,'w')))));post({t:'widget',a,b,z,aw,bw,zw,s:r.s,lh:r.lh,h});wkey=k}catch(e){wbusy=false;return 'erro '+e}wbusy=false;return'ok'}
 const wsoon=()=>{clearTimeout(wt);wt=setTimeout(widget,4000)};
 window.addEventListener('app-state-changed',wsoon);window.addEventListener('li-info',wsoon);document.addEventListener('visibilitychange',()=>{if(document.hidden)widget()});
 window.addEventListener('cloud-ready',()=>{link();setTimeout(()=>{ready=true;send();drain();wsoon()},4000)});

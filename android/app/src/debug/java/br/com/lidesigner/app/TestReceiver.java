@@ -5,8 +5,7 @@ public class TestReceiver extends BroadcastReceiver {
   public void onReceive(Context c, Intent i) {
     if (i.getBooleanExtra("widget", false)) { /* desenha o widget como ficaria na tela (4x3) e salva em Downloads */
       try {
-        android.widget.FrameLayout box = new android.widget.FrameLayout(c); android.view.View v = Bichos.views(c).apply(c, box);
-        int w = 960, h = 860; v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h);
+        android.widget.FrameLayout box = new android.widget.FrameLayout(c); float dn = c.getResources().getDisplayMetrics().density; int w = i.getIntExtra("w", 960), h = i.getIntExtra("h", 860); android.view.View v = Bichos.views(c, Math.round(w / dn), Math.round(h / dn)).apply(c, box); v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h);
         android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888); android.graphics.Canvas k = new android.graphics.Canvas(b); k.drawColor(0xFF000000); v.draw(k);
         try (java.io.OutputStream o = new java.io.FileOutputStream(new java.io.File(c.getCacheDir(), "widget-" + i.getStringExtra("n") + ".png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
         android.util.Log.i("LiTeste", "widget ok " + i.getStringExtra("n"));

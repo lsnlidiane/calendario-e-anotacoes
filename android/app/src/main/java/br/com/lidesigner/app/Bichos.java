@@ -18,7 +18,7 @@ public final class Bichos extends AppWidgetProvider {
   /** Dados que a página manda (mensagem 'widget'). */
   static void save(Context c, JSONObject m) {
     try {
-      for (String k : new String[]{"a", "b", "z"}) { String v = m.optString(k); if (v.isEmpty()) continue; try (OutputStream o = new FileOutputStream(img(c, k))) { o.write(Base64.decode(v, Base64.DEFAULT)); } }
+      for (String k : new String[]{"a", "b", "z", "aw", "bw", "zw"}) { String v = m.optString(k); if (v.isEmpty()) continue; try (OutputStream o = new FileOutputStream(img(c, k))) { o.write(Base64.decode(v, Base64.DEFAULT)); } }
       JSONObject h = m.optJSONObject("h");
       sp(c).edit().putInt("s", m.optInt("s")).putString("lh", m.optString("lh")).putString("h", h == null ? "" : h.toString()).putBoolean("ok", true).apply();
     } catch (Exception e) { /* fica a imagem anterior */ }
@@ -57,9 +57,20 @@ public final class Bichos extends AppWidgetProvider {
   private static final String[] DORME = {"Boa noite!", "Zzz… até amanhã", "Hora de sonhar"}, FELIZ = {"Meta batida!", "Que orgulho!", "Leitura feita!"}, LER = {"Bora ler hoje?", "Hora da leitura!", "Um capítulo hoje?"};
 
   private static void draw(Context c, AppWidgetManager m, int[] ids) {
-    RemoteViews v = views(c); for (int id : ids) m.updateAppWidget(id, v);
+    for (int id : ids) { android.os.Bundle o = m.getAppWidgetOptions(id); m.updateAppWidget(id, views(c, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))); }
   }
-  static RemoteViews views(Context c) {
+  @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, android.os.Bundle o) { draw(c, m, new int[]{id}); }
+  /** Encaixa o desenho, sem esticar, na área que sobra embaixo do texto: centralizado e encostado embaixo. */
+  private static Bitmap fit(Context c, Bitmap art, int wdp, int hdp) {
+    float d = Math.min(c.getResources().getDisplayMetrics().density, 2.5f); int W = Math.round(wdp * d), H = Math.round(hdp * d);
+    float cap = 1100f / Math.max(W, H); if (cap < 1) { W = Math.round(W * cap); H = Math.round(H * cap); }
+    if (W < 40 || H < 40) return art;
+    Bitmap out = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888); float k = Math.min((float) W / art.getWidth(), (float) H / art.getHeight());
+    int w = Math.round(art.getWidth() * k), h = Math.round(art.getHeight() * k);
+    new Canvas(out).drawBitmap(art, null, new Rect((W - w) / 2, H - h, (W - w) / 2 + w, H), new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
+    return out;
+  }
+  static RemoteViews views(Context c, int wdp, int hdp) {
     SharedPreferences p = sp(c); long now = System.currentTimeMillis(); JSONObject h = null;
     try { String v = p.getString("h", ""); if (!v.isEmpty()) h = new JSONObject(v); } catch (JSONException e) { /* sem horário */ }
     Calendar t = Calendar.getInstance(); String today = day(t); t.add(Calendar.DAY_OF_MONTH, -1); String yest = day(t);
@@ -69,8 +80,10 @@ public final class Bichos extends AppWidgetProvider {
     v.setInt(R.id.wb_root, "setBackgroundResource", zz ? R.drawable.widget_noite : hit ? R.drawable.widget_feliz : R.drawable.widget_dia);
     v.setTextViewText(R.id.wb_num, String.valueOf(s)); v.setTextColor(R.id.wb_num, zz ? 0xFFFFB36B : 0xFFE0603A);
     v.setTextViewText(R.id.wb_txt, !ok ? "Abra o LiDesigner" : zz ? DORME[k] : hit ? FELIZ[k] : LER[k]); v.setTextColor(R.id.wb_txt, zz ? 0xFFEDE7F6 : 0xFF5A4636);
-    File f = img(c, zz ? "z" : hit ? "a" : "b"); Bitmap bm = f.isFile() ? BitmapFactory.decodeFile(f.getPath()) : null;
-    if (bm != null) v.setImageViewBitmap(R.id.wb_img, bm); else v.setImageViewResource(R.id.wb_img, R.drawable.ic_fg);
+    if (wdp <= 0) wdp = 300; if (hdp <= 0) hdp = 260; int ah = Math.max(60, hdp - 104); /* o texto de cima ocupa uns 104dp */
+    String key = zz ? "z" : hit ? "a" : "b"; File f = img(c, key + "w"); if ((float) wdp / ah < 1.44f || !f.isFile()) f = img(c, key);
+    Bitmap bm = f.isFile() ? BitmapFactory.decodeFile(f.getPath()) : null;
+    if (bm != null) v.setImageViewBitmap(R.id.wb_img, fit(c, bm, wdp, ah)); else v.setImageViewResource(R.id.wb_img, R.drawable.ic_fg);
     Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("lidesigner://foco")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     v.setOnClickPendingIntent(R.id.wb_root, PendingIntent.getActivity(c, 31, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
