@@ -56,7 +56,12 @@ public class MainActivity extends Activity {
     Agenda.schedule(this);
   }
   private void go(Intent i) {
-    Uri u = i == null ? null : i.getData(); String code = u != null && "lidesigner".equals(u.getScheme()) ? u.getQueryParameter("code") : null;
+    Uri u = i == null ? null : i.getData();
+    if (u != null && "lidesigner".equals(u.getScheme()) && "foco".equals(u.getHost())) {
+      if (page != null) try { page.postMessage(new JSONObject().put("t", "ir").put("v", "foco").toString()); return; } catch (JSONException e) { /* recarrega */ }
+      page = null; w.loadUrl(Web.HOME + "#v=foco"); return;
+    }
+    String code = u != null && "lidesigner".equals(u.getScheme()) ? u.getQueryParameter("code") : null;
     page = null; w.loadUrl(code != null && code.matches("[\\w-]{10,200}") ? Web.HOME + "?code=" + code : Web.HOME);
   }
   protected void onNewIntent(Intent i) { super.onNewIntent(i); if (i.getData() != null) go(i); }
@@ -82,6 +87,7 @@ public class MainActivity extends Activity {
       case "teste": Agenda.sp(this).edit().putLong("test", System.currentTimeMillis() + 10000).commit(); Agenda.schedule(this); break;
       case "voltar": moveTaskToBack(true); break;
       case "baixar": save(m.optString("n"), m.optString("m"), m.optString("d")); break;
+      case "widget": Bichos.save(this, m); break;
       case "compartilhar": share(m.optString("n"), m.optString("m"), m.optString("d")); break;
       default: break;
     }

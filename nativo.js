@@ -30,11 +30,20 @@ function drain(){if(!queue.length||!ready||!currentOwnerId)return;const left=[],
  if(left.length)setTimeout(drain,1500)}
 N.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
  if(m.t==='info'){info=m;link();if(window.PushAPI)PushAPI.renderSettings();window.dispatchEvent(new Event('li-info'))}
+ else if(m.t==='ir'){const v=String(m.v||'').replace(/[^a-z]/g,'');if(location.hash==='#v='+v){UI.view=v;render()}else location.hash='#v='+v}
  else if(m.t==='pendentes'){const k=new Set(queue.map(a=>a.k));(m.l||[]).forEach(a=>{if(!k.has(a.k))queue.push(a)});drain()}
  else if(m.t==='voltar'){const p=document.querySelector('.anxv')||document.getElementById('cloud-panel'),x=document.querySelector('#modal-root [data-a="dlg-x"],#modal-root .x');
   if(p)p.remove();else if(document.querySelector('#modal-root').children.length&&typeof closeDialog==='function')closeDialog();else if(document.body.classList.contains('side-open')){const s=document.getElementById('scrim');s&&s.click()}else post({t:'voltar'})}};
 window.addEventListener('app-state-changed',()=>setTimeout(send,300));
-window.addEventListener('cloud-ready',()=>{link();setTimeout(()=>{ready=true;send();drain()},4000)});
+/* widget da tela inicial (aplicativo 1.5 em diante): desenha os bichinhos em 3 jeitos e manda com a ofensiva e o horário de dormir */
+const png=svg=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=720;c.height=340;c.getContext('2d').drawImage(i,0,0,720,340);ok(c.toDataURL('image/png').split(',')[1])};i.onerror=no;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+let wkey='',wbusy=false,wt=0;
+async function widget(){if(!(info.v>=6)||wbusy||!ready||!window.Foco||!Foco.widgetArt||!window.Livros||!Livros.widget)return;let l;try{l=Foco.pets()}catch(e){return}if(!l||!l.length)return;
+ const r=Livros.widget(),h=S.settings.sleepHours||null,k=JSON.stringify([l.map(p=>[p.name,p.coat,Foco.stg(p.xp)]),r,h]);if(k===wkey)return;wbusy=true;
+ try{const[a,b,z]=await Promise.all(['feliz','normal','dorme'].map(m=>png(Foco.widgetArt(m))));post({t:'widget',a,b,z,s:r.s,lh:r.lh,h});wkey=k}catch(e){}wbusy=false}
+const wsoon=()=>{clearTimeout(wt);wt=setTimeout(widget,4000)};
+window.addEventListener('app-state-changed',wsoon);window.addEventListener('li-info',wsoon);document.addEventListener('visibilitychange',()=>{if(document.hidden)widget()});
+window.addEventListener('cloud-ready',()=>{link();setTimeout(()=>{ready=true;send();drain();wsoon()},4000)});
 setInterval(()=>{link();send()},20000);
 /* baixar arquivo: o aplicativo salva em Downloads */
 window.download=(data,name,type)=>{const f=new FileReader();f.onload=()=>post({t:'baixar',n:name,d:String(f.result).split(',')[1]||'',m:(type||'application/json').split(';')[0]});f.readAsDataURL(new Blob([data]))};

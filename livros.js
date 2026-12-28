@@ -2,7 +2,7 @@
    Os livros ficam em S.books, na conta. Apagar manda para a Lixeira. */
 const Livros=(()=>{
 Object.assign(ICON_PATHS,{headphones:'M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3',tablet:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'});
-const V='20261228-sono';
+const V='20261228-widget';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));
@@ -254,4 +254,4 @@ function miss(code,down){dialog({title:down?'Sem resposta':'Não achei este livr
 Object.assign(A,{book:(el,e,d)=>sheet(d.id),'book-scan':scan,'book-new':()=>form(),'book-pick':(el,e,d)=>{const x=fl.res[+d.id];if(x)choose(el,x)},'book-pick-au':(el,e,d)=>{const x=(fl.au||[])[+d.id];if(x)choose(el,Object.assign({},x,{fmt:'audio'}))},'book-tab':(el,e,d)=>{fl.st=d.k||'';fl.q='';render();$('#main').scrollTop=0},
  'book-alta':(el,e,d)=>{const x=shown[+d.id];if(x)peek(x)},'book-taste':tastes,
  'book-goal':goalForm,'book-goal-pick':(el,e,d)=>goalPick(d.y),'book-today':todayForm});
-return{open:sheet,all:live,byId,scan,add,lookup,search:()=>{fl.st='';go('livros');setTimeout(()=>{const i=$('#lvq');if(i)i.focus()},80)}}})();
+return{open:sheet,all:live,byId,scan,add,lookup,widget:()=>{const d=new Date(),t=todayStr(d),y=todayStr(addDays(d,-1));return{s:streak(),lh:hitOn(t)?t:hitOn(y)?y:''}},search:()=>{fl.st='';go('livros');setTimeout(()=>{const i=$('#lvq');if(i)i.focus()},80)}}})();

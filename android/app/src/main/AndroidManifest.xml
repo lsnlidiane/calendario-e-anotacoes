@@ -30,6 +30,10 @@
     <service android:name=".RingService" android:exported="false" android:foregroundServiceType="mediaPlayback"/>
     <service android:name=".SendService" android:exported="false" android:foregroundServiceType="dataSync"/>
     <provider android:name=".Partilha" android:authorities="br.com.lidesigner.app.partilha" android:exported="false" android:grantUriPermissions="true"/>
+    <receiver android:name=".Bichos" android:exported="false" android:label="Gatinhas">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/bichos"/>
+    </receiver>
     <receiver android:name=".AlarmReceiver" android:exported="false"/>
     <receiver android:name=".BootReceiver" android:exported="true">
       <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/><action android:name="android.intent.action.TIME_SET"/><action android:name="android.intent.action.TIMEZONE_CHANGED"/></intent-filter>

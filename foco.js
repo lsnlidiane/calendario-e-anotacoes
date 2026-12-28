@@ -284,4 +284,10 @@ Object.assign(A,{'fc-sex':(el,e,d)=>{UI.fname=$('#fcn').value;UI.fsex=d.v;render
 /* atualiza medidores e saldo sem reiniciar a animação */
 function softCare(){const p=pet(),x=document.createElement('div');x.innerHTML=careHtml(p);const n=$('.fpn');if(tab==='cuidar'&&n){const seg=n.querySelector('.ftb');[...n.children].forEach(c=>c!==seg&&c.remove());n.append(...x.childNodes)}const c=$('.fcn b');if(c)c.textContent=p.coins||0}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)arm()});setTimeout(arm,1200);
-return{homeCard,scan,pet,pets,T,answer,finish,cat,scene,stg,earn:(p,c,x)=>{earn(p,c,x);keep(p)}}})();
+/* desenho do widget do celular: só os bichinhos, grandes e cortados embaixo, fundo transparente. m: 'feliz' | 'normal' | 'dorme' */
+function widgetArt(m){const l=pets().slice(0,MAXP),n=l.length,sl=m==='dorme',xs=n===1?[180]:n===2?[104,256]:[62,180,298],sc=(n===1?1.5:n===2?1.28:1.02)*(sl&&n>1?.9:1),by=sl?(n===1?160:164):(n===1?222:n===2?204:194);
+ const st='<style>.cl,.tng,.jh,.jhh,.zs{opacity:0}.zz .op{opacity:0}.zz .cl{opacity:1}'+(m==='feliz'?'.cey .op{opacity:0}.cey .cl{opacity:1}':'')+'</style>';
+ const hs=m==='feliz'?'<g fill="#F08A9B"><path d="M26 36c-4-5-12-1-8 5l8 8 8-8c4-6-4-10-8-5z"/><path d="M334 22c-3.2-4-9.6-1-6.4 4l6.4 6.4 6.4-6.4c3.2-5-3.2-8-6.4-4z"/></g>':'',
+  zs=sl?'<g fill="#C9C3E6" font-family="sans-serif" font-weight="700"><text x="300" y="58" font-size="20">z</text><text x="316" y="38" font-size="26">z</text><text x="336" y="16" font-size="30">z</text></g>':'';
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 170" width="720" height="340">'+st+hs+l.map((p,i)=>'<g transform="translate('+xs[i]+','+by+') scale('+sc+')">'+cat(p.coat,Math.min(3,stg(p.xp)),{sleep:sl})+'</g>').join('')+zs+'</svg>'}
+return{homeCard,scan,pet,pets,T,answer,finish,cat,scene,stg,widgetArt,earn:(p,c,x)=>{earn(p,c,x);keep(p)}}})();
