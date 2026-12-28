@@ -102,7 +102,7 @@ function onOwnerChanged(){UI.pageId=UI.boardId=UI.baseId=UI.theme=null;UI.view='
 
 /* ---------- desenhar ---------- */
 let lastKey='',cache={};
-function put(sel,html){if(cache[sel]===html)return false;cache[sel]=html;$(sel).innerHTML=html;return true}
+function put(sel,html){if(cache[sel]===html)return false;cache[sel]=html;const e=$(sel),o=e.querySelector('.sscroll'),y=o?o.scrollTop:0;e.innerHTML=html;if(y)e.querySelector('.sscroll').scrollTop=y;/* a barra lateral fica onde estava */return true}
 function render(){applyTheme();document.body.dataset.view=UI.view;const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.content=document.documentElement.dataset.theme==='dark'?'#191919':'#ffffff';
  renderSide();renderTop();renderMain();persistNav()}
 function renderMain(){const m=$('#main'),v=VIEWS[UI.view]?UI.view:'inicio',key=hashOf(),st=m.scrollTop,scr=[...m.querySelectorAll('[data-keep]')].map(x=>[x.dataset.keep,x.scrollLeft,x.scrollTop]);
