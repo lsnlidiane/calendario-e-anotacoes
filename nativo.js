@@ -38,7 +38,7 @@ window.addEventListener('app-state-changed',()=>setTimeout(send,300));
 /* widget da tela inicial (aplicativo 1.5 em diante): desenha os bichinhos em 3 jeitos e manda com a ofensiva e o horário de dormir */
 const png=svg=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=720;c.height=340;c.getContext('2d').drawImage(i,0,0,720,340);ok(c.toDataURL('image/png').split(',')[1])};i.onerror=no;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
 let wkey='',wbusy=false,wt=0;
-async function widget(){if(!(info.v>=6)||wbusy||!ready||!window.Foco||!Foco.widgetArt||!window.Livros||!Livros.widget)return;let l;try{l=Foco.pets()}catch(e){return}if(!l||!l.length)return;
+async function widget(f){if(!(info.v>=6)||wbusy||!ready&&!f||!window.Foco||!Foco.widgetArt||!window.Livros||!Livros.widget)return;let l;try{l=Foco.pets()}catch(e){return}if(!l||!l.length)return;
  const r=Livros.widget(),h=S.settings.sleepHours||null,k=JSON.stringify([l.map(p=>[p.name,p.coat,Foco.stg(p.xp)]),r,h]);if(k===wkey)return;wbusy=true;
  try{const[a,b,z]=await Promise.all(['feliz','normal','dorme'].map(m=>png(Foco.widgetArt(m))));post({t:'widget',a,b,z,s:r.s,lh:r.lh,h});wkey=k}catch(e){}wbusy=false}
 const wsoon=()=>{clearTimeout(wt);wt=setTimeout(widget,4000)};
@@ -49,7 +49,7 @@ setInterval(()=>{link();send()},20000);
 window.download=(data,name,type)=>{const f=new FileReader();f.onload=()=>post({t:'baixar',n:name,d:String(f.result).split(',')[1]||'',m:(type||'application/json').split(';')[0]});f.readAsDataURL(new Blob([data]))};
 /* compartilhar (aplicativo 1.4 em diante): abre o menu do Android com o arquivo */
 const share=(data,name,type)=>{const f=new FileReader();f.onload=()=>post({t:'compartilhar',n:name,d:String(f.result).split(',')[1]||'',m:(type||'application/octet-stream').split(';')[0]});f.readAsDataURL(new Blob([data]))};
-window.LiNativo={open:u=>post({t:'abrir',u}),share,get canShare(){return info.v>=5},test:()=>post({t:'teste'}),perms:()=>post({t:'permissoes'}),get info(){return info}};
+window.LiNativo={open:u=>post({t:'abrir',u}),share,widget:()=>{wkey='';return widget(1)},get canShare(){return info.v>=5},test:()=>post({t:'teste'}),perms:()=>post({t:'permissoes'}),get info(){return info}};
 document.documentElement.classList.add('nativo');
 post({t:'ola'});
 })();

@@ -3,6 +3,16 @@ import android.content.*;
 /** Só na versão de teste: cria uma tarefa para daqui a alguns segundos. */
 public class TestReceiver extends BroadcastReceiver {
   public void onReceive(Context c, Intent i) {
+    if (i.getBooleanExtra("widget", false)) { /* desenha o widget como ficaria na tela (4x3) e salva em Downloads */
+      try {
+        android.widget.FrameLayout box = new android.widget.FrameLayout(c); android.view.View v = Bichos.views(c).apply(c, box);
+        int w = 960, h = 860; v.measure(android.view.View.MeasureSpec.makeMeasureSpec(w, android.view.View.MeasureSpec.EXACTLY), android.view.View.MeasureSpec.makeMeasureSpec(h, android.view.View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h);
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888); android.graphics.Canvas k = new android.graphics.Canvas(b); k.drawColor(0xFF000000); v.draw(k);
+        try (java.io.OutputStream o = new java.io.FileOutputStream(new java.io.File(c.getExternalFilesDir(null), "widget-" + i.getStringExtra("n") + ".png"))) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, o); }
+        android.util.Log.i("LiTeste", "widget ok " + i.getStringExtra("n"));
+      } catch (Exception e) { android.util.Log.e("LiTeste", "widget", e); }
+      return;
+    }
     long at = System.currentTimeMillis() + i.getIntExtra("s", 10) * 1000L;
     if (i.getBooleanExtra("evento", false)) { /* passa pela mesma conversão da nuvem, com repetição diária desde o ano passado */
       try {

@@ -57,6 +57,9 @@ public final class Bichos extends AppWidgetProvider {
   private static final String[] DORME = {"Boa noite!", "Zzz… até amanhã", "Hora de sonhar"}, FELIZ = {"Meta batida!", "Que orgulho!", "Leitura feita!"}, LER = {"Bora ler hoje?", "Hora da leitura!", "Um capítulo hoje?"};
 
   private static void draw(Context c, AppWidgetManager m, int[] ids) {
+    RemoteViews v = views(c); for (int id : ids) m.updateAppWidget(id, v);
+  }
+  static RemoteViews views(Context c) {
     SharedPreferences p = sp(c); long now = System.currentTimeMillis(); JSONObject h = null;
     try { String v = p.getString("h", ""); if (!v.isEmpty()) h = new JSONObject(v); } catch (JSONException e) { /* sem horário */ }
     Calendar t = Calendar.getInstance(); String today = day(t); t.add(Calendar.DAY_OF_MONTH, -1); String yest = day(t);
@@ -70,9 +73,9 @@ public final class Bichos extends AppWidgetProvider {
     if (bm != null) v.setImageViewBitmap(R.id.wb_img, bm); else v.setImageViewResource(R.id.wb_img, R.drawable.ic_fg);
     Intent open = new Intent(c, MainActivity.class).setData(Uri.parse("lidesigner://foco")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
     v.setOnClickPendingIntent(R.id.wb_root, PendingIntent.getActivity(c, 31, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
-    for (int id : ids) m.updateAppWidget(id, v);
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
     PendingIntent pi = PendingIntent.getBroadcast(c, 32, new Intent(c, Bichos.class).setAction("br.com.lidesigner.app.BICHOS"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     if (am != null) am.set(AlarmManager.RTC, next(h, now), pi);
+    return v;
   }
 }
