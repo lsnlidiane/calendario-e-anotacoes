@@ -51,7 +51,7 @@ function withSubs(id){let it=itemById(id);const l=todos(it);if(!l.length)return 
   const x=addTask({title:plainText(b.text).trim(),parentId:par.id,parentM:par._clientMutationId,listId:top.listId,itemId:it.id,sourceItemId:it.id,due:null,status:c?'completed':'needsAction',done:c,kanban:c?'concluido':'a_fazer'});
   put(id,b.id,'task',x);st.push({lv,x});n++});
  render();toast('Tarefa criada com '+n+(n===1?' subtarefa':' subtarefas'))}
-function blk(b){const T=b.type==='tarefa',x=find(T?'task':'event',b,UI.pageId,plainText(b.text));return '<div class="lgb">'+(x?T?taskRow(x,{noList:1}):eventRow(occ(x)):'<div class="lr mut">'+icon(T?'task':'cal')+'<span class="t">'+esc(plainText(b.text)||'Item')+'<small>'+(T?'Tarefa apagada':'Evento apagado')+'</small></span></div>')+'</div>'}
+function blk(b){const T=b.type==='tarefa',x=find(T?'task':'event',b,UI.pageId,plainText(b.text));return '<div class="lgb">'+(x?T?pageCard('task',x):pageCard('event',x.ev||x,occ(x)):'<div class="lr mut">'+icon(T?'task':'cal')+'<span class="t">'+esc(plainText(b.text)||'Item')+'<small>'+(T?'Tarefa apagada':'Evento apagado')+'</small></span></div>')+'</div>'}
 function rest(it){const u=new Set(),x0=live(it);(it.blocks||[]).forEach(b=>{if(b.type==='tarefa'||b.type==='evento')u.add(String(b.refId))});if(x0)u.add(String(x0.id));const f=x=>same(x.sourceItemId||x.itemId||'',it.id)&&!u.has(String(x.id)),t=liveTasks().filter(f),e=liveEvents().filter(f);return{n:t.length+e.length,h:t.map(x=>taskRow(x,{noList:1})).join('')+e.map(x=>eventRow(occ(x))).join('')}}
 /* data, hora e o que a página é, no mesmo lugar */
 function when(at,o,set){let d=o.d.slice(0,10),h=o.d.slice(11),z=o.z||'',k=o.k||'',done=false;const was=[d,h,z,o.k0==null?k:o.k0].join('|');

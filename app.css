@@ -477,3 +477,13 @@ input:focus,select:focus,textarea:focus{border-color:color-mix(in srgb,var(--acc
 .lvrel{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}.lvrl{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:10px;background:var(--bg3)}.lvrc{flex:none;width:34px;height:50px;border-radius:5px;overflow:hidden;display:grid;place-items:center;background:var(--bg);color:var(--mut)}.lvrc img{width:100%;height:100%;object-fit:cover}.lvrc svg{width:16px;height:16px}.lvrl b{display:block;font-weight:550;font-size:14px}.lvrl small{color:var(--mut);font-size:12.5px}.lvrl .btn{flex:none}
 
 .fsq{display:flex;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg2,rgba(127,127,127,.08))}.fslp{gap:12px;align-items:flex-end}.fslp .fd{flex:1;min-width:0}.fslc{gap:8px;margin:4px 0 10px}
+
+/* cartão de tarefa ou evento dentro da página */
+.lgb{padding:0 12px}.lgc{display:flex;gap:10px;align-items:flex-start;padding:11px 0;cursor:pointer;min-width:0}.lgc .ck{flex:none;margin-top:1px}
+.lgm{flex:1;min-width:0}.lgt{display:block;font-weight:500;line-height:1.35;overflow-wrap:anywhere}.lgc.done .lgt{color:var(--mut);text-decoration:line-through}
+.lgx{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.lgk{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:12.5px;color:var(--mut);background:var(--bg2,rgba(127,127,127,.08));border-radius:999px;padding:2px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lgk svg,.stc svg{width:13px;height:13px;flex:none}.lgk.late{color:var(--red,#D44C47)}
+.stc{display:inline-flex;align-items:center;gap:3px;font:inherit;font-size:12.5px;font-weight:500;border:0;border-radius:999px;padding:2px 8px 2px 10px;cursor:pointer;background:#ECECEA;color:#5F5E5B}
+.stc.st-em_andamento{background:#FBEBC8;color:#8A5A0B}.stc.st-concluido{background:#D9F0E0;color:#1D7041}
+[data-theme=dark] .stc{background:#3A3A38;color:#CFCFCB}[data-theme=dark] .stc.st-em_andamento{background:#4D3B16;color:#F2CB7E}[data-theme=dark] .stc.st-concluido{background:#1E3D2A;color:#8FD6A8}
+.nbx{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-4px 0 12px}.nbx input{flex:1;min-width:140px}

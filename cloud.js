@@ -2740,7 +2740,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261228-ligacao'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261228-status'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -3136,7 +3136,14 @@
 
   function mount() {
     activeOwnerId = (window.AppState && window.AppState.getOwner && window.AppState.getOwner()) || null;
-    window.CloudAPI = { client: function () { return sb && user ? { sb: sb, user: user } : null; }, mountBtn: mountBtn, refreshAll: refreshAll, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
+    /* lista de tarefas ou agenda nova, criada direto no Google; só com a conexão do Google neste aparelho */
+    function createGoogle(kind, name) {
+      if (!googleToken) { var e = new Error('sem_google'); e.code = 'sem_google'; return Promise.reject(e); }
+      return kind === 'list'
+        ? gfetch(TASKS + '/users/@me/lists', { method: 'POST', body: JSON.stringify({ title: name }) }).then(function (l) { return { id: l.id, googleId: l.id, title: l.title || name, name: l.title || name, source: 'google' }; })
+        : gfetch(CAL + '/calendars', { method: 'POST', body: JSON.stringify({ summary: name, timeZone: 'America/Sao_Paulo' }) }).then(function (c) { return { id: c.id, googleId: c.id, name: c.summary || name, title: c.summary || name, color: null, primary: false, selected: true, source: 'google', accessRole: 'owner', writable: true }; });
+    }
+    window.CloudAPI = { createGoogle: createGoogle, client: function () { return sb && user ? { sb: sb, user: user } : null; }, mountBtn: mountBtn, refreshAll: refreshAll, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
       diagnostics: function () { return { lastError: lastCloudError, revision: lastKnownRevision,
         pushBytes: lastPushBytes, lastPushAt: lastPushAt, pendingLocal: hasPendingLocal(activeOwnerId),
         confirmedHash: getConfirmedHash(activeOwnerId),
