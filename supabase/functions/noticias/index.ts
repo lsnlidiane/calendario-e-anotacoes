@@ -77,6 +77,23 @@ async function find(u, fetcher, resolve) {
   throw new Error("semrss");
 }
 
+/** Canal do YouTube pelo link, pelo @ ou pelo nome. Só vídeos longos (UULF…), sem Shorts nem lives; se o canal não tiver, o RSS normal. */
+export async function canal(q, fetcher, resolve) {
+  q = String(q || "").trim().slice(0, 300); const F = "https://www.youtube.com/feeds/videos.xml?", tries = []; let m;
+  const feed = async (id) => { for (const u of [F + "playlist_id=UULF" + id.slice(2), F + "channel_id=" + id]) { try { const f = await open(u, fetcher, resolve); if (!isFeed(f.body)) continue; const r = parse(f.body, u); if (r.items.length) return { url: u, title: r.items[0].by || r.title, items: r.items }; } catch { /* tenta o outro */ } } return null; };
+  const page = async (u) => { const p = await open(u, fetcher, resolve), id = (p.body.match(/feeds\/videos\.xml\?channel_id=(UC[\w-]{22})/) || p.body.match(/"externalId":"(UC[\w-]{22})"/) || [])[1]; return id ? feed(id) : null; };
+  if ((m = q.match(/(UC[\w-]{22})/))) return [await feed(m[1])].filter(Boolean);
+  if ((m = q.match(/[?&]list=((?:PL|OL)[\w-]{10,60})/))) { const u = F + "playlist_id=" + m[1], f = await open(u, fetcher, resolve), r = parse(f.body, u); return r.items.length ? [{ url: u, title: r.title, items: r.items }] : []; }
+  if ((m = q.match(/(?:youtu\.be\/|[?&]v=|\/(?:shorts|live|embed)\/)([\w-]{11})/))) {
+    const r = await fetcher("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + m[1]), { signal: AbortSignal.timeout(8000), headers: { "User-Agent": UA } }); if (!r.ok) return [];
+    const a = String((await r.json()).author_url || ""); if (/^https:\/\/www\.youtube\.com\//.test(a)) tries.push(a);
+  } else if ((m = q.match(/youtube\.com\/((?:c|user)\/[^/?#\s]+|@[^/?#\s]+)/i))) tries.push("https://www.youtube.com/" + m[1]);
+  else if (/^@\S+$/.test(q)) tries.push("https://www.youtube.com/" + encodeURI(q));
+  else if (!/[/:]/.test(q)) { const k = flat(q), j = k.replace(/ /g, ""); if (j.length > 1) [j, "canal" + j, j + "oficial", k.replace(/ /g, "-"), k.replace(/ /g, "_")].forEach((h) => tries.push("https://www.youtube.com/@" + h)); }
+  const seen = new Set(), out = (await Promise.all([...new Set(tries)].map((u) => page(u).catch(() => null)))).filter((x) => x && !seen.has(x.url) && seen.add(x.url));
+  return out.slice(0, 5);
+}
+
 // Portais conhecidos e suas editorias. Só aparece na busca o que abrir de verdade na hora.
 const G1 = "https://g1.globo.com/rss/g1/", FO = "https://feeds.folha.uol.com.br/", U = "https://rss.uol.com.br/feed/";
 const KNOWN = [
@@ -144,6 +161,7 @@ export function createHandler(env, fetcher, resolve) {
     let b = {}; try { b = await req.json(); } catch { /* sem corpo */ }
     if (b.action === "find") { try { return send(200, await find(String(b.url || "").slice(0, 600), fetcher, resolve)); } catch (e) { const m = String(e?.message || ""); return send(200, { error: /^(endereco|semrss)$/.test(m) ? m : "abrir" }); } }
     if (b.action === "search") { try { return send(200, { options: await search(b.q, fetcher, resolve) }); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "nome" : "abrir" }); } }
+    if (b.action === "canal") { try { return send(200, { canais: await canal(b.q, fetcher, resolve) }); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "read") {
       const l = [...new Set((Array.isArray(b.feeds) ? b.feeds : []).map(String))].slice(0, 80), out = []; let i = 0;
       await Promise.all(Array.from({ length: 10 }, async () => { while (i < l.length) { const u = l[i++]; try { const f = await open(u, fetcher, resolve); if (!isFeed(f.body)) throw new Error("semrss"); out.push({ url: u, ...parse(f.body, f.url) }); } catch { out.push({ url: u, error: "abrir" }); } } }));
