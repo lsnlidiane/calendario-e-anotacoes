@@ -609,3 +609,5 @@ body:not(.pg-clean) .dadd,body:not(.pg-clean) .pgx{animation:crIn .2s ease}.pgx{
 .psc{display:none}
 @media(max-width:900px){.psc{display:block;position:fixed;inset:0;z-index:59;background:rgba(15,15,15,.28);border:0;padding:0;animation:cloudFade .2s ease both}.pside{padding:calc(14px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom))}}
 @keyframes cloudFade{from{opacity:0}to{opacity:1}}
+.shead.shl>.ib:first-child{margin-left:-4px;margin-right:2px;width:28px;height:28px}.shead.shl>button[data-a=side-flip]{margin-right:auto}
+.shead.shl>button:first-child{flex:none;justify-content:center}.shead.shl>button[data-a=side-flip]{flex:1;display:flex;align-items:center;gap:7px;min-width:0;text-align:left;justify-content:flex-start}
