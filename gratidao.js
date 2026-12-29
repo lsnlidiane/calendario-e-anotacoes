@@ -8,8 +8,8 @@ const list=()=>all().filter(full).map(r=>r.d).sort(),pages=()=>['capa',...[...ne
 const at=()=>{const p=pages();return p.includes(fl.at)?fl.at:today()};
 function wr(d,o){let r=row(d);if(!r){r={id:'g:'+d,d,a:['','',''],t:'',s:'',createdAt:NOW()};all().push(r)}delete r.deletedAt;Object.assign(r,o);touch(r);save()}
 const dt=d=>{const[y,m,x]=d.split('-').map(Number);return new Date(y,m-1,x)},cap=s=>s.charAt(0).toUpperCase()+s.slice(1),long=d=>{const t=dt(d);return t.getDate()+' de '+MESES[t.getMonth()]+(t.getFullYear()!==new Date().getFullYear()?' de '+t.getFullYear():'')};
-const FIG=[['flower','Flor','#d9779a'],['sun','Sol','#dc9a35'],['heart','Coração','#d2605e'],['star','Estrela','#c79a2b'],['cat','Gatinha','#8f78b8'],['moon','Lua','#6d84bd'],['leaf','Folha','#649a72'],['coffee','Café','#a27a58'],['cake','Festa','#cf7f9f'],['music','Música','#5d95a5'],['home','Casa','#b0805f'],['book','Livro','#7b8d5c']];
-const CAPAS=[['rosa','Rosa','#e3a9b4','#c98796','#7a3f4e'],['lavanda','Lavanda','#b9aad6','#9a88bf','#4c3d70'],['salvia','Sálvia','#a9c1a8','#87a487','#3c5a41'],['azul','Azul','#a5bfd8','#84a3c1','#345273'],['terra','Terracota','#dba488','#c18468','#743f29'],['noite','Noite','#4b5374','#383f5c','#e9dfc6']],capa=()=>CAPAS.find(c=>c[0]===(S.settings.diario||{}).cor)||CAPAS[0];
+const FIG=[['flower','Flor','#5b7fa8'],['sun','Sol','#dc9a35'],['heart','Coração','#d2605e'],['star','Estrela','#c79a2b'],['cat','Gatinha','#8f78b8'],['moon','Lua','#6d84bd'],['leaf','Folha','#649a72'],['coffee','Café','#a27a58'],['cake','Festa','#a06f9a'],['music','Música','#5d95a5'],['home','Casa','#b0805f'],['book','Livro','#7b8d5c']];
+const CAPAS=[['portfolio','Azul do portfólio','#5d748d','#4a6078','#eef3f9'],['lavanda','Lavanda','#b9aad6','#9a88bf','#4c3d70'],['salvia','Sálvia','#a9c1a8','#87a487','#3c5a41'],['azul','Azul claro','#a5bfd8','#84a3c1','#345273'],['terra','Terracota','#dba488','#c18468','#743f29'],['noite','Noite','#4b5374','#383f5c','#e9dfc6']],capa=()=>CAPAS.find(c=>c[0]===(S.settings.diario||{}).cor)||CAPAS[0];
 /* uma ideia por dia, só para quando a página está em branco */
 const IDEIAS=['Uma pessoa que me fez bem','Uma coisa pequena que deu certo','Algo gostoso que comi','Um momento de calma','Algo que aprendi','Um carinho que recebi','Algo bonito que vi','Uma conversa boa','Algo que meu corpo me permitiu fazer','Uma música que combinou com o dia','Um cantinho de casa que eu gosto','Uma coisa que eu criei'],ideia=(d,i)=>IDEIAS[(Math.round(dt(d)/864e5)*3+i)%IDEIAS.length]+'…';
 
@@ -51,7 +51,7 @@ function drag(b){b.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary|
 
 /* o tamanho do caderno não muda quando o teclado abre */
 let box={w:0,h:0};
-function size(b){const w=innerWidth,h=innerHeight;if(box.w!==w||h>box.h)box={w,h};const two=w>=1000,W=Math.min(two?430:460,$('#main').clientWidth-(two?80:44)),H=Math.max(500,Math.min(box.h-(w<901?262:220),Math.round(W*1.55),700));b.style.setProperty('--w',W+'px');b.style.setProperty('--h',H+'px')}
+function size(b){const w=innerWidth,h=innerHeight;if(box.w!==w||h>box.h)box={w,h};const two=w>=1000,W=Math.min(two?430:460,$('#main').clientWidth-(two?80:44)),H=Math.max(545,Math.min(box.h-(w<901?262:220),Math.round(W*1.6),740));b.style.setProperty('--w',W+'px');b.style.setProperty('--h',H+'px')}
 AFTER.gratidao=m=>{if(turn&&!turn.sh.root.isConnected)clear();const b=m.querySelector('#dgb');size(b);drag(b);
  b.addEventListener('input',e=>{const g=e.target.dataset.g,d=at();if(g==null||d==='capa'||turn)return;if(g==='t')wr(d,{t:e.target.value});else{const a=(ent(d).a||[]).slice();while(a.length<3)a.push('');a[+g]=e.target.value.replace(/\n/g,' ');wr(d,{a})}});
  b.addEventListener('keydown',e=>{const g=e.target.dataset.g;if(e.key==='Enter'&&g!=null&&g!=='t'){e.preventDefault();const l=[...b.querySelectorAll('textarea')];(l[l.indexOf(e.target)+1]||e.target).focus()}});
