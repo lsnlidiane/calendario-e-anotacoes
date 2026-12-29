@@ -59,9 +59,10 @@ with sync_playwright() as pw:
     A.evaluate("()=>{S.shopLists=[{id:'L',name:'M',updatedAt:new Date().toISOString()}];S.shop=['s1','s2'].map(i=>({id:i,name:i,list:'L',updatedAt:new Date().toISOString()}));save()}");A.wait_for_timeout(5000)
     B.evaluate("()=>{window.__off=1;S.shop=S.shop.filter(x=>x.id!=='s1');save()}");A.evaluate("()=>{S.shop.push({id:'s3',name:'s3',list:'L',updatedAt:new Date().toISOString()});save()}");A.wait_for_timeout(2500);B.evaluate("window.__off=0");A.wait_for_timeout(9000)
     for n,q in(('pc',A),('celular',B)):v=q.evaluate("S.shop.map(x=>x.id).sort().join()");ok(n+': compras apagar+adicionar '+v,v=='s2,s3')
-    A.evaluate("()=>{const n=new Date().toISOString();S.food=['f1','f2'].map(i=>({id:i,t:'c',d:'2026-01-01',r:'cafe',n:i,b:[1,1,1,1],g:1,updatedAt:n}));save()}");A.wait_for_timeout(5000)
+    A.evaluate("()=>{const n=new Date().toISOString();S.diario=[{id:'g:2026-01-01',d:'2026-01-01',a:['sol','',''],t:'',s:'',updatedAt:n}];S.food=['f1','f2'].map(i=>({id:i,t:'c',d:'2026-01-01',r:'cafe',n:i,b:[1,1,1,1],g:1,updatedAt:n}));save()}");A.wait_for_timeout(5000)
     B.evaluate("()=>{window.__off=1;const x=S.food.find(r=>r.id==='f1');x.deletedAt=new Date().toISOString();touch(x);save()}");A.evaluate("()=>{S.food.push({id:'f3',t:'c',d:'2026-01-01',r:'cafe',n:'f3',b:[1,1,1,1],g:1,updatedAt:new Date().toISOString()});save()}");A.wait_for_timeout(2500);B.evaluate("window.__off=0");A.wait_for_timeout(9000)
     for n,q in(('pc',A),('celular',B)):v=q.evaluate("S.food.filter(x=>!x.deletedAt).map(x=>x.id).sort().join()");ok(n+': alimentacao apagar+adicionar '+v,v=='f2,f3')
+    v=B.evaluate("((S.diario||[])[0]||{a:[]}).a[0]");ok('celular: diario chegou '+str(v),v=='sol')
     # recarregar offline->perde nada
     B.evaluate("()=>{window.__off=1;const x=itemById('c2');x.title='sem internet';touch(x);saveNow()}");B.reload();B.wait_for_timeout(4000);A.wait_for_timeout(2000);ok('fechar e abrir sem internet nao perde',A.evaluate("itemById('c2').title")=='sem internet')
     # base apagada: linhas vazias nao aparecem
