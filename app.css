@@ -572,9 +572,11 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 .mla{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.mla .rvc{cursor:pointer;padding-right:10px;background:none;color:inherit}.mla small{color:var(--mut)}
 .mlf{width:100%;min-height:300px;border:0;border-radius:10px;background:#fff;display:block}
 .mlr{position:relative;padding-right:40px}.mlb{position:absolute;right:0;top:6px}.mlb .ib{width:32px;height:32px}
-.hlo{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap}.hlo h1{margin-right:auto}
-.wxc{display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px 7px;padding:0;border:0;background:none;color:var(--mut);font-size:14px;text-align:left;cursor:pointer;max-width:100%;line-height:1.3}.wxc:hover{color:var(--tx)}
-.wxc b{color:var(--tx);font-weight:600;font-size:15px}.wxs{font-style:normal;opacity:.55}.wxi{width:22px;height:22px;flex:none;margin-right:1px}.wxr,.wxp.wxr{color:#3C7FCB;font-weight:550}.wxl{color:var(--mut);font-size:13px}
+.hlo{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;min-width:0}.hlo h1{margin-right:auto;flex:none}#wxh{min-width:0;display:flex;justify-content:flex-end}
+.wxc{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--mut);font-size:13.5px;text-align:left;cursor:pointer;max-width:100%;line-height:1.3;min-width:0}.wxc:hover{color:var(--tx)}
+.wxt{display:flex;flex-direction:column;min-width:0}.wx1{display:flex;align-items:baseline;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wx1 b{color:var(--tx);font-weight:600;font-size:15px}.wx2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wxs{font-style:normal;opacity:.55}.wxi{width:28px;height:28px;flex:none}.wxr,.wxp.wxr{color:#3C7FCB;font-weight:550}.wxl{color:var(--mut);font-size:13px}
+@media(max-width:420px){.wxc{font-size:12.5px;gap:6px}.wx1 b{font-size:14px}.wxi{width:24px;height:24px}}
 .wxh{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--bd)}.wxh .wxi{width:26px;height:26px}.wxhh{width:84px;color:var(--mut);font-size:13.5px}.wxp{color:var(--mut);font-size:13.5px;width:40px;text-align:right}.wxh b{width:36px;text-align:right}
 .fpet.jn svg{width:56px}.fjn{max-width:760px}.fjn .jtw{margin-top:2px}
 .hnw{position:relative;border-radius:12px;overflow:hidden;background:var(--bg3)}.hnw.ret{aspect-ratio:16/9;max-height:300px;width:100%}.hnw.quad{aspect-ratio:1;max-width:320px}
