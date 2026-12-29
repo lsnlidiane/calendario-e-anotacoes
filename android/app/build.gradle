@@ -2,7 +2,7 @@ plugins { id 'com.android.application' }
 android {
   namespace 'br.com.lidesigner.app'
   compileSdk 35
-  defaultConfig { applicationId 'br.com.lidesigner.app'; minSdk 26; targetSdk 34; versionCode 11; versionName '2.0' }
+  defaultConfig { applicationId 'br.com.lidesigner.app'; minSdk 26; targetSdk 34; versionCode 12; versionName '2.1' }
   buildFeatures { buildConfig true }
   buildTypes { release { minifyEnabled false } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

@@ -17,7 +17,7 @@ import java.lang.ref.WeakReference;
 
 public class MainActivity extends Activity {
   static volatile boolean visible; private static WeakReference<MainActivity> cur = new WeakReference<>(null);
-  private WebView w; private JavaScriptReplyProxy page; private ValueCallback<Uri[]> files; private boolean asking; private PermissionRequest camera;
+  private WebView w; private JavaScriptReplyProxy page; private ValueCallback<Uri[]> files; private boolean asking; private PermissionRequest camera; private GeolocationPermissions.Callback geoCb; private String geoOrigin;
 
   /** App aberto na memória: manda as respostas pendentes para a página. */
   static boolean push() {
@@ -46,6 +46,12 @@ public class MainActivity extends Activity {
         if (camera != null) camera.deny(); camera = r; requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 21);
       }
       @Override public void onPermissionRequestCanceled(PermissionRequest r) { if (camera == r) camera = null; }
+      /* localização: só para o próprio LiDesigner (previsão do tempo de onde ela está), aproximada */
+      @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+        if (!("https://" + Web.HOST).equals(String.valueOf(origin).replaceAll("/$", ""))) { cb.invoke(origin, false, false); return; }
+        if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED) { cb.invoke(origin, true, false); return; }
+        geoCb = cb; geoOrigin = origin; requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION}, 22);
+      }
       @Override public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
         if (files != null) files.onReceiveValue(null); files = cb;
         try { startActivityForResult(p.createIntent(), 11); } catch (ActivityNotFoundException e) { files = null; return false; } return true;
@@ -116,6 +122,7 @@ public class MainActivity extends Activity {
     if (q == 12 && res == RESULT_OK && d != null && pending != null) try { write(d.getData(), pending); toast("Arquivo salvo."); } catch (Exception e) { toast("Não consegui salvar o arquivo."); }
   }
   public void onRequestPermissionsResult(int q, String[] p, int[] g) {
+    if (q == 22) { GeolocationPermissions.Callback cb = geoCb; geoCb = null; if (cb != null) cb.invoke(geoOrigin, g.length > 0 && g[0] == 0, false); return; }
     if (q == 21) { PermissionRequest r = camera; camera = null; if (r != null) { if (g.length > 0 && g[0] == 0) r.grant(r.getResources()); else r.deny(); } return; }
     if (page != null) Web.info(this, page); if (g.length > 0 && g[0] == 0 && asking) Perms.askNext(this); }
   @Override public void onBackPressed() {

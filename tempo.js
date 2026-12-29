@@ -1,9 +1,19 @@
 /* LiDesigner — Tempo: previsão do dia no início e no widget do celular.
-   Fonte: Open-Meteo (gratuita, sem chave). Lugar padrão: Santo Amaro, perto da Estação Borba Gato. */
+   Fonte: Open-Meteo (gratuita, sem chave). Lugar: a localização do aparelho, quando ela deixa;
+   se não deixar ou não der, Santo Amaro, perto da Estação Borba Gato. A localização fica só neste aparelho. */
 const Tempo=(()=>{
 const LOC={lat:-23.6497,lon:-46.6996,name:'Santo Amaro, São Paulo'},K='ld-tempo';
 let D=null,busy=false,fail=0;
-const loc=()=>Object.assign({},LOC,S.settings.weatherLoc||{});
+const LK='ld-tempo-loc';let GEO=null;try{GEO=JSON.parse(localStorage.getItem(LK)||'null')}catch(e){}
+const loc=()=>GEO&&GEO.lat!=null?GEO:Object.assign({},LOC,S.settings.weatherLoc||{});
+/* pede a localização uma vez; depois atualiza em silêncio se ela já deixou, no máximo a cada 30 min */
+let geoBusy=false;
+function geo(ask){if(geoBusy||!navigator.geolocation)return;if(GEO&&GEO.no&&!ask)return;if(GEO&&GEO.lat!=null&&Date.now()-(GEO.at||0)<30*6e4&&!ask)return;
+ const go=()=>{geoBusy=true;navigator.geolocation.getCurrentPosition(async p=>{geoBusy=false;const lat=Math.round(p.coords.latitude*100)/100,lon=Math.round(p.coords.longitude*100)/100,moved=!GEO||GEO.lat==null||Math.abs(GEO.lat-lat)+Math.abs(GEO.lon-lon)>.02;let name=moved?'':GEO.name;
+   if(!name)try{const r=await fetch('https://api.bigdatacloud.net/data/reverse-geocode-client?latitude='+lat+'&longitude='+lon+'&localityLanguage=pt');if(r.ok){const j=await r.json();name=[j.locality||j.city,j.city&&j.locality&&j.city!==j.locality?j.city:j.principalSubdivision].filter(Boolean).join(', ')}}catch(e){}
+   GEO={lat,lon,name:name||'Sua localização',at:Date.now()};try{localStorage.setItem(LK,JSON.stringify(GEO))}catch(e){}if(moved)load(true)},
+  err=>{geoBusy=false;if(err&&err.code===1){GEO={no:1,at:Date.now()};try{localStorage.setItem(LK,JSON.stringify(GEO))}catch(e){}}},{enableHighAccuracy:false,timeout:15000,maximumAge:30*6e4})};
+ if(navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='denied'&&!ask)return;go()}).catch(go);else go()}
 try{D=JSON.parse(localStorage.getItem(K)||'null')}catch(e){}
 const CODES=[[[0],'Céu limpo','sol'],[[1],'Quase sem nuvens','sol'],[[2],'Algumas nuvens','parcial'],[[3],'Nublado','nuvem'],[[45,48],'Neblina','nuvem'],[[51,53,55,56,57],'Garoa','chuva'],[[61,63,66,80,81],'Chuva','chuva'],[[65,67,82],'Chuva forte','chuva'],[[71,73,75,77,85,86],'Neve','nuvem'],[[95,96,99],'Tempestade','tempo']];
 const info=c=>{const x=CODES.find(r=>r[0].includes(+c));return x?{t:x[1],k:x[2]}:{t:'',k:'nuvem'}};
@@ -31,9 +41,9 @@ function chip(){const t=today();if(!t){load();return D?'':'<span class="wxc wxl"
  return '<button class="wxc" data-a="tempo-open" title="Previsão de hoje">'+svg(k)+'<span class="wxt"><span class="wx1"><b>'+(t.now!=null?t.now:t.max)+'°</b>'+sep+'<span>'+t.max+'° / '+t.min+'°</span>'+sep+'<span>'+esc(i.t)+'</span></span><span class="wx2'+(r&&r.r.length||t.p>=20?' wxr':'')+'">'+esc(ch)+'</span></span></button>'}
 function paint(){const e=document.getElementById('wxh');if(e)e.innerHTML=chip()}
 function open(){if(!D||!D.hourly)return;const h=D.hourly,n=Date.now(),l=[];h.time.forEach((x,i)=>{const t=new Date(x).getTime();if(t>=n-36e5&&l.length<16)l.push([x,h.temperature_2m[i],h.precipitation_probability[i]||0,h.weather_code[i]])});const L=loc();
- dialog({title:'Previsão',body:'<p class="mut small" style="margin-bottom:10px">'+esc(L.name)+' · Open-Meteo</p>'+l.map(([x,te,p,c])=>{const hh=+x.slice(11,13),d=info(c),nt=hh<6||hh>=19;return '<div class="wxh">'+'<span class="wxhh">'+(x.slice(0,10)===day()?'':'amanhã ')+hh+'h</span>'+svg(nt&&(d.k==='sol'||d.k==='parcial')?'lua':d.k)+'<span class="sp">'+esc(d.t)+'</span><span class="wxp'+(p>=40?' wxr':'')+'">'+p+'%</span><b>'+Math.round(te)+'°</b></div>'}).join(''),foot:[{t:'Fechar',cls:'pri'}]})}
+ dialog({title:'Previsão',body:'<p class="mut small" style="margin-bottom:10px">'+esc(L.name)+' · Open-Meteo</p>'+l.map(([x,te,p,c])=>{const hh=+x.slice(11,13),d=info(c),nt=hh<6||hh>=19;return '<div class="wxh">'+'<span class="wxhh">'+(x.slice(0,10)===day()?'':'amanhã ')+hh+'h</span>'+svg(nt&&(d.k==='sol'||d.k==='parcial')?'lua':d.k)+'<span class="sp">'+esc(d.t)+'</span><span class="wxp'+(p>=40?' wxr':'')+'">'+p+'%</span><b>'+Math.round(te)+'°</b></div>'}).join(''),foot:[{t:GEO&&GEO.lat!=null?'Atualizar o lugar':'Usar minha localização',left:1,run:()=>{if(!navigator.geolocation){toast('Este aparelho não deixa ver a localização.');return}toast('Procurando onde você está…');geo(true)}},{t:'Fechar',cls:'pri'}]})}
 A['tempo-open']=open;
 /* para o widget: os dois dias com tipo de tempo, nascer e pôr do sol */
-function widget(){if(!D||!D.daily)return null;const d=D.daily;return{days:d.time.map((t,i)=>({d:t,k:info(d.weather_code[i]).k,sr:d.sunrise[i],ss:d.sunset[i],p:d.precipitation_probability_max[i]||0})),lat:loc().lat,lon:loc().lon}}
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});setTimeout(load,800);setInterval(()=>{if(!document.hidden)load()},15*6e4);
+function widget(){if(!D||!D.daily)return null;const d=D.daily,h=D.hourly||{time:[]};return{days:d.time.map((t,i)=>({d:t,k:info(d.weather_code[i]).k,sr:d.sunrise[i],ss:d.sunset[i],p:d.precipitation_probability_max[i]||0})),hours:h.time.map((t,i)=>[t,info(h.weather_code[i]).k]),lat:loc().lat,lon:loc().lon}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){geo();load()}});setTimeout(()=>{geo();load()},800);setInterval(()=>{if(!document.hidden)load()},15*6e4);
 return{chip,load,widget,info}})();

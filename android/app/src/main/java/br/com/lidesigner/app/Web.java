@@ -13,7 +13,7 @@ final class Web {
   private Web() {}
   @SuppressLint("SetJavaScriptEnabled")
   static WebView setup(Context c, WebView w, Handler h) {
-    WebSettings s = w.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
+    WebSettings s = w.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setGeolocationEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
     s.setAllowFileAccess(false); s.setAllowContentAccess(false); s.setTextZoom(100); s.setUserAgentString(s.getUserAgentString() + " LiDesignerApp/" + BuildConfig.VERSION_NAME);
     final Context app = c.getApplicationContext();
     if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))

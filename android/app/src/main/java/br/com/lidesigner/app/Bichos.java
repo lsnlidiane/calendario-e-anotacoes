@@ -42,14 +42,15 @@ public final class Bichos extends AppWidgetProvider {
   static void fetch(Context c) {
     SharedPreferences p = sp(c); float lat = p.getFloat("lat", -23.6497f), lon = p.getFloat("lon", -46.6996f);
     try {
-      java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(String.format(java.util.Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&daily=weather_code,sunrise,sunset,precipitation_probability_max&timezone=America%%2FSao_Paulo&forecast_days=2", lat, lon)).openConnection();
+      java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(String.format(java.util.Locale.US, "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&hourly=weather_code&daily=weather_code,sunrise,sunset,precipitation_probability_max&timezone=America%%2FSao_Paulo&forecast_days=2", lat, lon)).openConnection();
       h.setConnectTimeout(10000); h.setReadTimeout(10000);
       if (h.getResponseCode() != 200) return;
       StringBuilder b = new StringBuilder(); try (BufferedReader r = new BufferedReader(new InputStreamReader(h.getInputStream(), "UTF-8"))) { String l; while ((l = r.readLine()) != null) b.append(l); }
       JSONObject d = new JSONObject(b.toString()).getJSONObject("daily"); JSONArray t = d.getJSONArray("time"), w = d.getJSONArray("weather_code"), sr = d.getJSONArray("sunrise"), ss = d.getJSONArray("sunset"), pp = d.optJSONArray("precipitation_probability_max");
-      JSONArray days = new JSONArray();
+      JSONArray days = new JSONArray(), hours = new JSONArray(); JSONObject hj = new JSONObject(b.toString()).optJSONObject("hourly");
+      if (hj != null) { JSONArray ht = hj.getJSONArray("time"), hw = hj.getJSONArray("weather_code"); for (int i = 0; i < ht.length(); i++) hours.put(new JSONArray().put(ht.getString(i)).put(kind(hw.optInt(i)))); }
       for (int i = 0; i < t.length(); i++) days.put(new JSONObject().put("d", t.getString(i)).put("k", kind(w.optInt(i))).put("sr", sr.optString(i)).put("ss", ss.optString(i)).put("p", pp == null ? 0 : pp.optInt(i)));
-      p.edit().putString("wx", new JSONObject().put("days", days).toString()).putLong("wxat", System.currentTimeMillis()).apply();
+      p.edit().putString("wx", new JSONObject().put("days", days).put("hours", hours).toString()).putLong("wxat", System.currentTimeMillis()).apply();
       refresh(c);
     } catch (Exception e) { /* sem rede: fica o fundo anterior */ }
   }
@@ -58,10 +59,12 @@ public final class Bichos extends AppWidgetProvider {
     if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return "chuva"; return "nuvem";
   }
   private static long at(String v) { try { java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm", java.util.Locale.US); return f.parse(v).getTime(); } catch (Exception e) { return -1; } }
-  /** O tempo de hoje para o fundo: {tipo, nascer, pôr}; null se não houver previsão de hoje. */
+  /** O tempo de agora para o fundo: {tipo desta hora (ou do dia), nascer, pôr}; null se não houver previsão de hoje. */
   static String[] today(Context c) {
-    try { JSONArray a = new JSONObject(sp(c).getString("wx", "{}")).optJSONArray("days"); if (a == null) return null; String td = day(Calendar.getInstance());
-      for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); if (td.equals(o.optString("d"))) return new String[]{o.optString("k"), o.optString("sr"), o.optString("ss")}; }
+    try { JSONObject w = new JSONObject(sp(c).getString("wx", "{}")); JSONArray a = w.optJSONArray("days"); if (a == null) return null; Calendar k = Calendar.getInstance(); String td = day(k);
+      String hr = td + String.format(java.util.Locale.US, "T%02d:00", k.get(Calendar.HOUR_OF_DAY)), hk = null; JSONArray hs = w.optJSONArray("hours");
+      if (hs != null) for (int i = 0; i < hs.length(); i++) { JSONArray x = hs.optJSONArray(i); if (x != null && hr.equals(x.optString(0))) { hk = x.optString(1); break; } }
+      for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i); if (td.equals(o.optString("d"))) return new String[]{hk != null && !hk.isEmpty() ? hk : o.optString("k"), o.optString("sr"), o.optString("ss")}; }
     } catch (Exception e) { /* sem previsão */ }
     return null;
   }
@@ -130,7 +133,8 @@ public final class Bichos extends AppWidgetProvider {
     v.setOnClickPendingIntent(R.id.wb_root, PendingIntent.getActivity(c, 31, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
     PendingIntent pi = PendingIntent.getBroadcast(c, 32, new Intent(c, Bichos.class).setAction("br.com.lidesigner.app.BICHOS"), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-    long nx = Math.min(next(h, now), now + 60 * 60000L);
+    Calendar nh = Calendar.getInstance(); nh.setTimeInMillis(now); nh.set(Calendar.MINUTE, 0); nh.set(Calendar.SECOND, 20); nh.set(Calendar.MILLISECOND, 0); nh.add(Calendar.HOUR_OF_DAY, 1);
+    long nx = Math.min(next(h, now), nh.getTimeInMillis());
     if (w != null) for (String x : new String[]{w[1], w[2]}) { long q = at(x); if (q > now + 30000 && q < nx) nx = q + 30000; }
     if (am != null) am.set(AlarmManager.RTC, nx, pi);
     return v;
