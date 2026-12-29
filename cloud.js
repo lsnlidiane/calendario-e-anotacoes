@@ -2493,12 +2493,12 @@
                 if ((old.tags || []).length) t.tags = old.tags;
                 /* status criado no app e evento da tarefa: o Google não conhece */
                 ['stage', 'evId', 'evM', 'evG', 'evDay'].forEach(function (k) { if (old[k]) t[k] = old[k]; });
-                if (old.sourceItemId) t.sourceItemId = old.sourceItemId; } });
+                if (old.sourceItemId) t.sourceItemId = old.sourceItemId; if (old.shopList) t.shopList = old.shopList; } });
             gEvents.forEach(function (e) { var old = adoptedExtras[e.googleId];
               if (old) { if (old._origin) e._origin = old._origin;
                 if (old._clientMutationId) e._clientMutationId = old._clientMutationId;
                 if ((old.reminders || []).length) e.reminders = old.reminders;
-                if (old.sourceItemId) e.sourceItemId = old.sourceItemId; }
+                if (old.sourceItemId) e.sourceItemId = old.sourceItemId; if (old.shopList) e.shopList = old.shopList; }
               e._googleUpload = 'uploaded'; });
             gTasks.forEach(function (t) { t._googleUpload = 'uploaded'; });
             keepEvents.concat(keepTasks).forEach(function (x) {
@@ -2766,7 +2766,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261229-sofotoemb'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261229-listas'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

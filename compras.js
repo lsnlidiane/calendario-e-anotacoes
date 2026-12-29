@@ -8,11 +8,13 @@ const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),CI=Object.fromEntries(CATS
 const KW={"hort": "banana,maca,laranja,limao,tomate,alface,cebola,alho,batata,cenoura,fruta,legume,verdura,mamao,manga,uva,abacate,pepino,abobrinha,abobora,brocolis,couve,cheiro verde,salsinha,cebolinha,coentro,morango,melancia,melao,pera,kiwi,abacaxi,chuchu,beterraba,mandioca,aipim,inhame,pimentao,gengibre,rucula,agriao,espinafre,repolho,berinjela,quiabo,vagem,milho verde,jilo,maracuja,goiaba,tangerina,mexerica,ameixa,coco,batata doce", "pad": "pao,bisnaguinha,bisnaga,baguete,croissant,bolo,sonho,rosca,torrada,pao de queijo,pao frances,pao de forma,broa", "carne": "carne,frango,peixe,bife,picanha,linguica,salsicha,patinho,acem,alcatra,costela,file,tilapia,salmao,camarao,porco,lombo,bacon,hamburguer,peito de frango,coxa,sobrecoxa,asa,carne moida,cupim,fraldinha,maminha,pernil,merluza,bisteca", "latic": "leite,queijo,iogurte,manteiga,requeijao,presunto,mortadela,peito de peru,creme de leite,nata,ovo,margarina,mussarela,ricota,coalhada,salame,leite condensado", "merc": "arroz,feijao,macarrao,massa,farinha,acucar,sal,oleo,azeite,cafe,molho,extrato,biscoito,bolacha,cereal,aveia,granola,ervilha,sardinha,atum,tempero,vinagre,chocolate,achocolatado,fuba,amido,maisena,fermento,gelatina,pipoca,lentilha,grao de bico,maionese,ketchup,mostarda,farofa,tapioca,mel,geleia,leite em po,polvilho,leite condensado", "bebi": "agua,suco,refrigerante,refri,cerveja,vinho,coca,guarana,energetico,cha,agua de coco,isotonico", "cong": "sorvete,congelado,congelada,pizza,lasanha,nuggets,polpa,batata frita,gelo,empanado", "limp": "detergente,sabao,amaciante,desinfetante,agua sanitaria,candida,esponja,vassoura,rodo,saco de lixo,multiuso,alcool,limpa vidro,lustra moveis,papel toalha,alvejante,pano de chao,tira manchas,lava loucas,sabao em po", "hig": "sabonete,shampoo,xampu,condicionador,pasta de dente,creme dental,escova de dente,fio dental,desodorante,papel higienico,absorvente,cotonete,hidratante,protetor solar,barbeador,lamina,enxaguante,lenco umedecido,algodao", "pet": "racao,areia,petisco,sache,areia de gato,antipulgas", "bebe": "fralda,mamadeira,papinha,chupeta", "casa": "pilha,lampada,vela,fosforo,guardanapo,papel aluminio,filme plastico,isqueiro,copo descartavel,prato descartavel"};
 const KWL=[];Object.entries(KW).forEach(([c,s])=>s.split(",").forEach(w=>KWL.push([c,w])));
 function guessCat(n){const t=' '+normTxt(n).replace(/[^a-z0-9 ]+/g,' ')+' ';let best=null,len=0;KWL.forEach(([c,w])=>{if(w.length>len&&(t.includes(' '+w+' ')||t.includes(' '+w+'s ')))best=c,len=w.length});return best||'out'}
+const TYPES=[['mercado','Mercado','cart'],['mes','Do mês','calendar'],['moveis','Móveis','sofa'],['casa','Casa','home'],['farmacia','Farmácia','pill'],['presente','Presentes','gift'],['viagem','Viagem','plane'],['outro','Outra','list']];
+const TI=Object.fromEntries(TYPES.map(t=>[t[0],t[2]]));const MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const UN=['un','kg','g','l','ml','pct','cx','dz','lata','garrafa'];
 const fl={list:null,cartOpen:true,edit:null};
 const lists=()=>(S.shopLists=S.shopLists||[]).filter(l=>!isDeleted(l)),allRows=()=>(S.shop=S.shop||[]),rows=id=>allRows().filter(r=>!isDeleted(r)&&same(r.list,id));
 const byId=id=>allRows().find(r=>same(r.id,id)),listById=id=>(S.shopLists||[]).find(l=>same(l.id,id));
-function cur(){let l=lists();if(!l.length){const n=touch({id:uid(),name:'Mercado',createdAt:NOW()});S.shopLists.push(n);save();l=[n]}const k=fl.list||localStorage.getItem('ld-shop-list');const x=l.find(y=>same(y.id,k))||l[0];fl.list=x.id;return x}
+function cur(){let l=lists();if(!l.length){const n=touch({id:uid(),name:'Mercado',createdAt:NOW()});S.shopLists.push(n);save();l=[n]}const k=UI.shopId||fl.list||localStorage.getItem('ld-shop-list');const x=l.find(y=>same(y.id,k))||l[0];fl.list=x.id;UI.shopId=x.id;return x}
 const money=v=>(Math.round(v*100)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const num=s=>{s=String(s||'').trim().replace(/r\$\s*/i,'');if(!s)return null;if(/,/.test(s))s=s.replace(/\./g,'').replace(',','.');const v=parseFloat(s);return isFinite(v)?v:null};
 const qtyTxt=r=>{const q=r.qty||1,u=r.unit&&r.unit!=='un'?r.unit:'';return (q%1?String(q).replace('.',','):q)+(u?' '+u:'')};
@@ -64,8 +66,8 @@ VIEWS.compras=()=>{const L=cur(),all=rows(L.id),todo=all.filter(r=>!r.done),cart
  const grp=CATS.map(c=>[c,todo.filter(r=>(CN[r.cat]?r.cat:'out')===c[0]).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')))]).filter(g=>g[1].length);
  const dl=Object.values(memo()).filter(x=>!todo.some(r=>normTxt(r.name)===normTxt(x.name))).slice(-300).map(x=>'<option value="'+esc(x.name)+'">').join('');
  return '<div class="pad shp"><div class="ph plh"><h1>Compras</h1><button class="ib" data-a="shp-menu" aria-label="Opções da lista">'+icon('dots')+'</button></div>'+
- '<div class="shls" data-keep="shls">'+lists().map(l=>{const n=rows(l.id).filter(r=>!r.done).length;return '<button class="shl'+(same(l.id,L.id)?' on':'')+'" data-a="shp-list" data-id="'+esc(l.id)+'">'+esc(l.name)+(n?'<span>'+n+'</span>':'')+'</button>'}).join('')+'<button class="shl add" data-a="shp-newlist">'+icon('plus')+'Nova lista</button></div>'+
- '<div class="shadd"><label class="quick">'+icon('plus')+'<input id="shq" autocomplete="off" enterkeyhint="next" list="shdl" placeholder="O que vai comprar?"><datalist id="shdl">'+dl+'</datalist></label>'+
+ '<div class="shls" data-keep="shls">'+lists().map(l=>{const n=rows(l.id).filter(r=>!r.done).length;return '<button class="shl'+(same(l.id,L.id)?' on':'')+'" data-a="shp-list" data-id="'+esc(l.id)+'">'+icon(TI[l.type]||'cart')+esc(l.name)+(n?'<span>'+n+'</span>':'')+'</button>'}).join('')+'<button class="shl add" data-a="shp-newlist">'+icon('plus')+'Nova lista</button></div>'+
+ (()=>{const a=agOf(L);return a?'<button class="shag" data-a="'+(a.k==='e'?'shp-ev':'shp-tk')+'" data-id="'+esc(a.x.id)+'">'+icon(a.k==='e'?'cal':'task')+'<span>'+esc(a.when)+'</span><small>'+(a.k==='e'?'Na agenda':'No Planner')+(a.x.googleId?' e no Google':'')+'</small></button>':''})()+'<div class="shadd"><label class="quick">'+icon('plus')+'<input id="shq" autocomplete="off" enterkeyhint="next" list="shdl" placeholder="O que vai comprar?"><datalist id="shdl">'+dl+'</datalist></label>'+
  '<div class="shadx"><label><small>Qtd.</small><input id="shqq" inputmode="decimal" placeholder="1"></label><label><small>Unidade</small><select id="shqu">'+UN.map(x=>'<option>'+x+'</option>').join('')+'</select></label><label class="shpq"><small>Preço</small><input id="shqp" inputmode="decimal" placeholder="R$ 0,00" enterkeyhint="done"></label><button class="btn pri" data-a="shp-add">Adicionar</button></div></div>'+
  (all.length?'':'<p class="mut shempty">Escreva o que precisa comprar e, se quiser, a quantidade, a unidade e o preço. A categoria e a foto vêm sozinhas.</p>')+
  grp.map(([c,l])=>'<section class="shg"><h3>'+icon(c[2])+c[1]+'<span>'+(l.some(r=>r.price!=null)?money(sum(l)):'')+'</span></h3>'+l.map(rowHtml).join('')+'</section>').join('')+
@@ -92,6 +94,26 @@ const Web=(()=>{let last=0;const wait=async()=>{const w=last+6500-Date.now();if(
   return{v:Math.round(v*100)/100,n:l.length,src:l.length+(l.length>1?' preços registrados':' preço registrado')+' por pessoas no Open Prices',at:NOW()}}
  return{products,about,price}})();
 function estFor(id){const r=byId(id);const code=r&&(r.ean||r.guess&&r.guess.code);if(!code)return;if(r.est&&r.est.at&&Date.now()-Date.parse(r.est.at)<14*864e5)return;Web.price(code).then(e=>{const x=byId(id);if(!x)return;x.est=e?Object.assign(e,{like:!x.ean}):{v:0,at:NOW()};touch(x);save();if(e)render()},()=>{})}
+
+/* ---------- tipos de lista e agenda: o evento ou a tarefa guarda só o id da lista; no Google vai o título e o endereço de volta ---------- */
+const appLink=L=>'https://app.lidesigner.com.br/#v=compras&id='+encodeURIComponent(L.id);
+/* o id da lista também vai no endereço da descrição: se o Google devolver o evento sem o campo, ele se acha por ali */
+const linked=(x,id)=>!isDeleted(x)&&(same(x.shopList,id)||String(x.description||x.notes||'').includes('#v=compras&id='+encodeURIComponent(id)));
+const listOfRow=x=>{if(!x)return null;if(x.shopList)return listById(x.shopList);const m=String(x.description||x.notes||'').match(/#v=compras&id=([^\s&]+)/);return m?listById(decodeURIComponent(m[1])):null};
+function agOf(L){const e=(S.events||[]).find(x=>linked(x,L.id)),t=!e&&(S.tasks||[]).find(x=>linked(x,L.id));
+ if(e){const d=parseDate(e.startAt);return{k:'e',x:e,when:d?d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'})+(e.allDay?'':' às '+String(e.startAt).slice(11,16)):''}}
+ if(t){const d=t.due?parseDate(String(t.due).slice(0,10)+'T12:00'):null;return{k:'t',x:t,when:d?d.toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'})+(t.time?' às '+t.time:''):'Sem data'}}return null}
+function linkHtml(L){const l=rows(L.id),todo=l.filter(r=>!r.done),s=l.reduce((a,r)=>a+tot(r),0);return '<button class="lr" data-a="shp-open" data-id="'+esc(L.id)+'"><span class="pi">'+icon(TI[L.type]||'cart')+'</span><span class="t">'+esc(L.name)+'<small>Lista de compras · '+todo.length+(todo.length===1?' item':' itens')+(s?' · '+money(s):'')+'</small></span></button>'}
+function listForm(L){const t=L?L.type||'mercado':'mercado',n=new Date();
+ dialog({title:L?'Editar lista':'Nova lista',body:fd('Tipo','<div class="shtp">'+TYPES.map(x=>'<button type="button" class="shl'+(x[0]===t?' on':'')+'" data-tp="'+x[0]+'">'+icon(x[2])+x[1]+'</button>').join('')+'</div>')+fd('Nome','<input id="sln" value="'+esc(L?L.name:'')+'" placeholder="Mercado da semana">'),
+  onOpen:v=>{const inp=v.querySelector('#sln');v.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{v.querySelectorAll('[data-tp]').forEach(x=>x.classList.toggle('on',x===b));const k=b.dataset.tp;
+   if(!inp.value.trim()||inp.dataset.auto){const m=n.getDate()>20?(n.getMonth()+1)%12:n.getMonth(),y=n.getFullYear()+(n.getDate()>20&&n.getMonth()===11?1:0);inp.value=k==='mes'?'Compras de '+MES[m]+' '+y:k==='moveis'?'Móveis':k==='farmacia'?'Farmácia':k==='presente'?'Presentes':k==='viagem'?'Viagem':k==='casa'?'Casa':k==='mercado'?'Mercado':'';inp.dataset.auto=inp.value?'1':''}});inp.oninput=()=>{inp.dataset.auto=''}},
+  foot:[{t:'Cancelar'},{t:L?'Salvar':'Criar',cls:'pri',run:v=>{const name=v.querySelector('#sln').value.trim(),tp=(v.querySelector('[data-tp].on')||{}).dataset.tp||'outro';if(!name){toast('Falta o nome.');return false}
+   if(L){L.name=name;L.type=tp;touch(L)}else{const x=touch({id:uid(),name,type:tp,createdAt:NOW()});S.shopLists.push(x);fl.list=x.id;UI.shopId=x.id;try{localStorage.setItem('ld-shop-list',x.id)}catch(e){}}save();render()}}]})}
+function schedule(L,k){const a=agOf(L);if(a){if(a.k==='e')eventForm(a.x);else taskForm(a.x);return}
+ const title='Compras: '+L.name,note='Lista de compras no LiDesigner: '+appLink(L);
+ const onNew=x=>{x.shopList=L.id;if(k==='e'){if(!x.description)x.description=note}else if(!x.notes)x.notes=note;touch(x);save();setTimeout(render,50)};
+ if(k==='e')eventForm(null,{title,noKind:true,onNew});else taskForm(null,{title,noKind:true,onNew})}
 function edit(id){const r=byId(id);if(!r)return;estFor(id);const o=CATS.map(c=>'<option value="'+c[0]+'"'+(r.cat===c[0]?' selected':'')+'>'+c[1]+'</option>').join(''),u=UN.map(x=>'<option'+((r.unit||'un')===x?' selected':'')+'>'+x+'</option>').join('');
  dialog({title:'Item',body:'<div class="shedt">'+thumb(r)+'<div class="sheb">'+fd('Nome','<input id="sen" value="'+esc(r.name)+'">')+'</div></div><div class="row2">'+fd('Quantidade','<input id="seq" inputmode="decimal" value="'+String(r.qty||1).replace('.',',')+'">')+fd('Unidade','<select id="seu">'+u+'</select>')+'</div>'+
   fd(r.unit==='kg'||r.unit==='g'?'Preço por kg':r.unit==='l'||r.unit==='ml'?'Preço por litro':'Preço de cada','<input id="sep" inputmode="decimal" placeholder="0,00" value="'+(r.price!=null?String(r.price.toFixed(2)).replace('.',','):'')+'">')+fd('Categoria','<select id="sec">'+o+'</select>')+fd('Observação','<input id="seo" value="'+esc(r.note||'')+'" placeholder="Marca, tamanho…">')+
@@ -118,8 +140,10 @@ Object.assign(A,{
  'shp-tick':(el,e,d)=>{const r=byId(d.id);if(!r)return;r.done=!r.done;r.doneAt=r.done?NOW():null;touch(r);save();if(navigator.vibrate)navigator.vibrate(8);render()},
  'shp-edit':(el,e,d)=>edit(d.id),
  'shp-fold':()=>{fl.cartOpen=!fl.cartOpen;render()},
- 'shp-list':(el,e,d)=>{fl.list=d.id;try{localStorage.setItem('ld-shop-list',d.id)}catch(x){}render()},
- 'shp-newlist':()=>askText('Nova lista','Nome','',v=>{v=v.trim();if(!v)return;const n=touch({id:uid(),name:v,createdAt:NOW()});S.shopLists.push(n);fl.list=n.id;try{localStorage.setItem('ld-shop-list',n.id)}catch(x){}save();render()},'Criar'),
+ 'shp-list':(el,e,d)=>{fl.list=d.id;UI.shopId=d.id;try{localStorage.setItem('ld-shop-list',d.id)}catch(x){}render()},
+ 'shp-newlist':()=>listForm(null),
+ 'shp-open':(el,e,d)=>{closeDialog();fl.list=d.id;UI.shopId=d.id;go('compras',d.id)},
+ 'shp-ev':(el,e,d)=>{const x=eventById(d.id);if(x)eventForm(x)},'shp-tk':(el,e,d)=>{const x=taskById(d.id);if(x)taskForm(x)},
  'shp-img-again':(el,e,d)=>{const r=byId(d.id);if(!r)return;Img.forget(r.name);r.img='';r.noImg=false;r.ownImg=false;touch(r);save();closeDialog();render();Img.want(r.id);toast('Procurando outra imagem…')},
  'shp-img-off':(el,e,d)=>{const r=byId(d.id);if(!r)return;r.img='';r.noImg=true;r.ownImg=false;touch(r);save();closeDialog();render()},
  'shp-img-up':(el,e,d)=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const x=f.files[0];if(!x)return;shrink(x).then(u=>{const r=byId(d.id);r.img=u;r.ownImg=true;r.noImg=false;touch(r);save();closeDialog();render()},()=>toast('Não consegui abrir essa imagem.'))};f.click()},
@@ -127,6 +151,12 @@ Object.assign(A,{
   {t:'Copiar para o WhatsApp',icon:'copy',run:()=>{const w=waText();(navigator.clipboard?navigator.clipboard.writeText(w):Promise.reject()).then(()=>toast('Lista copiada, é só colar no WhatsApp'),()=>toast('Não deu para copiar'))}},
   done.length&&{t:'Tirar do carrinho o que já comprei ('+done.length+')',icon:'check',run:()=>{const ids=done.map(r=>r.id);ids.forEach(i=>{const r=byId(i);r.deletedAt=NOW();touch(r)});save();render();toast('Comprados saíram da lista',()=>{ids.forEach(i=>{const r=byId(i);delete r.deletedAt;touch(r)});save();render()})}},
   done.length&&{t:'Voltar tudo para a lista',icon:'undo',run:()=>{done.forEach(r=>{r.done=false;touch(r)});save();render()}},
-  '-',{t:'Renomear lista',icon:'edit',run:()=>askText('Renomear lista','Nome',L.name,v=>{v=v.trim();if(!v)return;L.name=v;touch(L);save();render()})},
+  '-',(()=>{const a=agOf(L);return a?{t:a.k==='e'?'Abrir o evento da lista':'Abrir a tarefa da lista',icon:a.k==='e'?'cal':'task',run:()=>schedule(L)}:null})(),
+  !agOf(L)&&{t:'Pôr na agenda como evento',icon:'cal',run:()=>schedule(L,'e')},!agOf(L)&&{t:'Criar tarefa no Planner',icon:'task',run:()=>schedule(L,'t')},
+  '-',{t:'Editar nome e tipo',icon:'edit',run:()=>listForm(L)},
   lists().length>1&&{t:'Apagar esta lista',icon:'trash',dan:true,run:()=>{L.deletedAt=NOW();touch(L);const ids=l.map(r=>r.id);ids.forEach(i=>{const r=byId(i);r.deletedAt=NOW();touch(r)});fl.list=null;save();render();toast('Lista apagada',()=>{delete L.deletedAt;touch(L);ids.forEach(i=>{const r=byId(i);delete r.deletedAt;touch(r)});fl.list=L.id;save();render()})}}])}});
-return{add,guessCat,parse,waText}})();
+/* tocar no evento ou na tarefa de uma lista abre a lista; a data se muda pelo botão em cima da lista */
+{const oe=A.event,ot=A.task,open=L=>{fl.list=L.id;UI.shopId=L.id;go('compras',L.id)};
+ if(oe)A.event=(el,e,d)=>{const L=listOfRow(eventById(d.id));if(L&&!isDeleted(L))return open(L);oe(el,e,d)};
+ if(ot)A.task=(el,e,d)=>{const L=listOfRow(taskById(d.id));if(L&&!isDeleted(L))return open(L);ot(el,e,d)}}
+return{add,guessCat,parse,waText,listById,linkHtml,agOf,listOfRow}})();

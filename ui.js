@@ -69,7 +69,7 @@ const empty=(ic,t,s,btn)=>'<div class="empty">'+icon(ic)+'<b>'+esc(t)+'</b>'+esc
 /* ---------- navegação ---------- */
 const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',noticias:'Notícias',email:'E-mail',livros:'Livros',filmes:'Filmes e séries',compras:'Compras',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
 const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',noticias:'news',email:'mail',livros:'book',filmes:'film',compras:'cart',foco:'cat',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
-const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme'};
+const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme',compras:'shopId'};
 function hashOf(){const k=IDKEY[UI.view];return '#v='+UI.view+(k&&UI[k]!=null?'&id='+encodeURIComponent(UI[k]):'')}
 function readHash(){const m=location.hash.match(/^#v=([a-z]+)(?:&id=(.*))?$/);if(!m)return false;const v=m[1]==='sessao'?'revisoes':m[1];UI.view=v;if(IDKEY[v])UI[IDKEY[v]]=m[2]?decodeURIComponent(m[2]):null;return true}
 let depth=0;
