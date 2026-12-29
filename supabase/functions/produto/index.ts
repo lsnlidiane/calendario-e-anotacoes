@@ -92,6 +92,24 @@ async function search(q, fetcher) {
   return { none: true };
 }
 
+/* busca "inteligente" das mesmas vitrines: entende erro de digitação e devolve várias opções. Quem decide se bate é o app. */
+const SMART: [string, string][] = [["Savegnago", "https://www.savegnago.com.br"], ["Pague Menos", "https://www.paguemenos.com.br"]];
+async function smart(q, store, base, fetcher) {
+  const r = await fetcher(base + "/_v/api/intelligent-search/product_search/?count=16&page=1&locale=pt-BR&query=" + encodeURIComponent(q), { signal: AbortSignal.timeout(7000), headers: { "User-Agent": UA, Accept: "application/json" } });
+  if (!r.ok) return []; let j; try { j = await r.json(); } catch { return []; }
+  return (Array.isArray(j?.products) ? j.products : []).map((p) => { const it = (p.items || [])[0] || {}, o = (((it.sellers || [])[0] || {}).commertialOffer) || {}, im = String(((it.images || [])[0] || {}).imageUrl || "");
+    return { name: String(p.productName || "").slice(0, 160), brand: String(p.brand || "").slice(0, 60), img: im.replace(/^http:/, "https:").replace(/(\/ids\/\d+)(-\d+-\d+)?\//, "$1-400-400/"), price: num(o.Price), ean: String(it.ean || ""), store };
+  }).filter((x) => x.name && /^https:\/\//.test(x.img));
+}
+export async function options(q, fetcher) {
+  q = String(q || "").trim().slice(0, 80); if (q.length < 3) return [];
+  const got = await Promise.all(SMART.map(async ([s, b]) => {
+    let l = []; try { l = await smart(q, s, b, fetcher); } catch { /* segue */ }
+    if (!l.length) { try { l = (await vtex(q, b, fetcher)).map((x) => ({ name: x.name, brand: x.brand, img: x.img, price: x.price, ean: x.ean, store: s })).filter((x) => /^https:\/\//.test(x.img)); } catch { /* segue */ } }
+    return l; }));
+  const seen = new Set(); return got.flat().filter((x) => { const k = x.ean || x.name; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 30);
+}
+
 export function createHandler(env, fetcher, resolve) {
   const get = (k) => String(env(k) || "").trim();
   return async (req) => {
@@ -116,6 +134,11 @@ export function createHandler(env, fetcher, resolve) {
     if (!ok) return send(403, { error: "dona" });
     let b = {}; try { b = await req.json(); } catch { /* sem corpo */ }
     if (b.action === "link") { try { const f = await open(String(b.url || "").slice(0, 800), fetcher, resolve); return send(200, readProduct(f.body, f.url)); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "endereco" : "abrir" }); } }
+    if (b.action === "opcoes") {
+      const qs = [...new Set((Array.isArray(b.q) ? b.q : [b.q]).map((s) => String(s || "").trim()).filter(Boolean))].slice(0, 12), out = {}; let i = 0;
+      await Promise.all(Array.from({ length: 4 }, async () => { while (i < qs.length) { const q = qs[i++]; try { out[q] = await options(q, fetcher); } catch { out[q] = null; } } }));
+      return send(200, { results: out });
+    }
     if (b.action === "busca") {
       const qs = [...new Set((Array.isArray(b.q) ? b.q : [b.q]).map((s) => String(s || "").trim()).filter(Boolean))].slice(0, 12), out = {}; let i = 0;
       await Promise.all(Array.from({ length: 4 }, async () => { while (i < qs.length) { const q = qs[i++]; try { out[q] = await search(q, fetcher); } catch { out[q] = null; } } }));
