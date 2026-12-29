@@ -39,10 +39,10 @@ window.addEventListener('app-state-changed',()=>setTimeout(send,300));
 const png=svg=>new Promise((ok,no)=>{const m=/width="(\d+)" height="(\d+)"/.exec(svg),W=m?+m[1]:720,H=m?+m[2]:400,i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(i,0,0,W,H);ok(c.toDataURL('image/png').split(',')[1])};i.onerror=no;i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
 let wkey='',wbusy=false,wt=0;
 async function widget(f){if(!(info.v>=6)||wbusy||!ready&&!f||typeof Foco==='undefined'||!Foco.widgetArt||typeof Livros==='undefined'||!Livros.widget)return'sem';let l;try{l=Foco.pets()}catch(e){return}if(!l||!l.length)return;
- const r=Livros.widget(),h=S.settings.sleepHours||null,k=JSON.stringify([2,l.map(p=>[p.name,p.coat,Foco.stg(p.xp)]),r,h]);if(k===wkey)return;wbusy=true;
- try{const M=['feliz','normal','dorme'],[a,b,z,aw,bw,zw]=await Promise.all(M.map(m=>png(Foco.widgetArt(m,'t'))).concat(M.map(m=>png(Foco.widgetArt(m,'w')))));post({t:'widget',a,b,z,aw,bw,zw,s:r.s,lh:r.lh,h});wkey=k}catch(e){wbusy=false;return 'erro '+e}wbusy=false;return'ok'}
+ const r=Livros.widget(),h=S.settings.sleepHours||null,wx=typeof Tempo!=='undefined'?Tempo.widget():null,k=JSON.stringify([3,l.map(p=>[p.name,p.coat,Foco.stg(p.xp)]),r,h,S.settings.petGlasses,wx&&wx.days.map(d=>d.d+d.k)]);if(k===wkey)return;wbusy=true;
+ try{const M=['feliz','normal','dorme'],[a,b,z,aw,bw,zw]=await Promise.all(M.map(m=>png(Foco.widgetArt(m,'t'))).concat(M.map(m=>png(Foco.widgetArt(m,'w')))));post({t:'widget',a,b,z,aw,bw,zw,s:r.s,lh:r.lh,h,wx});wkey=k}catch(e){wbusy=false;return 'erro '+e}wbusy=false;return'ok'}
 const wsoon=()=>{clearTimeout(wt);wt=setTimeout(widget,4000)};
-window.addEventListener('app-state-changed',wsoon);window.addEventListener('li-info',wsoon);document.addEventListener('visibilitychange',()=>{if(document.hidden)widget()});
+window.addEventListener('app-state-changed',wsoon);window.addEventListener('tempo',wsoon);window.addEventListener('li-info',wsoon);document.addEventListener('visibilitychange',()=>{if(document.hidden)widget()});
 window.addEventListener('cloud-ready',()=>{link();setTimeout(()=>{ready=true;send();drain();wsoon()},4000)});
 setInterval(()=>{link();send()},20000);
 /* sem as permissões a ligação toca mas não aparece: avisa uma vez por dia, com o botão que abre o próximo ajuste */

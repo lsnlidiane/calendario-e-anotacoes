@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/wb_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/widget_dia" android:clipToOutline="true">
-  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="14dp" android:paddingLeft="12dp" android:paddingRight="12dp">
-    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
-      <ImageView android:layout_width="38dp" android:layout_height="38dp" android:src="@drawable/ic_chama" android:contentDescription="Ofensiva"/>
-      <TextView android:id="@+id/wb_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:text="0" android:textSize="40sp" android:textStyle="bold" android:textColor="#E0603A" android:fontFamily="sans-serif-black" android:includeFontPadding="false"/>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/wb_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_dia" android:clipToOutline="true">
+  <ImageView android:id="@+id/wb_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:importantForAccessibility="no" android:visibility="gone"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="12dp" android:paddingLeft="12dp" android:paddingRight="12dp">
+      <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@drawable/ic_chama" android:contentDescription="Ofensiva"/>
+        <TextView android:id="@+id/wb_num" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginLeft="4dp" android:text="0" android:textSize="38sp" android:textStyle="bold" android:textColor="#E0603A" android:fontFamily="sans-serif-black" android:includeFontPadding="false" android:shadowColor="#33000000" android:shadowRadius="3"/>
+      </LinearLayout>
+      <TextView android:id="@+id/wb_txt" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="1dp" android:text="Abra o LiDesigner" android:textSize="20sp" android:textColor="#5A4636" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:shadowColor="#22000000" android:shadowRadius="3"/>
     </LinearLayout>
-    <TextView android:id="@+id/wb_txt" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:text="Abra o LiDesigner" android:textSize="21sp" android:textColor="#5A4636" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/>
+    <ImageView android:id="@+id/wb_img" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="2dp" android:scaleType="fitStart" android:contentDescription="Seus bichinhos lendo" android:src="@drawable/ic_fg"/>
   </LinearLayout>
-  <ImageView android:id="@+id/wb_img" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:scaleType="fitCenter" android:contentDescription="Seus bichinhos lendo" android:src="@drawable/ic_fg"/>
-</LinearLayout>
+</FrameLayout>

@@ -67,8 +67,8 @@ const ib=(a,ic,label,extra)=>'<button class="ib" data-a="'+a+'" title="'+esc(lab
 const empty=(ic,t,s,btn)=>'<div class="empty">'+icon(ic)+'<b>'+esc(t)+'</b>'+esc(s||'')+(btn?'<br>'+btn:'')+'</div>';
 
 /* ---------- navegação ---------- */
-const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',noticias:'Notícias',livros:'Livros',filmes:'Filmes e séries',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
-const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',noticias:'news',livros:'book',filmes:'film',foco:'cat',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
+const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',noticias:'Notícias',email:'E-mail',livros:'Livros',filmes:'Filmes e séries',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
+const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',noticias:'news',email:'mail',livros:'book',filmes:'film',foco:'cat',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
 const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme'};
 function hashOf(){const k=IDKEY[UI.view];return '#v='+UI.view+(k&&UI[k]!=null?'&id='+encodeURIComponent(UI[k]):'')}
 function readHash(){const m=location.hash.match(/^#v=([a-z]+)(?:&id=(.*))?$/);if(!m)return false;const v=m[1]==='sessao'?'revisoes':m[1];UI.view=v;if(IDKEY[v])UI[IDKEY[v]]=m[2]?decodeURIComponent(m[2]):null;return true}
@@ -130,7 +130,7 @@ function group(key,label,body,add,def){const open=OPEN.get('s:'+key,def!==false)
 /* ---------- barra lateral do jeito da pessoa ---------- */
 /* settings.side = {view, tree, hide}. Em tree cada nó é uma tela ('livros'), uma página ('p:id'), uma base ('b:id'), um grupo fixo ('g:pag') ou uma pasta {id,name,view,items} */
 const SVIEW=[['lista','Lista','list'],['quadros','Quadrados','board'],['blocos','Retângulos','panel']],SGRP={'g:fav':'Favoritas','g:pag':'Páginas','g:bas':'Bases'},SVIEWS=()=>Object.keys(NICON).filter(v=>v!=='notas');
-const sideDef=()=>['inicio','caixa','calendario','tarefas','foco','temas','noticias','livros','filmes','financas','cofre','revisoes','g:fav','g:pag','g:bas',{id:'mais',name:'Mais',items:['quadros','grafo','lixeira','config']}];
+const sideDef=()=>['inicio','caixa','calendario','tarefas','foco','temas','noticias','email','livros','filmes','financas','cofre','revisoes','g:fav','g:pag','g:bas',{id:'mais',name:'Mais',items:['quadros','grafo','lixeira','config']}];
 function sideOk(k){if(typeof k!=='string')return false;if(k.startsWith('p:')){const x=itemById(k.slice(2));return !!x&&!isDeleted(x)}if(k.startsWith('b:'))return !!baseById(k.slice(2));return !!SGRP[k]||SVIEWS().includes(k)}
 function sideTree(){const s=S.settings.side||{},seen=new Set(),one=k=>sideOk(k)&&!seen.has(k)&&!!seen.add(k),t=(Array.isArray(s.tree)?s.tree:sideDef()).map(n=>n&&n.id?Object.assign({},n,{items:(n.items||[]).filter(k=>!SGRP[k]&&one(k))}):one(n)?n:null).filter(Boolean);
  /* tela nova do app entra sozinha, antes dos grupos */
@@ -169,7 +169,7 @@ function renderSide(){const live=liveItems(),kids=new Map();live.forEach(i=>{if(
  const nav=(v,cnt,k)=>'<button class="si'+(cur===v?' on':'')+'" data-a="nav" data-v="'+v+'">'+icon(NICON[v])+'<span class="trunc">'+(v==='grafo'?'Mapa':TITLES[v])+'</span>'+(cnt?'<span class="cnt">'+cnt+'</span>':'')+(k?'<kbd>'+k+'</kbd>':'')+'</button>';
  const roots=live.filter(i=>(i.baseId==null||i.baseId===''||!baseById(i.baseId))&&(i.parentId==null||!itemById(i.parentId)||isDeleted(itemById(i.parentId)))).sort(byTitle),fav=live.filter(i=>i.pinned).sort(byTitle),t0=todayStr();
  const late=liveTasks().filter(t=>t.status!=='completed'&&t.due&&String(t.due).slice(0,10)<=t0).length;
- put('#sidebar','<div class="row" style="gap:0"><button class="brand sp" data-a="nav" data-v="inicio"><i>Li</i>LiDesigner</button>'+ib('side-edit','sliders','Organizar a barra')+ib('side','panel',sideMini()?'Expandir a barra':'Diminuir a barra')+'</div><button class="btn pri snew" data-a="side-new" title="Criar" aria-label="Criar" aria-haspopup="menu">'+icon('plus')+'<span>Criar</span></button>'+
+ put('#sidebar','<div class="row" style="gap:0"><button class="brand sp" data-a="nav" data-v="inicio" aria-label="LiDesigner, início"><i aria-hidden="true"><svg viewBox="575 444 782 1043" aria-hidden="true" style="height:100%;width:auto;display:block"><path fill="#A6A9AD" d="M632 444H1075L1357 726V1258H804V616Z"/><path fill="currentColor" d="M575 502L747 674V1315H1279L1107 1487H575Z"/></svg></i><b class="wmk" aria-hidden="true"></b></button>'+ib('side-edit','sliders','Organizar a barra')+ib('side','panel',sideMini()?'Expandir a barra':'Diminuir a barra')+'</div><button class="btn pri snew" data-a="side-new" title="Criar" aria-label="Criar" aria-haspopup="menu">'+icon('plus')+'<span>Criar</span></button>'+
   '<button class="si" data-a="search">'+icon('search')+'<span class="trunc">Buscar</span><kbd class="desk">Ctrl K</kbd></button>'+
   '<div class="sscroll">'+sideHtml(nav,{
   caixa:liveInbox().length,tarefas:late,revisoes:revLive().filter(s=>s.dueDate&&revDue(s)).length,
