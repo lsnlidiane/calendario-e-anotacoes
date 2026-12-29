@@ -83,7 +83,7 @@ const Img=(()=>{const K='ld-shop-img6';let M={};try{M=JSON.parse(localStorage.ge
  async function offFast(n){const q=n.trim();let h=[];for(const x of[q+' countries_tags:"en:brazil"',q]){const r=await fetch('https://search.openfoodfacts.org/search?q='+encodeURIComponent(x)+'&langs=pt&page_size=6&fields=code,product_name,brands,quantity');if(!r.ok)throw 0;const j=await r.json();h=(j.hits||[]).filter(p=>p.code);if(h.length)break}
   if(!h.length)return null;const r=await fetch('https://world.openfoodfacts.org/api/v2/search?code='+h.map(p=>p.code).join(',')+'&fields=code,image_front_small_url,image_front_url,product_name,brands,quantity');if(!r.ok)throw 0;const j=await r.json(),im={};(j.products||[]).forEach(p=>{if(p.image_front_small_url||p.image_front_url)im[p.code]=p});
   const L=h.filter(x=>im[x.code]).map(x=>{const o=im[x.code];return{name:[].concat(o.product_name||x.product_name||'')[0]+' '+(o.quantity||''),brand:String(o.brands||x.brands||''),code:x.code}}),p=Bate.best(n,L);if(!p)return '';const o=im[p.code];return{u:(o.image_front_small_url||o.image_front_url).replace(/\.(100|200)\.jpg$/,'.400.jpg'),code:p.code,brand:(o.brands||p.brands||'').split(',')[0].trim(),qty:o.quantity||p.quantity||''}}
- async function pack(n){try{return await offFast(n)||null}catch(e){return null}}
+ async function pack(n){try{return await offFast(Bate.norm(n).trim()||n)||null}catch(e){return null}}
  async function go(){if(busy)return;busy=true;try{const rs=[...want].map(id=>byId(id)).filter(r=>r&&(!r.img||wikiImg(r.img))&&!r.noImg);want.clear();const names=[...new Set(rs.map(r=>r.name))],catOf={};rs.forEach(r=>catOf[r.name]=r.cat);
   const cached=names.filter(n=>M[normTxt(n)]!=null);cached.forEach(n=>put(n,M[normTxt(n)]));const todo=names.filter(n=>M[normTxt(n)]==null);if(!todo.length)return;
   const miss=[];let i=0;await Promise.all([0,1,2].map(async()=>{while(i<todo.length){const n=todo[i++];const x=await pack(n);if(x&&x.u){put(n,x.u,x)}else miss.push(n)}}));
@@ -101,8 +101,8 @@ const SHOPS={lojasrenner:'Renner',mercadolivre:'Mercado Livre',amazon:'Amazon',m
 const shopName=u=>{try{const p=new URL(u).hostname.replace(/^(www|m|loja|produto|lista|br|pt)\./,'').split('.'),k=(p[0].length<3&&p[1]&&p[1]!=='com'?p[1]:p[0]).replace(/-/g,'');return SHOPS[k]||k.charAt(0).toUpperCase()+k.slice(1)}catch(e){return 'loja'}};
 /* "…/p/short-saia-alfaiatado/-/A-93" → "Short saia alfaiatado" */
 const slugName=u=>{try{const l=decodeURIComponent(new URL(u).pathname).split('/').map(x=>x.replace(/\.(html?|aspx?|php)$/,'')).filter(x=>/[a-z]{3,}-[a-z]/i.test(x)&&!/^[A-Z]-?\d/.test(x)).sort((a,b)=>b.length-a.length)[0]||'',n=l.replace(/[-_+]+/g,' ').replace(/\b(mlb|sku|cod)?\s?\d{5,}\b/gi,'').replace(/\s+JM\s*$/,'').replace(/\s+/g,' ').trim();return n?n.charAt(0).toUpperCase()+n.slice(1,110):'Produto '+shopName(u)}catch(e){return ''}};
-function rowHtml(r){const t=tot(r);return '<div class="shr'+(r.done?' done':'')+'" data-id="'+esc(r.id)+'"><button class="shc" data-a="shp-tick" data-id="'+esc(r.id)+'" aria-label="'+(r.done?'Tirar do carrinho':'Colocar no carrinho')+'">'+(r.done?icon('check'):'')+'</button>'+thumb(r)+
- '<div class="shx"><button class="shn" data-a="shp-edit" data-id="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+qtyTxt(r)+(r.price!=null?' · '+money(r.price)+(r.unit==='kg'||r.unit==='g'?'/kg':r.unit==='l'||r.unit==='ml'?'/L':''):'')+'</small>'+(r.est&&r.est.v&&!r.link?'<i class="shest">≈ '+money(r.est.v)+(r.est.store?' no '+esc(r.est.store):' estimado')+'</i>':'')+'</button>'+(r.link?'<a class="shbuy" href="'+esc(r.link)+'" target="_blank" rel="noopener"><span>Comprar na '+esc(shopName(r.link))+'</span>'+icon('ext')+'</a>':'')+'</div><span class="shp-v">'+(r.price!=null?money(t):'<span class="mut">sem preço</span>')+'</span></div>'}
+function rowHtml(r){const t=tot(r);return '<div class="shsw"><span aria-hidden="true">'+icon('trash')+'Apagar</span><div class="shr'+(r.done?' done':'')+'" data-id="'+esc(r.id)+'"><button class="shc" data-a="shp-tick" data-id="'+esc(r.id)+'" aria-label="'+(r.done?'Tirar do carrinho':'Colocar no carrinho')+'">'+(r.done?icon('check'):'')+'</button>'+thumb(r)+
+ '<div class="shx"><button class="shn" data-a="shp-edit" data-id="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+qtyTxt(r)+(r.price!=null?' · '+money(r.price)+(r.unit==='kg'||r.unit==='g'?'/kg':r.unit==='l'||r.unit==='ml'?'/L':''):'')+'</small>'+(r.est&&r.est.v&&!r.link?'<i class="shest">≈ '+money(r.est.v)+(r.est.store?' no '+esc(r.est.store):' estimado')+'</i>':'')+'</button>'+(r.link?'<a class="shbuy" href="'+esc(r.link)+'" target="_blank" rel="noopener"><span>Comprar na '+esc(shopName(r.link))+'</span>'+icon('ext')+'</a>':'')+'</div><span class="shp-v">'+(r.price!=null?money(t):'<span class="mut">sem preço</span>')+'</span></div></div>'}
 VIEWS.compras=()=>{const L=cur(),all=rows(L.id),todo=all.filter(r=>!r.done),cart=all.filter(r=>r.done),sum=l=>l.reduce((a,r)=>a+tot(r),0),noP=todo.filter(r=>r.price==null).length;
  const grp=CATS.map(c=>[c,todo.filter(r=>(CN[r.cat]?r.cat:'out')===c[0]).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')))]).filter(g=>g[1].length);
  const dl=Object.values(memo()).filter(x=>!todo.some(r=>normTxt(r.name)===normTxt(x.name))).slice(-300).map(x=>'<option value="'+esc(x.name)+'">').join('');
@@ -126,11 +126,14 @@ const Loja=(()=>{const K='ld-shop-op1';let M={};try{M=JSON.parse(localStorage.ge
    else{if(auto&&r.iv!==2&&r.img&&!/openfoodfacts/.test(r.img)||auto&&r.iv!==2&&!r.ean)r.img='';if(r.est&&r.est.store)r.est=null}
    if(r.iv!==2&&r.info&&!r.ean)r.info=null;r.iv=2;if(old!==JSON.stringify([r.img,r.est&&r.est.v,r.est&&r.est.of,r.iv])){touch(r);ch=true}});return ch}
  async function ask(l){const j=await call({action:'opcoes',q:l.map(key)});if(!j||j.error)return j||{error:'rede'};Object.entries(j.results||{}).forEach(([q,v])=>{if(v)M[q]={at:Date.now(),l:v.slice(0,24)}});keep();return j}
+ /* sem login ainda (o app acabou de abrir) ou sem resposta: guarda o pedido e tenta de novo logo */
+ let tries=0,rt=null;function again(rs,login){rs.forEach(r=>want.add(r.id));const ms=login?1500:Math.min(6e4,4000*Math.pow(2,tries++));off=Date.now()+ms;clearTimeout(rt);if(login&&++waits>40)return;rt=setTimeout(go,ms+50)}
+ let waits=0;window.addEventListener('cloud-ready',()=>{off=0;waits=0;if(want.size){clearTimeout(rt);setTimeout(go,300)}});
  async function go(){if(busy||Date.now()<off)return;busy=true;let ch=false;try{const rs=[...want].map(byId).filter(r=>r&&!isDeleted(r));want.clear();const names=[...new Set(rs.map(r=>r.name))],todo=names.filter(n=>key(n).length>2&&!fresh(M[key(n)]));
-  for(let i=0;i<todo.length;i+=12){let j=null;try{j=await ask(todo.slice(i,i+12))}catch(e){}if(!j||j.error){off=Date.now()+5*6e4;break}}
+  for(let i=0;i<todo.length;i+=12){let j=null;try{j=await ask(todo.slice(i,i+12))}catch(e){}if(!j||j.error){again(rs,j&&j.error==='login');break}tries=0}
   names.forEach(n=>{if(key(n).length<3)M[key(n)]={at:Date.now(),l:[]};if(apply(n))ch=true});
   rs.forEach(r=>{if(!r.img&&!r.noImg&&!r.link&&M[key(r.name)])Img.want(r.id)})}
-  finally{busy=false;if(ch){save();soft()}if(want.size)setTimeout(go,300)}}
+  finally{busy=false;if(ch){save();soft()}if(want.size&&Date.now()>=off)setTimeout(go,300)}}
  return{want:id=>{want.add(id);clearTimeout(t);t=setTimeout(go,150)},link:url=>call({action:'link',url}).catch(()=>({error:'rede'})),has:n=>fresh(M[key(n)]),
   options:async n=>{if(key(n).length<3)return[];if(!fresh(M[key(n)])){const j=await ask([n]).catch(()=>({error:'rede'}));if(j&&j.error)return null}return Bate.rank(n,(M[key(n)]||{}).l).filter(x=>x[0]>0).map(x=>Object.assign({ok:x[0]>=Bate.ok},x[1]))}}})();
 /* escolher a foto: as opções das lojas, a mais parecida primeiro */
@@ -142,7 +145,7 @@ function picker(id){const r=byId(id);if(!r)return;let L=[];
    box.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const p=L[+b.dataset.i],x=byId(id);if(!x)return;Object.assign(x,{img:p.img,picked:true,noImg:false,ownImg:false,iv:2,info:{brand:p.brand,desc:p.name},est:p.price?{v:p.price,store:p.store,of:p.name,src:'preço de hoje no '+p.store+', '+p.name,at:NOW()}:x.est||null});touch(x);save();closeDialog();render();toast('Foto trocada')};find()},
   foot:[{t:'Fechar'}]})}
 /* redesenha sem apagar o que ela está digitando no campo de adicionar */
-function soft(){const a=document.activeElement;if(a&&a.closest&&a.closest('.shadd')&&[...document.querySelectorAll('.shadd input')].some(i=>i.value)){fl.dirty=1;return}if(UI.view==='compras'&&!document.querySelector('.ov'))paint()}
+function soft(){if(fl.sw){setTimeout(soft,400);return}const a=document.activeElement;if(a&&a.closest&&a.closest('.shadd')&&[...document.querySelectorAll('.shadd input')].some(i=>i.value)){fl.dirty=1;return}if(UI.view==='compras'&&!document.querySelector('.ov'))paint()}
 const PREF={roupa:['roupas'],papel:['papelaria'],pet:['pets','mercado','mes'],moveis:['moveis','casa'],eletro:['eletro','casa'],out:['outro','presente'],casa:['casa','mercado','mes'],hig:['farmacia','mercado','mes'],bebe:['farmacia','mercado','mes']};
 const typeName=t=>(TYPES.find(x=>x[0]===t)||[0,'Compras'])[1];
 /* lista sugerida para um produto: uma lista que já existe com o tipo certo, ou uma nova */
@@ -170,7 +173,7 @@ function linkSheet(o){let pk;const cats=CATS.map(c=>'<option value="'+c[0]+'"'+(
    const r=touch({id:uid(),list:L2.id,name:n.charAt(0).toUpperCase()+n.slice(1),qty:1,unit:'un',price:num(v.querySelector('#lkp').value),cat:c,img:o.img||'',linkImg:!!o.img,link:o.link,linkTry:1,info:o.brand?{brand:o.brand}:null,iv:2,done:false,createdAt:NOW()});
    S.shop.push(r);fl.list=L2.id;UI.shopId=L2.id;try{localStorage.setItem('ld-shop-list',L2.id)}catch(e){}save();render();toast('Adicionado em '+L2.name+', com o link guardado')}}]})}
 /* conserta o que ficou de antes: link que virou nome, roupa em "Higiene", item com link e sem foto */
-let fixing=false;
+let fixing=false;window.addEventListener('cloud-ready',()=>setTimeout(()=>{if(UI.view==='compras')mend()},600));
 async function mend(){if(fixing)return;fixing=true;try{let ch=false;allRows().filter(r=>!isDeleted(r)).forEach(r=>{if(isUrl(r.name||'')&&!r.link){r.link=okLink(r.name);r.name=slugName(r.link);r.cat=guessCat(r.name);touch(r);ch=true}
    if(r.iv!==2&&r.link&&(r.cat==='hig'||r.cat==='out')){const g=guessCat(r.name);if(g!=='out'&&g!==r.cat)r.cat=g;r.iv=2;touch(r);ch=true}});if(ch){save();soft()}
   const l=allRows().filter(r=>!isDeleted(r)&&r.link&&!r.img&&!r.noImg&&!r.linkTry&&same(r.list,cur().id)).slice(0,4);
@@ -228,6 +231,17 @@ function edit(id){const r=byId(id);if(!r)return;let pk;estFor(id);const o=CATS.m
   '<div class="row shimg"><button class="btn ghost sm" data-a="shp-img-up" data-id="'+esc(r.id)+'">'+icon('camera')+'Minha foto</button><button class="btn ghost sm" data-a="shp-pic" data-id="'+esc(r.id)+'">'+icon('search')+'Escolher outra foto</button>'+(r.img?'<button class="btn ghost sm" data-a="shp-img-off" data-id="'+esc(r.id)+'">'+icon('x')+'Sem imagem</button>':'')+'</div>',
   onOpen:v=>{pk=pickWire(v,r.cat,r.list)},foot:[{t:'Excluir',cls:'dan',left:true,run:()=>{del(id)}},{t:'Cancelar'},{t:'Salvar',cls:'pri',run:ov=>{const v=k=>ov.querySelector(k).value.trim(),n=v('#sen');if(!n){toast('Falta o nome.');return false}const L2=pk.get();if(!L2)return false;const x=byId(id),nn=n!==x.name;x.list=L2.id;
    Object.assign(x,{name:n,qty:num(v('#seq'))||1,unit:v('#seu'),price:num(v('#sep')),cat:v('#sec'),note:v('#seo'),link:okLink(v('#sel'))});if(nn&&!x.link){x.ean=undefined;x.info=null;x.est=null;x.picked=false;x.iv=0;if(!x.ownImg){x.img='';x.noImg=false}}touch(x);save();render()}}]})}
+/* arrastar o item para o lado apaga (com Desfazer); arrastou pouco, ele volta */
+document.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary||fl.sw)return;const el=e.target.closest('.shr');if(!el)return;const x0=e.clientX,y0=e.clientY,t0=Date.now(),W=el.offsetWidth;let on=false,dx=0,box=null,gone=false;
+ const mv=ev=>{if(ev.pointerId!==e.pointerId)return;const x=ev.clientX-x0,y=ev.clientY-y0;if(!on){if(Math.abs(y)>10&&Math.abs(y)>=Math.abs(x))return end();if(Math.abs(x)<9||Math.abs(x)<Math.abs(y)*1.300)return;on=true;fl.sw=true;UI.mouse=true;box=el.parentNode;box.classList.add('act')}
+  dx=x;const far=Math.abs(dx)>W*.35;if(far!==gone){gone=far;box.classList.toggle('go',far);if(far&&navigator.vibrate)navigator.vibrate(10)}box.classList.toggle('dir',dx>0);el.style.transform='translateX('+dx+'px)';ev.preventDefault()};
+ const end=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',cancel);document.removeEventListener('touchmove',tm)};
+ const back=()=>{el.style.transition='transform .22s var(--ease)';el.style.transform='';setTimeout(()=>{box.classList.remove('act','go','dir');el.style.transition='';fl.sw=false;UI.mouse=false},230)};
+ const cancel=()=>{end();if(on)back()},up=()=>{end();if(!on)return;UI.eat=Date.now();const stop=ev=>{ev.preventDefault();ev.stopPropagation()};document.addEventListener('click',stop,true);setTimeout(()=>document.removeEventListener('click',stop,true),60);
+  const quick=Math.abs(dx)>60&&Math.abs(dx)/(Date.now()-t0)>.7;if(!gone&&!quick)return back();el.style.transition='transform .2s var(--ease)';el.style.transform='translateX('+(dx>0?W+20:-W-20)+'px)';box.classList.add('go');box.style.height=box.offsetHeight+'px';
+  setTimeout(()=>{box.classList.add('fim');box.style.height='0px'},170);setTimeout(()=>{fl.sw=false;UI.mouse=false;del(el.dataset.id)},360)},tm=ev=>{if(on&&ev.cancelable)ev.preventDefault()};
+ window.addEventListener('pointermove',mv,{passive:false});window.addEventListener('pointerup',up);window.addEventListener('pointercancel',cancel);document.addEventListener('touchmove',tm,{passive:false})});
+document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest('.shr'))e.preventDefault()});
 function del(id){const r=byId(id);if(!r)return;r.deletedAt=NOW();touch(r);save();render();toast(r.name+' saiu da lista',()=>{const x=byId(id);delete x.deletedAt;touch(x);save();render()})}
 async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const s=Math.min(i.naturalWidth,i.naturalHeight),c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(i,(i.naturalWidth-s)/2,(i.naturalHeight-s)/2,s,s,0,0,96,96);return c.toDataURL('image/jpeg',.72)}finally{URL.revokeObjectURL(u)}}
 Object.assign(A,{
