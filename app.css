@@ -568,3 +568,4 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 .mlh{font-size:22px;line-height:1.3;font-weight:650;margin:6px 0 10px;overflow-wrap:anywhere}.mlm{display:flex;flex-direction:column;gap:2px;margin-bottom:12px;min-width:0}.mlm small{color:var(--mut);font-size:13px;overflow-wrap:anywhere}
 .mla{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}.mla .rvc{cursor:pointer;padding-right:10px;background:none;color:inherit}.mla small{color:var(--mut)}
 .mlf{width:100%;min-height:300px;border:0;border-radius:10px;background:#fff;display:block}
+.mlr{position:relative;padding-right:40px}.mlb{position:absolute;right:0;top:6px}.mlb .ib{width:32px;height:32px}
