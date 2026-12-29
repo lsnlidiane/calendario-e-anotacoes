@@ -581,7 +581,7 @@
       if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; }
       if (pushRetryTimer) { clearTimeout(pushRetryTimer); pushRetryTimer = null; }
       pushRetryAttempt = 0;
-      activeOwnerId = nextId; pulledOwners = {}; emptyPushVerified = {};
+      activeOwnerId = nextId; pulledOwners = {}; emptyPushVerified = {}; rtStop();
       if (window.AppState && window.AppState.setOwner) window.AppState.setOwner(nextId);
     }
     user = nextUser;
@@ -958,6 +958,29 @@
     return target;
   }
 
+  /* Tempo real: cada aparelho avisa pelo canal da conta que salvou (só o número da revisão,
+     nunca o conteúdo), e os outros aparelhos abertos buscam a novidade na hora. Se o canal
+     cair, a conferência a cada 45 s continua valendo. */
+  var rtChan = null, rtOwner = null, rtOk = false, rtTimer = null, rtDev = Math.random().toString(36).slice(2, 10);
+  function rtStop() { if (rtChan && sb && sb.removeChannel) { try { sb.removeChannel(rtChan); } catch (e) {} } rtChan = null; rtOwner = null; rtOk = false; }
+  function rtStart() {
+    if (!sb || !user || !sb.channel) return;
+    var o = String(user.id);
+    if (rtChan && rtOwner === o) return;
+    rtStop(); rtOwner = o;
+    try {
+      rtChan = sb.channel('ld-sync-' + o, { config: { broadcast: { self: false } } });
+      rtChan.on('broadcast', { event: 'rev' }, function (m) {
+        var p = (m && m.payload) || {};
+        if (p.dev === rtDev || !isCurrentOwner(o) || !pulledOwners[o]) return;
+        if (p.rev != null && p.rev === lastKnownRevision) return;
+        rtPull(o);
+      }).subscribe(function (st) { rtOk = st === 'SUBSCRIBED'; if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { var c = rtChan; setTimeout(function () { if (rtChan === c) { rtStop(); rtStart(); } }, 15000); } });
+    } catch (e) { rtChan = null; rtOwner = null; }
+  }
+  function rtPull(o) { clearTimeout(rtTimer); rtTimer = setTimeout(function () { if (!isCurrentOwner(o)) return; if (pushing || pulling) { rtPull(o); return; } pullState(); }, 350); }
+  function rtSend() { if (rtChan && rtOk && lastKnownRevision != null) { try { var x = rtChan.send({ type: 'broadcast', event: 'rev', payload: { rev: lastKnownRevision, dev: rtDev } }); if (x && x.catch) x.catch(function () {}); } catch (e) {} } }
+
   function pullState() {
     if (!sb || !user) return Promise.resolve();
     var ownerId = String(user.id);
@@ -988,7 +1011,7 @@
         merged._cloudUpdatedAt = savedAt || merged._cloudUpdatedAt || 0;
         /* Pull sem alteração real NÃO chama push: o remoto vira o hash
            confirmado e só diferença de conteúdo do merge reenvia (1x). */
-        setConfirmedHash(ownerId, stateHash(remote)); pulledOwners[ownerId]=true;
+        setConfirmedHash(ownerId, stateHash(remote)); pulledOwners[ownerId]=true; rtStart();
         window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
         var mergedNow = state() || merged;
         if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
@@ -1152,6 +1175,7 @@
         /* Espelho normalizado é secundário: nunca segura a confirmação
            nem o lock de salvamento (1021 eventos iam num upsert só). */
         scheduleMirror(snapshot, ownerId);
+        rtSend();
         return sentAt;
       }).catch(function (e) {
         if (!retried && isRevisionConflict(e) && isCurrentOwner(ownerId)) {
@@ -2742,7 +2766,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261229-forcar'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261229-aovivo'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {
@@ -3193,6 +3217,7 @@
     registerServiceWorker();
     refreshPushState();
     document.addEventListener('visibilitychange', lookRemote);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && user && pulledOwners[String(user.id)]) rtStart(); });
     window.addEventListener('focus', lookRemote);
     setInterval(lookRemote, 45000);
     mountBtn();
