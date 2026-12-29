@@ -600,3 +600,4 @@ body:not(.pg-clean) .dadd,body:not(.pg-clean) .pgx{animation:crIn .2s ease}.pgx{
 @keyframes psIn{from{transform:translateX(16px);opacity:0}to{transform:none;opacity:1}}
 @media(min-width:901px){.pside-on #main{padding-right:320px}}
 @media(max-width:900px){.pside{top:0;width:min(360px,88vw);z-index:60;box-shadow:-10px 0 40px rgba(0,0,0,.18);padding-top:calc(12px + env(safe-area-inset-top))}}
+.hdl{gap:8px}.hgr{display:inline-flex;align-items:center;justify-content:center;width:30px;height:36px;margin-left:-6px;color:var(--mut);cursor:grab;touch-action:none;flex:none}.hgr svg{width:18px;height:18px}.hdl.drg{background:var(--bg2);box-shadow:0 6px 18px rgba(0,0,0,.12);border-radius:10px;position:relative;z-index:2}.hdl.drg .hgr{cursor:grabbing}
