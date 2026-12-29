@@ -1,0 +1,11 @@
+name: Testa a sincronização
+on: { push: { branches: [main], paths: ['*.js', 'index.html', 'testes/**', '.github/workflows/sincronizacao.yml'] } }
+permissions: { contents: read }
+jobs:
+  testa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright && playwright install --with-deps chromium
+      - run: python3 testes/sincronizacao.py

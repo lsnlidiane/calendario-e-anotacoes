@@ -418,7 +418,40 @@
   }
   /* _ia = hora em que o conector do Claude mexeu na linha (função mcp). */
   function iaNewer(cur, r) { return !!(cur && cur._ia && String(cur._ia) > String(r && r.updatedAt || '')); }
-  function mergePendingInto(remote, pendingState, fullSnapshot) {
+  /* Hora da última mudança da linha (edição ou exclusão). */
+  function rowTime(r) { var u = String(r && r.updatedAt || ''), d = String(r && r.deletedAt || ''); return u > d ? u : d; }
+  /* Base comum: como estava cada ajuste (e as revisões) na última versão confirmada
+     pelo servidor. Diz quem mudou de verdade: ajuste que este aparelho não tocou
+     fica com o valor do servidor, em vez de devolver o antigo por cima. */
+  var BASE_ROWS = ['bases', 'items', 'relations', 'boards', 'inbox', 'books', 'shows', 'pets', 'shop', 'shopLists'];
+  /* Estas são apagadas de vez (sem lixeira): a base comum diz que sumiu de propósito. */
+  var HARD_DELETE = { relations: 1, shop: 1, shopLists: 1, pets: 1 };
+  function baseKey(ownerId) { return 'ca-base-ajustes:user-' + ownerId; }
+  function smallHash(v) { var t = JSON.stringify(canonicalValue(v === undefined ? null : v)) || '', h = 5381; for (var i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0; return t.length + ':' + h.toString(36); }
+  function setBaseline(ownerId, st) {
+    if (!ownerId || !st) return;
+    var out = { s: {}, r: smallHash(st.reviews), k: {} };
+    BASE_ROWS.forEach(function (k) { var m = out.k[k] = {}; (st[k] || []).forEach(function (r) { if (rowKey(r)) m[rowKey(r)] = rowTime(r); }); });
+    Object.keys(st.settings || {}).forEach(function (k) { out.s[k] = smallHash(st.settings[k]); });
+    try { localStorage.setItem(baseKey(ownerId), JSON.stringify(out)); } catch (e) {}
+  }
+  function getBaseline(ownerId) { try { var b = JSON.parse(localStorage.getItem(baseKey(ownerId)) || 'null'); return b && b.s ? b : null; } catch (e) { return null; } }
+  function mergeSettings3(remote, mine, base) {
+    var out = clone(remote.settings || {}), my = mine.settings || {}, changed = false, keys = {};
+    Object.keys(out).concat(Object.keys(my)).forEach(function (k) { keys[k] = 1; });
+    Object.keys(keys).forEach(function (k) {
+      if (k === 'tombstones' || k === 'quickLinks' || k === 'updatedAt') return; /* têm união própria */
+      var h = smallHash(my[k]), was = base.s[k] === undefined ? smallHash(undefined) : base.s[k];
+      if (h === was || h === smallHash(out[k])) return;
+      if (my[k] === undefined) delete out[k]; else out[k] = clone(my[k]);
+      changed = true;
+    });
+    if (String(my.updatedAt || '') > String(out.updatedAt || '')) { out.updatedAt = my.updatedAt; changed = true; }
+    if (changed) remote.settings = out;
+    return changed;
+  }
+  /* sameDevice: os dois lados são deste aparelho e "remote" é o mais novo; empate fica com ele. */
+  function mergePendingInto(remote, pendingState, fullSnapshot, sameDevice) {
     if (!remote || !pendingState) return false;
     /* Estado vazio/seed nunca sobrescreve conta com dados (login novo,
        pull antigo ou fila velha). Só acessos/Google são unidos. */
@@ -428,7 +461,7 @@
       if (applyTombstones(remote)) ch0 = true;
       return ch0;
     }
-    var changed = false;
+    var changed = false, known = !sameDevice && (getBaseline(activeOwnerId) || {}).k || {};
     ['bases','items','relations','boards','inbox','books','shows','pets','shop','shopLists','calendars','taskLists','events','tasks'].forEach(function (k) {
       var rows = Array.isArray(remote[k]) ? remote[k].slice() : [];
       var byId = {}, byGoogle = {}, byMutation = {};
@@ -446,7 +479,11 @@
              servidor: ressuscitar da fila antiga recriava a pendência e
              reempurrava o estado a cada rodada (revisão subindo). */
           if (r.deletedAt) return; /* tombstone ausente no remoto: já sumiu lá, não ressuscita da fila */
-          if (fullSnapshot ? !isMirrorRow(r) : isPendingLikeRow(r)) { rows.push(clone(r)); changed = true; }
+          /* O servidor já teve esta linha e ela saiu de lá, sem edição nova aqui: foi apagada em outro aparelho. */
+          var had = known[k] && known[k][rowKey(r)];
+          if (had !== undefined && had === rowTime(r)) return;
+          var google = k === 'events' || k === 'tasks';
+          if (fullSnapshot ? !isMirrorRow(r) : (google || !known[k]) && isPendingLikeRow(r)) { rows.push(clone(r)); changed = true; }
           return;
         }
         var cur = rows[idx];
@@ -460,23 +497,40 @@
         if (cur.deletedAt && !r.deletedAt &&
             (!r.updatedAt || String(r.updatedAt) <= String(cur.deletedAt > (cur.updatedAt||'') ? cur.deletedAt : cur.updatedAt))) return;
         if (cur.mergedInto && !r.deletedAt) return;
+        /* A linha mais nova vence SEMPRE, mesmo na fila deste aparelho: a fila leva a
+           conta inteira, e linha que ninguém tocou aqui devolvia a versão antiga
+           (cliente recém-preenchido voltava a ficar sem título). */
+        if (!(r.googleId && !cur.googleId)) {
+          var tc = rowTime(cur), tr = rowTime(r);
+          if (tc > tr || ((sameDevice || !fullSnapshot) && tc === tr)) return;
+        }
         if (cur.googleId && !r.googleId && isEligibleGoogleUpload(r)) return; /* já subiu: bound vence */
         if (!fullSnapshot && !isPendingLikeRow(r) && !(r.updatedAt && (!cur.updatedAt || r.updatedAt > cur.updatedAt))) return;
         rows[idx] = clone(r); changed = true;
       });
+      /* Apagada aqui de vez e intocada no servidor desde então: continua apagada. */
+      if (fullSnapshot && HARD_DELETE[k] && known[k] && Array.isArray(pendingState[k])) {
+        var mine = {}; pendingState[k].forEach(function (r) { mine[rowKey(r)] = 1; });
+        var kept = rows.filter(function (r) { var id = rowKey(r); return mine[id] || known[k][id] === undefined || known[k][id] !== rowTime(r); });
+        if (kept.length !== rows.length) { rows = kept; changed = true; }
+      }
       remote[k] = k === 'calendars' || k === 'taskLists' ? uniqById(rows) : rows;
     });
     if (fullSnapshot) {
       var remoteSettingsBefore = clone(remote.settings || {});
       var pendingSettingsAt = String((pendingState.settings && pendingState.settings.updatedAt) || '');
       var remoteSettingsAt = String((remote.settings && remote.settings.updatedAt) || '');
-      if (pendingState.settings && pendingSettingsAt >= remoteSettingsAt &&
+      var base = sameDevice ? null : getBaseline(activeOwnerId);
+      if (base) { if (mergeSettings3(remote, pendingState, base)) changed = true; }
+      else if (pendingState.settings && (sameDevice ? pendingSettingsAt > remoteSettingsAt : pendingSettingsAt >= remoteSettingsAt) &&
           JSON.stringify(remote.settings) !== JSON.stringify(pendingState.settings)) {
         remote.settings = clone(pendingState.settings); changed = true;
+        mergeTombstonesInto(remote, { settings: remoteSettingsBefore });
       }
       if (mergeQuickLinksInto(remote, pendingState)) changed = true;
       if (mergeQuickLinksInto(remote, { settings: remoteSettingsBefore })) changed = true;
-      if (pendingState.reviews && JSON.stringify(remote.reviews) !== JSON.stringify(pendingState.reviews)) {
+      if (!sameDevice && pendingState.reviews && (!base || smallHash(pendingState.reviews) !== base.r) &&
+          JSON.stringify(remote.reviews) !== JSON.stringify(pendingState.reviews)) {
         remote.reviews = clone(pendingState.reviews); changed = true;
       }
     } else if (mergeQuickLinksInto(remote, pendingState)) changed = true;
@@ -911,6 +965,7 @@
         if (idx !== undefined && iaNewer(rows[idx], r)) return;
         /* vínculo Google local vence cópia remota antiga ainda pending */
         if (idx !== undefined && r.googleId && !rows[idx].googleId) { rows[idx] = r; changed = true; return; }
+        if (idx !== undefined && rowTime(rows[idx]) > rowTime(r)) return; /* a mais nova vence */
         if (idx === undefined) { rows.push(r); changed = true; }
         else if (JSON.stringify(canonicalValue(rows[idx])) !== JSON.stringify(canonicalValue(r)) &&
                  (isPendingLikeRow(r) || !rows[idx].startAt && !rows[idx].due)) {
@@ -1004,14 +1059,15 @@
           if (pending && isRichState(pending.state)) mergePendingInto(merged, pending.state, true);
         } else {
         mergeGoogleRows(merged, local);
-        if (pending) mergePendingInto(merged, pending.state, true);
-        else if (local) mergePendingInto(merged, local, false);
+        if (pending) { mergePendingInto(merged, pending.state, true); if (local) mergePendingInto(merged, local, true); }
+        /* Fila não gravou (aparelho sem espaço), mas há edição de verdade aqui: vale como pendente. */
+        else if (local) mergePendingInto(merged, local, !!getConfirmedHash(ownerId) && stateHash(local) !== getConfirmedHash(ownerId));
         if (local) mergeQuickLinksInto(merged, local);
         }
         merged._cloudUpdatedAt = savedAt || merged._cloudUpdatedAt || 0;
         /* Pull sem alteração real NÃO chama push: o remoto vira o hash
            confirmado e só diferença de conteúdo do merge reenvia (1x). */
-        setConfirmedHash(ownerId, stateHash(remote)); pulledOwners[ownerId]=true; rtStart();
+        setConfirmedHash(ownerId, stateHash(remote)); setBaseline(ownerId, remote); pulledOwners[ownerId]=true; rtStart();
         window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
         var mergedNow = state() || merged;
         if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
@@ -1109,7 +1165,7 @@
          confirmava o velho e a mudança nova sumia no pull seguinte.
          Mescla os dois e enfileira o resultado. */
       var mergedCur = clone(cur0);
-      mergePendingInto(mergedCur, pending.state, true);
+      mergePendingInto(mergedCur, pending.state, true, true);
       mergeQuickLinksInto(mergedCur, cur0);
       if (stateHash(mergedCur) !== getConfirmedHash(ownerId))
         pending = writePending(ownerId, mergedCur);
@@ -1136,7 +1192,7 @@
         var remote=r&&r.data&&r.data.data&&r.data.data.appState;
         if (isRichState(remote)) {
           var merged=protectRichState(clone(remote),remote,S);
-          setConfirmedHash(ownerId,stateHash(remote));
+          setConfirmedHash(ownerId,stateHash(remote));setBaseline(ownerId,remote);
           window.AppState.setState(merged,{source:'cloud',ownerId:ownerId});
           var nowState=state()||merged;
           if(stateHash(nowState)!==getConfirmedHash(ownerId))writePending(ownerId,nowState);
@@ -1167,7 +1223,7 @@
         if (r && r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
         /* Confirmação do servidor: só agora a fila daquela sequência limpa.
            Mudança feita durante o envio tem seq maior e continua pendente. */
-        setConfirmedHash(ownerId, stateHash(snapshot));
+        setConfirmedHash(ownerId, stateHash(snapshot)); setBaseline(ownerId, snapshot);
         clearPendingIf(ownerId, snapSeq);
         pushRetryAttempt = 0;
         lastCloudError = null;
@@ -1198,7 +1254,7 @@
                  devolveria a versão antiga por cima. */
               var live = state();
               if (live) mergePendingInto(merged, live, true);
-              setConfirmedHash(ownerId, stateHash(remote));
+              setConfirmedHash(ownerId, stateHash(remote)); setBaseline(ownerId, remote);
               window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
               merged = clone(state() || merged);
             }
@@ -1305,10 +1361,8 @@
         title: s.title || 'Revisão', source: s.source || null, status: s.status || 'pendente',
         due_date: s.dueDate || s.due || null, question_count: (s.questions || []).length };
     }));
-    up('google_mirror', [].concat(
-      (S.events || []).map(function (e) { return { id: uid('gev:' + e.id), owner_id: ownerId, kind: 'event', external_id: String(e.googleId || e.id), data: e }; }),
-      (S.tasks || []).map(function (t) { return { id: uid('gtask:' + t.id), owner_id: ownerId, kind: 'task', external_id: String(t.googleId || t.id), data: t }; })
-    ), 'owner_id,kind,external_id');
+    /* A cópia da agenda em google_mirror saiu: ninguém lia, eram 1000+ linhas a cada
+       salvamento e centenas de erros 409 por dia. A agenda vive em settings e no Google. */
     return Promise.all(jobs);
   }
   function scheduleMirror(S, ownerId) {
@@ -1654,7 +1708,7 @@
           /* Resposta do servidor é o confirmado. Só reenvia se sobrou
              diferença real (edição feita durante a sincronização) —
              diferença só de confirmação NÃO reenvia estado. */
-          setConfirmedHash(ownerId, stateHash(confirmedBase));
+          setConfirmedHash(ownerId, stateHash(confirmedBase)); setBaseline(ownerId, confirmedBase);
           window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
           var mergedNow = state() || merged;
           if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
