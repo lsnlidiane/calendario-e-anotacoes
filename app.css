@@ -657,3 +657,5 @@ body.bsel-on #mobar{display:none}
 
 .shl svg{width:15px;height:15px}.shtp{display:flex;flex-wrap:wrap;gap:6px}
 .shag{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 12px;margin:0 0 10px;border-radius:12px;background:var(--bg3)}.shag svg{width:17px;height:17px;flex:none}.shag span{font-weight:600;font-size:14px;text-transform:capitalize}.shag small{margin-left:auto;font-size:12px;color:var(--tx2)}
+
+.shlk{flex:none;width:30px;height:30px;color:var(--tx2)}.shlk svg{width:17px;height:17px}
