@@ -30,20 +30,29 @@ function add(txt){const p=parse(txt);if(!p.name)return;const L=cur(),k=normTxt(p
  const r=touch({id:uid(),list:L.id,name:p.name,qty:p.qty,unit:p.unit!=='un'?p.unit:(old&&old.unit)||'un',price:p.price!=null?p.price:old&&old.price!=null?old.price:null,cat:old&&old.cat||guessCat(p.name),img:old&&old.img||'',done:false,createdAt:NOW()});
  S.shop.push(r);save();paint();if(!r.img)Img.want(r.id)}
 /* ---------- miniaturas: endereço guardado no aparelho por nome, para não buscar de novo ---------- */
-const Img=(()=>{const K='ld-shop-img';let M={};try{M=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}if(!localStorage.getItem('ld-shop-img2')){Object.keys(M).forEach(k=>{if(!M[k])delete M[k]});try{localStorage.setItem('ld-shop-img2','1')}catch(e){}}Object.keys(M).forEach(k=>{if(/\/96px-/.test(M[k]||''))M[k]=String(M[k]).replace('/96px-','/120px-')});
- const q=[];let run=0,lastOff=0;const keep=()=>{try{localStorage.setItem(K,JSON.stringify(M))}catch(e){}};
- const small=u=>u?u.replace(/\/(\d+)px-/,'/120px-'):'';
- async function wiki(n){const r=await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(n.trim().replace(/\s+/g,'_')));if(!r.ok)return '';const j=await r.json();if(j.type==='disambiguation')return '';return small(j.thumbnail&&j.thumbnail.source||'')}
+const Img=(()=>{const K='ld-shop-img3';let M={};try{M=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ const keep=()=>{try{localStorage.setItem(K,JSON.stringify(M))}catch(e){}};let lastOff=0,want=new Set(),t=null,busy=false;
+ const title=n=>{n=n.trim().replace(/\s+/g,' ');return n.charAt(0).toUpperCase()+n.slice(1).toLowerCase()};
+ /* até 50 nomes numa única pergunta à Wikipédia, já com a miniatura no tamanho certo (250 px, largura padrão deles) */
+ async function wikiMany(names){const out={};for(let i=0;i<names.length;i+=50){const l=names.slice(i,i+50),T=l.map(title);
+  const r=await fetch('https://pt.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages|pageprops&ppprop=disambiguation&piprop=thumbnail&pithumbsize=250&titles='+encodeURIComponent(T.join('|')));if(!r.ok)continue;const j=await r.json(),q=j.query||{};
+  const map={};T.forEach(x=>map[x]=x);(q.normalized||[]).forEach(x=>{Object.keys(map).forEach(k=>{if(map[k]===x.from)map[k]=x.to})});(q.redirects||[]).forEach(x=>{Object.keys(map).forEach(k=>{if(map[k]===x.from)map[k]=x.to})});
+  const pg={};Object.values(q.pages||{}).forEach(p=>{if(p.thumbnail&&!(p.pageprops&&'disambiguation' in p.pageprops))pg[p.title]=p.thumbnail.source});
+  l.forEach((n,k)=>{const u=pg[map[T[k]]];if(u)out[normTxt(n)]=u})}return out}
  async function off(n){const w=lastOff+6500-Date.now();if(w>0)await new Promise(k=>setTimeout(k,w));lastOff=Date.now();/* o Open Food Facts pede no máximo 10 buscas por minuto */
-  const r=await fetch('https://br.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(n)+'&search_simple=1&action=process&json=1&page_size=5&fields=image_front_thumb_url,image_front_small_url');if(!r.ok)return '';const j=await r.json();const p=(j.products||[]).find(x=>x.image_front_thumb_url||x.image_front_small_url);return p?p.image_front_thumb_url||p.image_front_small_url:''}
- async function find(n){const k=normTxt(n);if(M[k]!=null)return M[k];let u='';const w=n.trim().split(' ');
-  try{u=await wiki(n);if(!u&&w.length>1)u=await off(n);if(!u&&w.length>1)u=await wiki(w[0])}catch(e){return null}
-  M[k]=u;keep();return u}
- async function pump(){if(run>=2||!q.length)return;run++;const id=q.shift(),r=byId(id);try{if(r&&!r.img&&!r.noImg){const u=await find(r.name);const x=byId(id);if(u&&x&&!x.img){x.img=u;touch(x);save();const el=document.querySelector('.shr[data-id="'+CSS.escape(String(id))+'"] .shi');if(el)el.outerHTML=thumb(x);allRows().filter(y=>!y.img&&!y.noImg&&normTxt(y.name)===normTxt(x.name)).forEach(y=>{y.img=u;touch(y)})}}}finally{run--;pump()}}
- return{want:id=>{if(!q.includes(id))q.push(id);pump()},forget:n=>{delete M[normTxt(n)];keep()}}})();
+  const r=await fetch('https://br.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(n)+'&search_simple=1&action=process&json=1&page_size=5&fields=image_front_small_url,image_front_thumb_url');if(!r.ok)return '';const j=await r.json();const p=(j.products||[]).find(x=>x.image_front_small_url||x.image_front_thumb_url);return p?p.image_front_small_url||p.image_front_thumb_url:''}
+ function put(n,u){M[normTxt(n)]=u;keep();if(!u)return;allRows().filter(y=>!y.img&&!y.noImg&&normTxt(y.name)===normTxt(n)).forEach(y=>{y.img=u;touch(y);const el=document.querySelector('.shr[data-id="'+CSS.escape(String(y.id))+'"] .shi');if(el)el.outerHTML=thumb(y,true)});save()}
+ async function go(){if(busy)return;busy=true;try{const names=[...new Set([...want].map(id=>byId(id)).filter(r=>r&&!r.img&&!r.noImg).map(r=>r.name))];want.clear();
+  const cached=names.filter(n=>M[normTxt(n)]!=null);cached.forEach(n=>put(n,M[normTxt(n)]));const todo=names.filter(n=>M[normTxt(n)]==null);if(!todo.length)return;
+  let w={};try{w=await wikiMany(todo)}catch(e){}todo.forEach(n=>{if(w[normTxt(n)])put(n,w[normTxt(n)])});
+  const rest=todo.filter(n=>!w[normTxt(n)]),one=rest.filter(n=>n.trim().split(/\s+/).length===1);one.forEach(n=>put(n,''));
+  const multi=rest.filter(n=>n.trim().split(/\s+/).length>1);let w2={};try{w2=await wikiMany(multi.map(n=>n.trim().split(/\s+/)[0]))}catch(e){}
+  for(const n of multi){let u='';try{u=await off(n)}catch(e){}if(!u)u=w2[normTxt(n.trim().split(/\s+/)[0])]||'';put(n,u)}}
+  finally{busy=false;if(want.size)go()}}
+ return{want:id=>{want.add(id);clearTimeout(t);t=setTimeout(go,60)},forget:n=>{delete M[normTxt(n)];keep()}}})();
 /* a Wikimedia só entrega miniaturas em larguras padrão (120 sim, 96 não): conserta o que ficou salvo */
-const fixImg=u=>String(u||'').replace(/\/96px-/,'/120px-');
-const thumb=r=>r.img?'<span class="shi"><img src="'+esc(fixImg(r.img))+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'no\');this.remove()"></span>':'<span class="shi no">'+icon(CI[r.cat]||'cart')+'</span>';
+const fixImg=u=>String(u||'').replace(/\/(96|120)px-/,'/250px-').replace(/\.100\.jpg$/,'.200.jpg');
+const thumb=(r,now)=>r.img?'<span class="shi"><img src="'+esc(fixImg(r.img))+'" alt="" '+(now?'':'loading="lazy" ')+'decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'no\');this.remove()"></span>':'<span class="shi no">'+icon(CI[r.cat]||'cart')+'</span>';
 function rowHtml(r){const t=tot(r);return '<div class="shr'+(r.done?' done':'')+'" data-id="'+esc(r.id)+'"><button class="shc" data-a="shp-tick" data-id="'+esc(r.id)+'" aria-label="'+(r.done?'Tirar do carrinho':'Colocar no carrinho')+'">'+(r.done?icon('check'):'')+'</button>'+thumb(r)+
  '<button class="shn" data-a="shp-edit" data-id="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+qtyTxt(r)+(r.price!=null?' · '+money(r.price)+(r.unit==='kg'||r.unit==='g'?'/kg':r.unit==='l'||r.unit==='ml'?'/L':''):'')+'</small>'+(r.est&&r.est.v?'<i class="shest">≈ '+money(r.est.v)+' na internet</i>':'')+'</button><span class="shp-v">'+(r.price!=null?money(t):'<span class="mut">sem preço</span>')+'</span></div>'}
 VIEWS.compras=()=>{const L=cur(),all=rows(L.id),todo=all.filter(r=>!r.done),cart=all.filter(r=>r.done),sum=l=>l.reduce((a,r)=>a+tot(r),0),noP=todo.filter(r=>r.price==null).length;
@@ -65,8 +74,8 @@ function waText(){const L=cur(),l=rows(L.id).filter(r=>!r.done);const g=CATS.map
 /* ---------- características e estimativa de preço (fontes abertas, sem chave) ---------- */
 const Web=(()=>{let last=0;const wait=async()=>{const w=last+6500-Date.now();if(w>0)await new Promise(k=>setTimeout(k,w));last=Date.now()};
  async function products(n){await wait();const r=await fetch('https://br.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(n)+'&search_simple=1&action=process&json=1&page_size=8&fields=code,product_name,product_name_pt,brands,quantity,image_front_small_url,image_front_thumb_url,generic_name_pt,generic_name,categories');if(!r.ok)throw 0;const j=await r.json();
-  return (j.products||[]).filter(p=>p.product_name_pt||p.product_name).map(p=>({code:p.code,name:p.product_name_pt||p.product_name,brand:(p.brands||'').split(',')[0].trim(),qty:p.quantity||'',img:p.image_front_thumb_url||p.image_front_small_url||'',desc:(p.generic_name_pt||p.generic_name||'').trim()}))}
- async function about(n){try{const r=await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(n.trim().replace(/\s+/g,'_')));if(!r.ok)return null;const j=await r.json();if(j.type==='disambiguation'||!j.extract)return null;const d=j.extract.split(/(?<=\.)\s/)[0];return{desc:d.length>180?d.slice(0,177)+'…':d,img:j.thumbnail&&j.thumbnail.source?j.thumbnail.source.replace(/\/(\d+)px-/,'/120px-'):''}}catch(e){return null}}
+  return (j.products||[]).filter(p=>p.product_name_pt||p.product_name).map(p=>({code:p.code,name:p.product_name_pt||p.product_name,brand:(p.brands||'').split(',')[0].trim(),qty:p.quantity||'',img:p.image_front_small_url||p.image_front_thumb_url||'',desc:(p.generic_name_pt||p.generic_name||'').trim()}))}
+ async function about(n){try{const r=await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(n.trim().replace(/\s+/g,'_')));if(!r.ok)return null;const j=await r.json();if(j.type==='disambiguation'||!j.extract)return null;const d=j.extract.split(/(?<=\.)\s/)[0];return{desc:d.length>180?d.slice(0,177)+'…':d,img:j.thumbnail&&j.thumbnail.source?j.thumbnail.source.replace(/\/(\d+)px-/,'/250px-'):''}}catch(e){return null}}
  /* preços que as pessoas registram no Open Prices (do Open Food Facts): mediana do último ano, em reais */
  async function price(code){const r=await fetch('https://prices.openfoodfacts.org/api/v1/prices?product_code='+encodeURIComponent(code)+'&currency=BRL&order_by=-date&size=30');if(!r.ok)throw 0;const j=await r.json(),y=Date.now()-365*864e5;
   const l=(j.items||[]).filter(x=>x.price>0&&(!x.date||Date.parse(x.date)>y)).map(x=>+x.price).sort((a,b)=>a-b);if(!l.length)return null;const v=l.length%2?l[(l.length-1)/2]:(l[l.length/2-1]+l[l.length/2])/2;
