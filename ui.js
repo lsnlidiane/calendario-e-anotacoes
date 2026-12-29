@@ -339,6 +339,25 @@ document.addEventListener('pointerdown',e=>{if(e.button||!e.isPrimary)return;con
  window.addEventListener('pointermove',mv,{passive:false});window.addEventListener('pointerup',up);window.addEventListener('pointercancel',end);document.addEventListener('touchmove',tm,{passive:false})});
 DROP['item>node']=(id,to)=>{if(same(id,to))return;const it=itemById(id);let p=itemById(to),g=0;while(p&&g++<30){if(same(p.id,id))return toast('Uma página não cabe dentro dela mesma.');p=p.parentId!=null?itemById(p.parentId):null}const old=it.parentId;it.parentId=itemById(to).id;touch(it);save();render();toast('Movida para dentro de '+(itemById(to).title||'Sem título'),()=>{const x=itemById(id);x.parentId=old;touch(x);save();render()})};
 
+/* ---------- sugestões ao digitar: <input data-sug="id"> lê as opções de <datalist id>, no desenho do app ----------
+   Aparece só depois da primeira letra, com no máximo 4 opções, e nunca passa por cima do teclado. */
+{let box=null,inp=null;const vv=window.visualViewport,MAX=4,
+ close=()=>{if(box)box.remove();box=null;inp=null},
+ place=()=>{if(!box||!inp||!inp.isConnected)return close();const f=inp.closest('.quick')||inp,r=f.getBoundingClientRect(),top=vv?vv.offsetTop:0,bot=top+(vv?vv.height:innerHeight),under=bot-r.bottom-10,over=r.top-top-10,up=under<96&&over>under,h=Math.max(44,Math.min(MAX*44+8,up?over:under));if(r.bottom<top||r.top>bot)return close();
+  Object.assign(box.style,{left:r.left+'px',width:r.width+'px',maxHeight:h+'px',top:up?'auto':r.bottom+4+'px',bottom:up?innerHeight-r.top+4+'px':'auto'})},
+ draw=el=>{const q=normTxt(el.value),dl=document.getElementById(el.dataset.sug);if(!q||!dl||document.activeElement!==el)return close();
+  const l=[...dl.options].map(o=>({v:o.value,ic:o.dataset.ic||'',x:o.dataset.x||'',n:normTxt(o.value)})).map(o=>(o.i=o.n.startsWith(q)?0:o.n.includes(' '+q)?1:9,o)).filter(o=>o.i<9&&o.n!==q).sort((a,b)=>a.i-b.i).slice(0,MAX);if(!l.length)return close();
+  if(!box){box=document.createElement('div');box.className='sugs';box.setAttribute('role','listbox');document.body.append(box);
+   box.addEventListener('pointerdown',e=>e.preventDefault());/* o teclado continua aberto */
+   box.addEventListener('mousedown',e=>e.preventDefault());
+   box.onclick=e=>{const b=e.target.closest('button'),t=inp;if(!b||!t)return;const v=b.dataset.v;close();t.value=v;t.dispatchEvent(new CustomEvent('sugpick',{bubbles:true,detail:v}))}}
+  inp=el;const hi=o=>{const at=o.i===0?0:o.n.indexOf(' '+q)+1;return o.n.length===o.v.length?esc(o.v.slice(0,at))+'<b>'+esc(o.v.slice(at,at+q.length))+'</b>'+esc(o.v.slice(at+q.length)):esc(o.v)};
+  box.innerHTML=l.map(o=>'<button type="button" role="option" data-v="'+esc(o.v)+'">'+(o.ic?icon(o.ic):'')+'<span class="trunc">'+hi(o)+'</span>'+(o.x?'<small>'+esc(o.x)+'</small>':'')+'</button>').join('');place()};
+ document.addEventListener('input',e=>{if(e.target.dataset&&e.target.dataset.sug)draw(e.target)});
+ document.addEventListener('focusout',e=>{if(e.target===inp)setTimeout(()=>{if(inp&&document.activeElement!==inp)close()},80)});
+ document.addEventListener('keydown',e=>{if(!box||e.target!==inp)return;if(e.key==='Escape'){e.stopPropagation();close()}else if(e.key==='Enter')close();else if(e.key==='ArrowDown'){e.preventDefault();const b=box.querySelector('button');if(b){inp.value=b.dataset.v}}},true);
+ document.addEventListener('scroll',e=>{if(box&&!box.contains(e.target))place()},true);if(vv){vv.addEventListener('resize',place);vv.addEventListener('scroll',place)}window.addEventListener('hashchange',close)}
+
 /* ---------- backup ---------- */
 function download(data,name,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:type||'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
 function exportJson(){download(JSON.stringify(Object.assign({},S,{exportedAt:NOW(),finance:window.Fin?Fin.all():[]}),null,1),'lidesigner-backup-'+todayStr()+'.json');toast('Backup baixado')}

@@ -63,7 +63,9 @@ export function readProduct(h, url) {
   if (price == null) { price = num(meta(h, "product:price:amount") || meta(h, "og:price:amount") || meta(h, "price")); cur = meta(h, "product:price:currency") || meta(h, "og:price:currency") || cur; }
   if (price == null) { const m = h.match(/itemprop\s*=\s*["']price["'][^>]*content\s*=\s*["']([^"']+)/i); if (m) price = num(m[1]); }
   const name = text((p && p.name) || meta(h, "og:title") || tag(h, "title")).replace(/\s*[|\-–]\s*[^|\-–]{2,40}$/, "").slice(0, 160);
-  const pic = img(p && p.image) || meta(h, "og:image") || meta(h, "twitter:image");
+  // tem loja que põe o endereço da página no lugar da foto: aí vale a do Open Graph
+  const a = img(p && p.image), og = meta(h, "og:image:secure_url") || meta(h, "og:image") || meta(h, "twitter:image"), foto = (u) => /\.(jpe?g|png|webp|avif|gif)(\W|$)|\/(arquivos|images?|img|media|files|fotos?)\//i.test(u);
+  const pic = a && (foto(a) || !og) ? a : og || a;
   const brand = p && p.brand ? text(typeof p.brand === "string" ? p.brand : p.brand.name || "") : "";
   const cat = p && p.category ? text(String(first(p.category))) : "";
   return { name, img: pic ? abs(pic, url).replace(/^http:/, "https:") : "", price, currency: cur || (price ? "BRL" : ""), brand: brand.slice(0, 60), cat: cat.slice(0, 80), store: new URL(url).hostname.replace(/^www\./, "") };
@@ -110,6 +112,9 @@ export async function options(q, fetcher) {
   const seen = new Set(); return got.flat().filter((x) => { const k = x.ean || x.name; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 30);
 }
 
+/** Loja que só mostra a página depois de uma verificação (Mercado Livre, por exemplo): não insiste nem contorna, só avisa. */
+export function wall(f) { return /account-verification|captcha|\/challenge|\/(login|signin)([/?]|$)/i.test(f.url) || (/<title[^>]*>\s*(just a moment|access denied|robot check|attention required|pardon our interruption)/i.test(f.body) && !/ld\+json/i.test(f.body)); }
+
 export function createHandler(env, fetcher, resolve) {
   const get = (k) => String(env(k) || "").trim();
   return async (req) => {
@@ -133,7 +138,7 @@ export function createHandler(env, fetcher, resolve) {
     }
     if (!ok) return send(403, { error: "dona" });
     let b = {}; try { b = await req.json(); } catch { /* sem corpo */ }
-    if (b.action === "link") { try { const f = await open(String(b.url || "").slice(0, 800), fetcher, resolve); return send(200, readProduct(f.body, f.url)); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "endereco" : "abrir" }); } }
+    if (b.action === "link") { try { const f = await open(String(b.url || "").slice(0, 800), fetcher, resolve); if (wall(f)) return send(200, { error: "bloqueio" }); return send(200, readProduct(f.body, f.url)); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "endereco" : "abrir" }); } }
     if (b.action === "opcoes") {
       const qs = [...new Set((Array.isArray(b.q) ? b.q : [b.q]).map((s) => String(s || "").trim()).filter(Boolean))].slice(0, 12), out = {}; let i = 0;
       await Promise.all(Array.from({ length: 4 }, async () => { while (i < qs.length) { const q = qs[i++]; try { out[q] = await options(q, fetcher); } catch { out[q] = null; } } }));
