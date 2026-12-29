@@ -611,3 +611,5 @@ body:not(.pg-clean) .dadd,body:not(.pg-clean) .pgx{animation:crIn .2s ease}.pgx{
 @keyframes cloudFade{from{opacity:0}to{opacity:1}}
 .shead.shl>.ib:first-child{margin-left:-4px;margin-right:2px;width:28px;height:28px}.shead.shl>button[data-a=side-flip]{margin-right:auto}
 .shead.shl>button:first-child{flex:none;justify-content:center}.shead.shl>button[data-a=side-flip]{flex:1;display:flex;align-items:center;gap:7px;min-width:0;text-align:left;justify-content:flex-start}
+.plw{flex-wrap:wrap;row-gap:6px}.plw b{white-space:nowrap}.plw .btn,.plw .agc{white-space:nowrap;flex:none}
+@media(max-width:640px){.plw .sp{flex-basis:100%;height:0}.plw b{font-size:14.5px}}
