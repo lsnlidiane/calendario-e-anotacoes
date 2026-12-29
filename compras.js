@@ -1,0 +1,85 @@
+/* LiDesigner — Lista de compras: várias listas, preço e quantidade, soma do que falta e do que já está no carrinho,
+   categorias que se preenchem sozinhas e uma miniatura do produto.
+   Fica em S.shopLists e S.shop, na conta. A imagem é só o endereço de uma miniatura pequena
+   (Wikipédia ou Open Food Facts, sem chave), carregada quando aparece na tela; nada de foto pesada no servidor. */
+const Compras=(()=>{
+const CATS=[['hort','Hortifrúti','leaf'],['pad','Padaria','cake'],['carne','Carnes e peixes','food'],['latic','Frios, ovos e laticínios','coffee'],['merc','Mercearia','bag'],['bebi','Bebidas','party'],['cong','Congelados','box'],['limp','Limpeza','spark'],['hig','Higiene e beleza','health'],['pet','Pets','paw'],['bebe','Bebê','baby'],['casa','Casa','home'],['out','Outros','cart']];
+const CN=Object.fromEntries(CATS.map(c=>[c[0],c[1]])),CI=Object.fromEntries(CATS.map(c=>[c[0],c[2]]));
+const KW={"hort": "banana,maca,laranja,limao,tomate,alface,cebola,alho,batata,cenoura,fruta,legume,verdura,mamao,manga,uva,abacate,pepino,abobrinha,abobora,brocolis,couve,cheiro verde,salsinha,cebolinha,coentro,morango,melancia,melao,pera,kiwi,abacaxi,chuchu,beterraba,mandioca,aipim,inhame,pimentao,gengibre,rucula,agriao,espinafre,repolho,berinjela,quiabo,vagem,milho verde,jilo,maracuja,goiaba,tangerina,mexerica,ameixa,coco,batata doce", "pad": "pao,bisnaguinha,bisnaga,baguete,croissant,bolo,sonho,rosca,torrada,pao de queijo,pao frances,pao de forma,broa", "carne": "carne,frango,peixe,bife,picanha,linguica,salsicha,patinho,acem,alcatra,costela,file,tilapia,salmao,camarao,porco,lombo,bacon,hamburguer,peito de frango,coxa,sobrecoxa,asa,carne moida,cupim,fraldinha,maminha,pernil,merluza,bisteca", "latic": "leite,queijo,iogurte,manteiga,requeijao,presunto,mortadela,peito de peru,creme de leite,nata,ovo,margarina,mussarela,ricota,coalhada,salame,leite condensado", "merc": "arroz,feijao,macarrao,massa,farinha,acucar,sal,oleo,azeite,cafe,molho,extrato,biscoito,bolacha,cereal,aveia,granola,ervilha,sardinha,atum,tempero,vinagre,chocolate,achocolatado,fuba,amido,maisena,fermento,gelatina,pipoca,lentilha,grao de bico,maionese,ketchup,mostarda,farofa,tapioca,mel,geleia,leite em po,polvilho,leite condensado", "bebi": "agua,suco,refrigerante,refri,cerveja,vinho,coca,guarana,energetico,cha,agua de coco,isotonico", "cong": "sorvete,congelado,congelada,pizza,lasanha,nuggets,polpa,batata frita,gelo,empanado", "limp": "detergente,sabao,amaciante,desinfetante,agua sanitaria,candida,esponja,vassoura,rodo,saco de lixo,multiuso,alcool,limpa vidro,lustra moveis,papel toalha,alvejante,pano de chao,tira manchas,lava loucas,sabao em po", "hig": "sabonete,shampoo,xampu,condicionador,pasta de dente,creme dental,escova de dente,fio dental,desodorante,papel higienico,absorvente,cotonete,hidratante,protetor solar,barbeador,lamina,enxaguante,lenco umedecido,algodao", "pet": "racao,areia,petisco,sache,areia de gato,antipulgas", "bebe": "fralda,mamadeira,papinha,chupeta", "casa": "pilha,lampada,vela,fosforo,guardanapo,papel aluminio,filme plastico,isqueiro,copo descartavel,prato descartavel"};
+const KWL=[];Object.entries(KW).forEach(([c,s])=>s.split(",").forEach(w=>KWL.push([c,w])));
+function guessCat(n){const t=' '+normTxt(n).replace(/[^a-z0-9 ]+/g,' ')+' ';let best=null,len=0;KWL.forEach(([c,w])=>{if(w.length>len&&(t.includes(' '+w+' ')||t.includes(' '+w+'s ')))best=c,len=w.length});return best||'out'}
+const UN=['un','kg','g','l','ml','pct','cx','dz','lata','garrafa'];
+const fl={list:null,cartOpen:true,edit:null};
+const lists=()=>(S.shopLists=S.shopLists||[]).filter(l=>!isDeleted(l)),allRows=()=>(S.shop=S.shop||[]),rows=id=>allRows().filter(r=>!isDeleted(r)&&same(r.list,id));
+const byId=id=>allRows().find(r=>same(r.id,id)),listById=id=>(S.shopLists||[]).find(l=>same(l.id,id));
+function cur(){let l=lists();if(!l.length){const n=touch({id:uid(),name:'Mercado',createdAt:NOW()});S.shopLists.push(n);save();l=[n]}const k=fl.list||localStorage.getItem('ld-shop-list');const x=l.find(y=>same(y.id,k))||l[0];fl.list=x.id;return x}
+const money=v=>(Math.round(v*100)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const num=s=>{s=String(s||'').trim().replace(/r\$\s*/i,'');if(!s)return null;if(/,/.test(s))s=s.replace(/\./g,'').replace(',','.');const v=parseFloat(s);return isFinite(v)?v:null};
+const qtyTxt=r=>{const q=r.qty||1,u=r.unit&&r.unit!=='un'?r.unit:'';return (q%1?String(q).replace('.',','):q)+(u?' '+u:'')};
+const tot=r=>r.price!=null?(r.unit==='g'||r.unit==='ml'?(r.qty||0)/1000:(r.qty||1))*r.price:0;/* preço de g e ml é por kg e por litro */
+/* o que já foi comprado antes: nome → última categoria, preço, unidade e imagem */
+function memo(){const m={};allRows().slice().sort((a,b)=>String(a.updatedAt||'').localeCompare(String(b.updatedAt||''))).forEach(r=>{if(r.name)m[normTxt(r.name)]={name:r.name,cat:r.cat,price:r.price,unit:r.unit,img:r.img}});return m}
+/* "2 kg arroz 25,90", "leite x3", "pão" */
+function parse(t){t=t.trim().replace(/\s+/g,' ');let qty=1,unit='un',price=null,m;
+ if((m=t.match(/\s+(?:r\$\s*)?(\d+[.,]\d{1,2})$/i))||(m=t.match(/\s+r\$\s*(\d+)$/i))){price=num(m[1]);t=t.slice(0,m.index)}
+ if((m=t.match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|un|und|unid|pct|cx|dz|latas?|garrafas?)?\s+(.+)$/i))){qty=num(m[1])||1;unit=(m[2]||'un').toLowerCase().replace(/^und?$|^unid$/,'un').replace(/s$/,'');t=m[3]}
+ else if((m=t.match(/^(.+?)\s*x\s*(\d+)$/i))){t=m[1];qty=+m[2]}
+ return{name:t.charAt(0).toUpperCase()+t.slice(1),qty,unit,price}}
+function add(txt){const p=parse(txt);if(!p.name)return;const L=cur(),k=normTxt(p.name),old=memo()[k],same0=rows(L.id).find(r=>normTxt(r.name)===k&&!r.done);
+ if(same0){same0.qty=(same0.qty||1)+(p.qty||1);if(p.price!=null)same0.price=p.price;touch(same0);save();paint();toast(p.name+': agora '+qtyTxt(same0));return}
+ const r=touch({id:uid(),list:L.id,name:p.name,qty:p.qty,unit:p.unit!=='un'?p.unit:(old&&old.unit)||'un',price:p.price!=null?p.price:old&&old.price!=null?old.price:null,cat:old&&old.cat||guessCat(p.name),img:old&&old.img||'',done:false,createdAt:NOW()});
+ S.shop.push(r);save();paint();if(!r.img)Img.want(r.id)}
+/* ---------- miniaturas: endereço guardado no aparelho por nome, para não buscar de novo ---------- */
+const Img=(()=>{const K='ld-shop-img';let M={};try{M=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ const q=[];let run=0,lastOff=0;const keep=()=>{try{localStorage.setItem(K,JSON.stringify(M))}catch(e){}};
+ const small=u=>u?u.replace(/\/(\d+)px-/,'/96px-'):'';
+ async function wiki(n){const r=await fetch('https://pt.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(n.trim().replace(/\s+/g,'_')));if(!r.ok)return '';const j=await r.json();if(j.type==='disambiguation')return '';return small(j.thumbnail&&j.thumbnail.source||'')}
+ async function off(n){const w=lastOff+6500-Date.now();if(w>0)await new Promise(k=>setTimeout(k,w));lastOff=Date.now();/* o Open Food Facts pede no máximo 10 buscas por minuto */
+  const r=await fetch('https://br.openfoodfacts.org/cgi/search.pl?search_terms='+encodeURIComponent(n)+'&search_simple=1&action=process&json=1&page_size=5&fields=image_front_thumb_url,image_front_small_url');if(!r.ok)return '';const j=await r.json();const p=(j.products||[]).find(x=>x.image_front_thumb_url||x.image_front_small_url);return p?p.image_front_thumb_url||p.image_front_small_url:''}
+ async function find(n){const k=normTxt(n);if(M[k]!=null)return M[k];let u='';const w=n.trim().split(' ');
+  try{u=await wiki(n);if(!u&&w.length>1)u=await off(n);if(!u&&w.length>1)u=await wiki(w[0])}catch(e){return null}
+  M[k]=u;keep();return u}
+ async function pump(){if(run>=2||!q.length)return;run++;const id=q.shift(),r=byId(id);try{if(r&&!r.img&&!r.noImg){const u=await find(r.name);const x=byId(id);if(u&&x&&!x.img){x.img=u;touch(x);save();const el=document.querySelector('.shr[data-id="'+CSS.escape(String(id))+'"] .shi');if(el)el.outerHTML=thumb(x);allRows().filter(y=>!y.img&&!y.noImg&&normTxt(y.name)===normTxt(x.name)).forEach(y=>{y.img=u;touch(y)})}}}finally{run--;pump()}}
+ return{want:id=>{if(!q.includes(id))q.push(id);pump()},forget:n=>{delete M[normTxt(n)];keep()}}})();
+const thumb=r=>r.img?'<span class="shi"><img src="'+esc(r.img)+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add(\'no\');this.remove()"></span>':'<span class="shi no">'+icon(CI[r.cat]||'cart')+'</span>';
+function rowHtml(r){const t=tot(r);return '<div class="shr'+(r.done?' done':'')+'" data-id="'+esc(r.id)+'"><button class="shc" data-a="shp-tick" data-id="'+esc(r.id)+'" aria-label="'+(r.done?'Tirar do carrinho':'Colocar no carrinho')+'">'+(r.done?icon('check'):'')+'</button>'+thumb(r)+
+ '<button class="shn" data-a="shp-edit" data-id="'+esc(r.id)+'"><b>'+esc(r.name)+'</b><small>'+qtyTxt(r)+(r.price!=null?' · '+money(r.price)+(r.unit==='kg'||r.unit==='g'?'/kg':r.unit==='l'||r.unit==='ml'?'/L':''):'')+'</small></button><span class="shp-v">'+(r.price!=null?money(t):'<span class="mut">sem preço</span>')+'</span></div>'}
+VIEWS.compras=()=>{const L=cur(),all=rows(L.id),todo=all.filter(r=>!r.done),cart=all.filter(r=>r.done),sum=l=>l.reduce((a,r)=>a+tot(r),0),noP=todo.filter(r=>r.price==null).length;
+ const grp=CATS.map(c=>[c,todo.filter(r=>(CN[r.cat]?r.cat:'out')===c[0]).sort((a,b)=>String(a.createdAt||'').localeCompare(String(b.createdAt||'')))]).filter(g=>g[1].length);
+ const dl=Object.values(memo()).filter(x=>!todo.some(r=>normTxt(r.name)===normTxt(x.name))).slice(-300).map(x=>'<option value="'+esc(x.name)+'">').join('');
+ return '<div class="pad shp"><div class="ph plh"><h1>Compras</h1><button class="ib" data-a="shp-menu" aria-label="Opções da lista">'+icon('dots')+'</button></div>'+
+ '<div class="shls" data-keep="shls">'+lists().map(l=>{const n=rows(l.id).filter(r=>!r.done).length;return '<button class="shl'+(same(l.id,L.id)?' on':'')+'" data-a="shp-list" data-id="'+esc(l.id)+'">'+esc(l.name)+(n?'<span>'+n+'</span>':'')+'</button>'}).join('')+'<button class="shl add" data-a="shp-newlist">'+icon('plus')+'Nova lista</button></div>'+
+ '<label class="quick shadd">'+icon('plus')+'<input id="shq" autocomplete="off" enterkeyhint="done" list="shdl" placeholder="Adicionar, ex.: 2 leite 5,49"><datalist id="shdl">'+dl+'</datalist></label>'+
+ (all.length?'':'<p class="mut shempty">Escreva o que precisa comprar. Se quiser, coloque a quantidade antes e o preço depois, como "3 sabonete 2,50". A categoria e a imagem vêm sozinhas.</p>')+
+ grp.map(([c,l])=>'<section class="shg"><h3>'+icon(c[2])+c[1]+'<span>'+(l.some(r=>r.price!=null)?money(sum(l)):'')+'</span></h3>'+l.map(rowHtml).join('')+'</section>').join('')+
+ (cart.length?'<section class="shg cart"><h3><button class="shfold'+(fl.cartOpen?' open':'')+'" data-a="shp-fold">'+icon('chevR')+'</button>'+icon('cart')+'No carrinho · '+cart.length+'<span>'+money(sum(cart))+'</span></h3>'+(fl.cartOpen?cart.map(rowHtml).join(''):'')+'</section>':'')+
+ (all.length?'<div class="shsum"><div><small>Falta</small><b>'+money(sum(todo))+'</b>'+(noP?'<em>'+noP+' sem preço</em>':'')+'</div><div><small>No carrinho</small><b>'+money(sum(cart))+'</b></div><div><small>Total</small><b>'+money(sum(all))+'</b></div></div>':'')+'</div>'};
+AFTER.compras=m=>{const i=m.querySelector('#shq');if(!i)return;i.onkeydown=e=>{if(e.key==='Enter'&&i.value.trim()){e.preventDefault();add(i.value);i.value='';setTimeout(()=>{const j=$('#shq');if(j)j.focus()},30)}};
+ rows(cur().id).forEach(r=>{if(!r.img&&!r.noImg)Img.want(r.id)});if(fl.focus){fl.focus=0;setTimeout(()=>i.focus(),60)}};
+function paint(){const m=$('#main'),f=document.activeElement&&document.activeElement.id==='shq';if(f)fl.focus=1;render()}
+function waText(){const L=cur(),l=rows(L.id).filter(r=>!r.done);const g=CATS.map(c=>[c,l.filter(r=>(CN[r.cat]?r.cat:'out')===c[0])]).filter(x=>x[1].length);
+ return '*'+L.name+'*\n'+g.map(([c,x])=>'\n_'+c[1]+'_\n'+x.map(r=>'- '+r.name+((r.qty||1)!==1||r.unit!=='un'?' ('+qtyTxt(r)+')':'')+(r.price!=null?' · '+money(tot(r)):'')).join('\n')).join('\n')+(l.some(r=>r.price!=null)?'\n\n*Total: '+money(l.reduce((a,r)=>a+tot(r),0))+'*':'')}
+function edit(id){const r=byId(id);if(!r)return;const o=CATS.map(c=>'<option value="'+c[0]+'"'+(r.cat===c[0]?' selected':'')+'>'+c[1]+'</option>').join(''),u=UN.map(x=>'<option'+((r.unit||'un')===x?' selected':'')+'>'+x+'</option>').join('');
+ dialog({title:'Item',body:'<div class="shedt">'+thumb(r)+'<div class="sheb">'+fd('Nome','<input id="sen" value="'+esc(r.name)+'">')+'</div></div><div class="row2">'+fd('Quantidade','<input id="seq" inputmode="decimal" value="'+String(r.qty||1).replace('.',',')+'">')+fd('Unidade','<select id="seu">'+u+'</select>')+'</div>'+
+  fd(r.unit==='kg'||r.unit==='g'?'Preço por kg':r.unit==='l'||r.unit==='ml'?'Preço por litro':'Preço de cada','<input id="sep" inputmode="decimal" placeholder="0,00" value="'+(r.price!=null?String(r.price.toFixed(2)).replace('.',','):'')+'">')+fd('Categoria','<select id="sec">'+o+'</select>')+fd('Observação','<input id="seo" value="'+esc(r.note||'')+'" placeholder="Marca, tamanho…">')+
+  '<div class="row shimg"><button class="btn ghost sm" data-a="shp-img-up" data-id="'+esc(r.id)+'">'+icon('camera')+'Minha foto</button><button class="btn ghost sm" data-a="shp-img-again" data-id="'+esc(r.id)+'">'+icon('refresh')+'Buscar outra</button>'+(r.img?'<button class="btn ghost sm" data-a="shp-img-off" data-id="'+esc(r.id)+'">'+icon('x')+'Sem imagem</button>':'')+'</div>',
+  foot:[{t:'Excluir',cls:'dan',left:true,run:()=>{del(id)}},{t:'Cancelar'},{t:'Salvar',cls:'pri',run:ov=>{const v=k=>ov.querySelector(k).value.trim(),n=v('#sen');if(!n){toast('Falta o nome.');return false}const x=byId(id);const nn=n!==x.name;
+   Object.assign(x,{name:n,qty:num(v('#seq'))||1,unit:v('#seu'),price:num(v('#sep')),cat:v('#sec'),note:v('#seo')});if(nn&&!x.ownImg){x.img='';x.noImg=false}touch(x);save();render();if(!x.img&&!x.noImg)Img.want(x.id)}}]})}
+function del(id){const r=byId(id);if(!r)return;r.deletedAt=NOW();touch(r);save();render();toast(r.name+' saiu da lista',()=>{const x=byId(id);delete x.deletedAt;touch(x);save();render()})}
+async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const s=Math.min(i.naturalWidth,i.naturalHeight),c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(i,(i.naturalWidth-s)/2,(i.naturalHeight-s)/2,s,s,0,0,96,96);return c.toDataURL('image/jpeg',.72)}finally{URL.revokeObjectURL(u)}}
+Object.assign(A,{
+ 'shp-tick':(el,e,d)=>{const r=byId(d.id);if(!r)return;r.done=!r.done;r.doneAt=r.done?NOW():null;touch(r);save();if(navigator.vibrate)navigator.vibrate(8);render()},
+ 'shp-edit':(el,e,d)=>edit(d.id),
+ 'shp-fold':()=>{fl.cartOpen=!fl.cartOpen;render()},
+ 'shp-list':(el,e,d)=>{fl.list=d.id;try{localStorage.setItem('ld-shop-list',d.id)}catch(x){}render()},
+ 'shp-newlist':()=>askText('Nova lista','Nome','',v=>{v=v.trim();if(!v)return;const n=touch({id:uid(),name:v,createdAt:NOW()});S.shopLists.push(n);fl.list=n.id;try{localStorage.setItem('ld-shop-list',n.id)}catch(x){}save();render()},'Criar'),
+ 'shp-img-again':(el,e,d)=>{const r=byId(d.id);if(!r)return;Img.forget(r.name);r.img='';r.noImg=false;r.ownImg=false;touch(r);save();closeDialog();render();Img.want(r.id);toast('Procurando outra imagem…')},
+ 'shp-img-off':(el,e,d)=>{const r=byId(d.id);if(!r)return;r.img='';r.noImg=true;r.ownImg=false;touch(r);save();closeDialog();render()},
+ 'shp-img-up':(el,e,d)=>{const f=document.createElement('input');f.type='file';f.accept='image/*';f.onchange=()=>{const x=f.files[0];if(!x)return;shrink(x).then(u=>{const r=byId(d.id);r.img=u;r.ownImg=true;r.noImg=false;touch(r);save();closeDialog();render()},()=>toast('Não consegui abrir essa imagem.'))};f.click()},
+ 'shp-menu':el=>{const L=cur(),l=rows(L.id),done=l.filter(r=>r.done);openMenu(el,[
+  {t:'Copiar para o WhatsApp',icon:'copy',run:()=>{const w=waText();(navigator.clipboard?navigator.clipboard.writeText(w):Promise.reject()).then(()=>toast('Lista copiada, é só colar no WhatsApp'),()=>toast('Não deu para copiar'))}},
+  done.length&&{t:'Tirar do carrinho o que já comprei ('+done.length+')',icon:'check',run:()=>{const ids=done.map(r=>r.id);ids.forEach(i=>{const r=byId(i);r.deletedAt=NOW();touch(r)});save();render();toast('Comprados saíram da lista',()=>{ids.forEach(i=>{const r=byId(i);delete r.deletedAt;touch(r)});save();render()})}},
+  done.length&&{t:'Voltar tudo para a lista',icon:'undo',run:()=>{done.forEach(r=>{r.done=false;touch(r)});save();render()}},
+  '-',{t:'Renomear lista',icon:'edit',run:()=>askText('Renomear lista','Nome',L.name,v=>{v=v.trim();if(!v)return;L.name=v;touch(L);save();render()})},
+  lists().length>1&&{t:'Apagar esta lista',icon:'trash',dan:true,run:()=>{L.deletedAt=NOW();touch(L);const ids=l.map(r=>r.id);ids.forEach(i=>{const r=byId(i);r.deletedAt=NOW();touch(r)});fl.list=null;save();render();toast('Lista apagada',()=>{delete L.deletedAt;touch(L);ids.forEach(i=>{const r=byId(i);delete r.deletedAt;touch(r)});fl.list=L.id;save();render()})}}])}});
+return{add,guessCat,parse,waText}})();
