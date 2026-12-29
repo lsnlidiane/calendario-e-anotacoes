@@ -112,8 +112,12 @@ const leftTxt=b=>{const l=left(b);if(!l||!l.n)return '';return l.ep?'Faltam '+l.
 function goalHtml(b){const l=left(b);if(!l||!l.n)return '';const p=plan(b);
  return '<div class="fmg"><div class="row" style="gap:8px;align-items:baseline"><b class="sp">'+esc(leftTxt(b)||'Quanto falta')+'</b></div>'+fd('Quero terminar até','<input id="fmd" type="date" value="'+esc(b.due||'')+'" min="'+todayStr()+'">')+
   (p?p.late?'<p class="small" style="color:var(--red,#c0392b)">A meta passou em '+esc(fmtDate(b.due))+'. Escolha uma nova data.</p>':(l.ep?'<p class="fmgp"><b>'+p.per+(p.per>1?' episódios':' episódio')+' por dia</b>, '+(p.est?'cerca de ':'')+dur(p.pm)+' por dia, para terminar até '+esc(fmtDate(b.due))+(p.days>1?' ('+p.days+' dias)':' (hoje)')+'.</p>':'<p class="fmgp">'+(p.days>1?'Faltam <b>'+p.days+' dias</b> para a sua meta, '+esc(fmtDate(b.due))+'.':'A meta é <b>hoje</b>.')+'</p>'):'<p class="small mut">Escolha uma data e eu calculo quanto ver por dia.</p>')+'</div>'}
+/* nota do público: a do IMDb, pelo catálogo Cinemeta; guarda por 30 dias */
+async function pubFetch(id){const b=byId(id);if(!b||!b.imdb||b.pub&&Date.now()-Date.parse(b.pub.at||0)<30*864e5)return;let r=null;
+ try{const d=(await get(C+'meta/'+(b.kind==='serie'?'series':'movie')+'/'+b.imdb+'.json')).meta||{},v=parseFloat(d.imdbRating);if(v>0)r={v,max:10,src:'IMDb'}}catch(e){}
+ const y=byId(id);if(!y)return;put(id,{pub:Object.assign(r||{v:0},{at:NOW()})});const w=document.getElementById('fmpub');if(w&&r&&typeof pubRateHtml==='function')w.innerHTML=pubRateHtml(r)}
 function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Título não encontrado.');
- let vs=0;const html=()=>{const b=byId(id);return head(b,stars(b.rate||0,true))+btns(b.st)+
+ let vs=0;setTimeout(()=>pubFetch(id),300);const html=()=>{const b=byId(id);return head(b,stars(b.rate||0,true))+'<div id="fmpub">'+(typeof pubRateHtml==='function'?pubRateHtml(b.pub):'')+'</div>'+btns(b.st)+
   (b.kind==='serie'&&(b.st==='vendo'||b.st==='parei')?'<div id="fmep">'+epHtml(b,vs)+'</div>':'')+(b.st!=='visto'?'<div id="fmgw">'+goalHtml(b)+'</div>':'')+extra(b)+
   (b.st!=='quero'?'<div class="f2">'+fd('Comecei','<input id="fm1" type="date" value="'+esc(b.start||'')+'">')+(b.st==='vendo'?'':fd(b.st==='visto'?'Terminei':'Parei','<input id="fm2" type="date" value="'+esc(b.end||'')+'">'))+'</div>':'')+
   themeField(b.tags)+fd('Suas anotações','<textarea id="fmn" placeholder="O que achou, cenas, ideias." style="min-height:100px">'+esc(b.notes||'')+'</textarea>')+about(b)+(b.cast?'<p class="small mut" style="margin-bottom:12px">Com '+esc(b.cast)+'</p>':'')+
