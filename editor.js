@@ -108,10 +108,13 @@ VIEWS.pagina=()=>{const it=page();if(!it)return '<div class="pad">'+empty('page'
  return (it.cover?'<div class="cover" style="'+coverBg(it.cover)+'"><div class="cvt"><button class="btn sm" data-a="cover" data-id="'+esc(it.id)+'">Trocar capa</button></div></div>':'')+
  '<article class="doc'+(/wide|larga/.test(it.width||'')?' wide':'')+(it.smallText?' sm':'')+'">'+(it.icon?'<button class="dicon" data-a="icon" data-id="'+esc(it.id)+'" aria-label="Trocar ícone">'+pageIcon(it.icon)+'</button>':'')+
  '<div class="dadd">'+(it.icon?'':'<button class="btn ghost sm" data-a="icon" data-id="'+esc(it.id)+'">'+icon('smile')+'Ícone</button>')+(it.cover?'':'<button class="btn ghost sm" data-a="cover" data-id="'+esc(it.id)+'">'+icon('image')+'Capa</button>')+'<button class="btn ghost sm" data-a="prop-add" data-id="'+esc(it.id)+'">'+icon('sliders')+'Propriedade</button><button class="btn ghost sm" data-a="rev-page" data-id="'+esc(it.id)+'">'+icon('refresh')+'Revisão</button><button class="btn ghost sm" data-a="pg-kind" data-id="'+esc(it.id)+'">'+icon('task')+(Liga.kindOf(it)?'Nova tarefa ou evento':'Tarefa ou evento')+'</button></div>'+
- '<h1 id="title" contenteditable="true" spellcheck="true" aria-label="Título">'+esc(it.title)+'</h1>'+propsHtml(it)+
+ '<h1 id="title" contenteditable="true" spellcheck="true" aria-label="Título">'+esc(it.title)+'</h1>'+(pside()?'':propsHtml(it))+
  '<div id="blocks" class="'+(it.blocks.length===1?'only':'')+'">'+blocksHtml(it)+'</div><div class="tail" data-a="tail"></div>'+
  (normTxt(it.title)==='estudos'?studyHub():'')+
- (subs.length||lg||sets.length||oth.n||qb.length?'<div class="foot">'+det('Tarefas e eventos',oth.n,oth.h,1)+det('Nos quadros',qb.length,'<div class="qbl">'+qh+'</div>',1)+det('Subpáginas',subs.length,subs.map(noteRow).join(''))+det('Revisões',sets.length,sets.map(setRow).join(''),1)+lg+'</div>':'')+'</article>'};
+ (()=>{const ft=subs.length||lg||sets.length||oth.n||qb.length?det('Tarefas e eventos',oth.n,oth.h,1)+det('Nos quadros',qb.length,'<div class="qbl">'+qh+'</div>',1)+det('Subpáginas',subs.length,subs.map(noteRow).join(''))+det('Revisões',sets.length,sets.map(setRow).join(''),1)+lg:'';
+  /* painel da direita: propriedades e ligações num lugar só, fora do texto */
+  if(pside())return '</article><aside class="pside" aria-label="Detalhes da página"><div class="psh"><b>Detalhes</b>'+ib('pg-side','x','Fechar o painel')+'</div>'+(propsHtml(it)||'<div class="props"><button class="padd" data-a="prop-add" data-id="'+esc(it.id)+'">'+icon('plus')+'Adicionar propriedade</button></div>')+(ft?'<div class="foot">'+ft+'</div>':'<p class="mut small" style="padding:8px 2px">Nada ligado a esta página ainda.</p>')+'</aside>';
+  return (ft?'<div class="foot">'+ft+'</div>':'')+'</article>'})()};
 document.addEventListener('toggle',e=>{const d=e.target;if(d.dataset&&d.dataset.det&&OPEN.get('d:'+d.dataset.det,d.dataset.det==='Revisões')!==d.open)OPEN.flip('d:'+d.dataset.det,d.dataset.det==='Revisões')},true);
 AFTER.pagina=m=>colHandles(m);
 A['kid-new']=(el,e,d)=>{const b=baseById(d.base);if(b)fromTemplate(b,(b.templates||[]).find(t=>normTxt(t.name)===normTxt(d.m))||{})};
