@@ -1,0 +1,31 @@
+Performing Streamed Install
+Success
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: br.com.lidesigner.app/.MainActivity
+TotalTime: 3484
+WaitTime: 3510
+Complete
+toque Entrar
+toque Liberar permissões
+toque Allow
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Added: br.com.lidesigner.app
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Warning: Activity not started, its current task has been brought to the front
+toque Testar ligação
+toque Feito
+Starting: Intent { act=android.intent.action.VIEW dat=lidesigner://entrar/... }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+toque Entrar
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+toque Livros
+toque Livros
+toque Livros
+toque Câmera
+toque Câmera
+toque While using the app 133 1362 947 1509
+Active Camera Clients:
