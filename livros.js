@@ -266,8 +266,8 @@ function form(b,isbn){const n=!b;b=b||{title:n&&!isbn?fl.q:'',authors:[],isbn:is
 
 /* ---------- câmera ---------- */
 let zb;const zbar=()=>zb||(zb=new Promise((ok,no)=>{const s=document.createElement('script');s.src='zbar.js?v='+V;s.onload=()=>ok(window.zbarWasm);s.onerror=()=>{zb=null;s.remove();no(new Error('leitor'))};document.head.appendChild(s)}));
-const ean=l=>{for(const x of l){const t=x.decode();if(/^97[89]\d{10}$/.test(t))return t}return null};
-async function read(src,w,h){const k=Math.min(1,1280/Math.max(w,h)),c=read.c||(read.c=document.createElement('canvas'));c.width=Math.round(w*k);c.height=Math.round(h*k);const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(src,0,0,c.width,c.height);return ean(await(await zbar()).scanImageData(g.getImageData(0,0,c.width,c.height)))}
+const ean=(l,re)=>{for(const x of l){const t=x.decode();if((re||/^97[89]\d{10}$/).test(t))return t}return null};
+async function read(src,w,h,re){const k=Math.min(1,1280/Math.max(w,h)),c=read.c||(read.c=document.createElement('canvas'));c.width=Math.round(w*k);c.height=Math.round(h*k);const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(src,0,0,c.width,c.height);return ean(await(await zbar()).scanImageData(g.getImageData(0,0,c.width,c.height)),re)}
 function scan(){let st=null,on=true,ov;const stop=()=>{on=false;if(st)st.getTracks().forEach(t=>t.stop());st=null},L=window.LiNativo,old=L&&!(L.info&&L.info.v>=4);
  const say=t=>{const e=ov&&ov.querySelector('#lvm');if(e)e.innerHTML=t};
  const got=async code=>{stop();if(navigator.vibrate)navigator.vibrate(60);const have=live().find(b=>b.isbn===code);if(have){closeDialog();return setTimeout(()=>sheet(have.id),180)}say('Achei o código. Procurando o livro…');const my=ov,r=await lookup(code);if(!my.isConnected||my.classList.contains('bye'))return;const x=r.books[0];closeDialog();setTimeout(()=>x?found(x):miss(code,r.down),180)};
@@ -283,4 +283,4 @@ function miss(code,down){dialog({title:down?'Sem resposta':'Não achei este livr
 Object.assign(A,{book:(el,e,d)=>sheet(d.id),'book-scan':scan,'book-new':()=>form(),'book-pick':(el,e,d)=>{const x=fl.res[+d.id];if(x)choose(el,x)},'book-pick-au':(el,e,d)=>{const x=(fl.au||[])[+d.id];if(x)choose(el,Object.assign({},x,{fmt:'audio'}))},'book-tab':(el,e,d)=>{fl.st=d.k||'';fl.q='';render();$('#main').scrollTop=0},
  'book-alta':(el,e,d)=>{const x=shown[+d.id];if(x)peek(x)},'book-taste':tastes,
  'book-goal':goalForm,'book-goal-pick':(el,e,d)=>goalPick(d.y),'book-today':todayForm});
-return{open:sheet,all:live,byId,scan,add,lookup,widget:()=>{const d=new Date(),t=todayStr(d),y=todayStr(addDays(d,-1));return{s:streak(),lh:hitOn(t)?t:hitOn(y)?y:''}},search:()=>{fl.st='';go('livros');setTimeout(()=>{const i=$('#lvq');if(i)i.focus()},80)}}})();
+return{lerCodigo:read,open:sheet,all:live,byId,scan,add,lookup,widget:()=>{const d=new Date(),t=todayStr(d),y=todayStr(addDays(d,-1));return{s:streak(),lh:hitOn(t)?t:hitOn(y)?y:''}},search:()=>{fl.st='';go('livros');setTimeout(()=>{const i=$('#lvq');if(i)i.focus()},80)}}})();

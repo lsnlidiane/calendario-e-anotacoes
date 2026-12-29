@@ -241,14 +241,14 @@ function plainText(s){return String(s==null?'':s).replace(/<[^>]+>/g,'').replace
 /* ============ Estado ============ */
 function emptyState(){return{version:2,exportedAt:null,bases:[],items:[],relations:[],boards:[],
  settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},hiddenCalendars:[],calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,showTasks:true,showEvents:true,showCalendars:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{},sideCollapsed:{}},
- reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],books:[],shows:[],pets:[],shop:[],shopLists:[],
+ reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],books:[],shows:[],pets:[],shop:[],shopLists:[],food:[],
  calendars:[{id:'cal-padrao',name:'Pessoal',color:'azul'}],events:[],
  taskLists:[{id:'lista-padrao',title:'Tarefas'}],tasks:[]}}
 function markLocalCreate(x){const now=new Date().toISOString();x._origin='local-create';x._googleUpload='pending';x._clientMutationId=String(x.id);x._localCreatedAt=now;return x}
 function isMirrorLocal(x,kind){return !!(x&&!x.googleId&&(x._mirror||x.source==='google'||(kind==='task'?/^(task|gtask)-\d+$/:kind==='event'?/^ev-\d+$/: /^(ev|task|gtask)-\d+$/).test(String(x.id))))}
 function normalize(st){
  const e=emptyState();st=st&&typeof st==='object'?st:{};
- for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists'])if(!Array.isArray(st[k]))st[k]=e[k];
+ for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists','food'])if(!Array.isArray(st[k]))st[k]=e[k];
  st.settings=Object.assign({},e.settings,st.settings||{});
  st.settings.calendarShow=Object.assign({},e.settings.calendarShow,st.settings.calendarShow||{});
  st.settings.homeSections=Object.assign({hidden:[],order:[]},st.settings.homeSections||{});
