@@ -629,7 +629,9 @@ body.bsel-on #mobar{display:none}
 .shl{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 13px;border-radius:16px;background:var(--bg3);color:var(--tx2);font-weight:500;font-size:13.5px}
 .shl span{font-size:11.5px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;padding:0 5px;background:var(--bg);color:var(--tx2)}
 .shl.on{background:var(--tx);color:var(--bg)}.shl.on span{background:rgba(255,255,255,.22);color:inherit}.shl.add{background:none;border:1px dashed var(--bd2,var(--bd))}.shl svg{width:15px;height:15px}
-.shadd input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;height:40px;color:inherit;outline:none}
+.shadd{margin-bottom:6px}.shadd .quick{margin-bottom:6px}.shadd .quick input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;height:40px;color:inherit;outline:none}
+.shadx{display:grid;grid-template-columns:64px 96px 1fr auto;gap:6px;align-items:end}.shadx label{display:flex;flex-direction:column;gap:2px;min-width:0}.shadx small{font-size:11px;color:var(--tx2);padding-left:4px}
+.shadx input,.shadx select{height:38px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);padding:0 10px;font:inherit;font-size:14.5px;color:inherit;min-width:0;width:100%;box-sizing:border-box}.shadx .btn{height:38px}
 .shempty{margin:18px 4px;line-height:1.5}
 .shg{margin:14px 0 4px}.shg h3{display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;color:var(--tx3,var(--tx2));margin:0 2px 4px}
 .shg h3 svg{width:15px;height:15px}.shg h3 span{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:600;color:var(--tx2)}
@@ -637,14 +639,14 @@ body.bsel-on #mobar{display:none}
 .shr{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 2px;border-radius:12px;transition:background .15s,opacity .2s}.shr:hover{background:var(--bg2,var(--bg3))}
 .shc{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--bd2,#c9c4bd);display:grid;place-items:center;color:#fff;transition:.18s var(--ease)}.shc svg{width:15px;height:15px;stroke-width:2.6}
 .shr.done .shc{background:#5fae7b;border-color:#5fae7b;animation:shpop .28s var(--ease)}@keyframes shpop{50%{transform:scale(1.18)}}
-.shi{flex:none;width:60px;height:60px;border-radius:12px;background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);overflow:hidden;display:grid;place-items:center;color:var(--tx3,var(--tx2))}.shi.no{background:var(--bg3);box-shadow:none}.shi img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box;display:block}.shi svg{width:20px;height:20px}
+.shi{flex:none;width:76px;height:76px;border-radius:14px;background:#fff;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06);overflow:hidden;display:grid;place-items:center;color:var(--tx3,var(--tx2))}.shi.no{background:var(--bg3);box-shadow:none}.shi img{width:100%;height:100%;object-fit:contain;padding:4px;box-sizing:border-box;display:block}.shi svg{width:20px;height:20px}
 .shn{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:1px}.shn b{font-weight:550;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.shn small{font-size:12.5px;color:var(--tx2)}
 .shp-v{flex:none;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums}
 .shr.done{opacity:.55}.shr.done .shn b{text-decoration:line-through}.shr.done .shi{filter:grayscale(.6)}
 .shsum{position:sticky;bottom:12px;margin:22px auto 0;width:min(560px,100%);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--pop);box-shadow:var(--sh2);border-radius:16px;padding:9px 12px;z-index:20}
 .shsum div{display:flex;flex-direction:column;align-items:center;gap:1px}.shsum small{font-size:11.5px;color:var(--tx2)}.shsum b{font-size:16px;font-variant-numeric:tabular-nums}.shsum em{font-style:normal;font-size:10.5px;color:var(--tx2)}
 .shsum div:last-child b{color:var(--acc,#6b5bd6)}
-.shedt{display:flex;gap:12px;align-items:flex-end}.shedt .shi{width:96px;height:96px;margin-bottom:12px}.sheb{flex:1}
+.shedt{display:flex;gap:12px;align-items:flex-end}.shedt .shi{width:128px;height:128px;margin-bottom:12px}.sheb{flex:1}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.shimg{flex-wrap:wrap;gap:6px;margin-top:4px}
 
 .shest{display:block;font-style:normal;font-size:11.5px;color:var(--tx3,var(--tx2))}
