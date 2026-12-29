@@ -601,3 +601,11 @@ body:not(.pg-clean) .dadd,body:not(.pg-clean) .pgx{animation:crIn .2s ease}.pgx{
 @media(min-width:901px){.pside-on #main{padding-right:320px}}
 @media(max-width:900px){.pside{top:0;width:min(360px,88vw);z-index:60;box-shadow:-10px 0 40px rgba(0,0,0,.18);padding-top:calc(12px + env(safe-area-inset-top))}}
 .hdl{gap:8px}.hgr{display:inline-flex;align-items:center;justify-content:center;width:30px;height:36px;margin-left:-6px;color:var(--mut);cursor:grab;touch-action:none;flex:none}.hgr svg{width:18px;height:18px}.hdl.drg{background:var(--bg2);box-shadow:0 6px 18px rgba(0,0,0,.12);border-radius:10px;position:relative;z-index:2}.hdl.drg .hgr{cursor:grabbing}
+.pside{padding:14px 20px 40px}.psh{min-height:40px;margin:0 -6px 8px 0}.psh b{font-size:16px;font-weight:650}
+.pside .props{padding:0 0 12px;margin:0;border-bottom:1px solid var(--bd)}.pside .padd,.pside .pl{margin-left:0;padding-left:0}.pside .pr{grid-template-columns:minmax(96px,40%) minmax(0,1fr)}
+.pside .foot{margin:6px 0 0}.pside .foot details{padding:2px 0;border-bottom:1px solid var(--bd)}.pside .foot summary{list-style:none;display:flex;align-items:center;gap:8px;padding:12px 0;font-size:14.5px}.pside .foot summary::-webkit-details-marker{display:none}
+.pside .foot summary::before{content:'';width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin:0 3px 0 1px;transition:transform .18s;flex:none}.pside .foot details[open]>summary::before{transform:rotate(45deg)}
+.pside .foot details>:not(summary){margin-bottom:10px}
+.psc{display:none}
+@media(max-width:900px){.psc{display:block;position:fixed;inset:0;z-index:59;background:rgba(15,15,15,.28);border:0;padding:0;animation:cloudFade .2s ease both}.pside{padding:calc(14px + env(safe-area-inset-top)) 20px calc(30px + env(safe-area-inset-bottom))}}
+@keyframes cloudFade{from{opacity:0}to{opacity:1}}
