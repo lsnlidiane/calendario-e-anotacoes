@@ -550,3 +550,12 @@ select.open{border-color:color-mix(in srgb,var(--acc) 55%,transparent)!important
 .bfin{flex:none;color:var(--mut);font-weight:450}.lgk.fin-in b{color:var(--green,#2E9E5B)}
 
 .rvh{display:flex;flex-wrap:wrap;gap:6px}.rvh .agc{max-width:none}.rvh svg{width:15px;height:15px}.rvl{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.rvc{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-height:32px;padding:0 2px 0 10px;border:1px solid var(--bd);border-radius:var(--rs);font-size:14px}.rvc svg{width:14px;height:14px;flex:none}.rvc .ib{width:28px;height:28px}.rvl select{max-width:100%;flex:1;min-width:200px}
+.nwl.v-lista .nwx{display:-webkit-box}
+.nwl.v-compacta .nw{padding:9px 0}.nwl.v-compacta .nw img,.nwl.v-compacta .nwx{display:none}.nwl.v-compacta .nwt b{font-size:15px;font-weight:500}.nwl.v-compacta .nwb{flex-direction:row}
+.nwl.v-titulos .nw img,.nwl.v-titulos .nwx{display:none}.nwl.v-titulos .nwt b{font-size:20px;line-height:1.3;font-weight:650;letter-spacing:-.01em}.nwl.v-titulos .nw{padding:18px 0}
+.nwl.v-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:10px}
+.nwl.v-cards .nw{flex-direction:column;border:1px solid var(--bd);border-radius:12px;padding:0;overflow:hidden;position:relative;background:var(--bg)}
+.nwl.v-cards .nwa{flex-direction:column-reverse;gap:0;width:100%}.nwl.v-cards .nwt{padding:12px 14px 6px}.nwl.v-cards .nw img{width:100%;height:150px;border-radius:0}
+.nwl.v-cards .nwx{display:-webkit-box;-webkit-line-clamp:3}.nwl.v-cards .nwb{flex-direction:row;justify-content:flex-end;width:100%;padding:0 6px 6px}
+.nwl.v-revista .nw:first-child{flex-direction:column;padding-top:6px}.nwl.v-revista .nw:first-child .nwa{flex-direction:column-reverse;gap:12px;width:100%}.nwl.v-revista .nw:first-child img{width:100%;height:auto;aspect-ratio:16/9;border-radius:12px}.nwl.v-revista .nw:first-child .nwt b{font-size:24px;line-height:1.25}.nwl.v-revista .nw:first-child .nwx{display:-webkit-box;-webkit-line-clamp:3}.nwl.v-revista .nw:first-child .nwb{flex-direction:row;justify-content:flex-end;width:100%}
+@media(max-width:560px){.nwl.v-cards{grid-template-columns:1fr 1fr;gap:10px}.nwl.v-cards .nw img{height:110px}.nwl.v-cards .nwt b{font-size:14.5px}.nwl.v-cards .nwx{display:none}}
