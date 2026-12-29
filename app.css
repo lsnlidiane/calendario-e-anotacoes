@@ -613,3 +613,4 @@ body:not(.pg-clean) .dadd,body:not(.pg-clean) .pgx{animation:crIn .2s ease}.pgx{
 .shead.shl>button:first-child{flex:none;justify-content:center}.shead.shl>button[data-a=side-flip]{flex:1;display:flex;align-items:center;gap:7px;min-width:0;text-align:left;justify-content:flex-start}
 .plw{flex-wrap:wrap;row-gap:6px}.plw b{white-space:nowrap}.plw .btn,.plw .agc{white-space:nowrap;flex:none}
 @media(max-width:640px){.plw .sp{flex-basis:100%;height:0}.plw b{font-size:14.5px}}
+.fmg{border:1px solid var(--bd);border-radius:12px;padding:12px 14px 4px;margin:4px 0 14px}.fmg b{font-size:15px}.fmgp{font-size:14px;margin:-4px 0 10px;line-height:1.45}.fmlt{color:var(--acc)!important}
