@@ -77,6 +77,15 @@ async function find(u, fetcher, resolve) {
   throw new Error("semrss");
 }
 
+/** Título, resumo e foto de uma página, para guardar o link e ler depois. */
+export async function pagina(u, fetcher, resolve) {
+  u = String(u || "").trim().slice(0, 1500); if (!/^https?:\/\//i.test(u)) u = "https://" + u; if (!safe(u)) throw new Error("endereco");
+  if (/^https?:\/\/(www\.|m\.)?(youtube\.com|youtu\.be)\//i.test(u)) { const r = await fetcher("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(u), { signal: AbortSignal.timeout(8000), headers: { "User-Agent": UA } }); if (!r.ok) throw new Error("abrir"); const j = await r.json(); return { title: String(j.title || "").slice(0, 240), src: String(j.author_name || "YouTube").slice(0, 80), img: String(j.thumbnail_url || ""), text: "", date: null }; }
+  const p = await open(u, fetcher, resolve), ms = p.body.match(/<meta\b[^>]*>/gi) || [], me = (...ns) => { for (const n of ns) { const t = ms.find((x) => (attr(x, "property") || attr(x, "name") || attr(x, "itemprop")).toLowerCase() === n && attr(x, "content")); if (t) return text(attr(t, "content")); } return ""; };
+  const d = Date.parse(me("article:published_time", "datepublished", "date")), img = me("og:image:secure_url", "og:image", "twitter:image");
+  return { title: (me("og:title", "twitter:title") || text(tag(p.body, "title"))).slice(0, 240), src: (me("og:site_name") || new URL(p.url).hostname.replace(/^www\./, "")).slice(0, 80), img: (img ? abs(img, p.url) : "").replace(/^http:/, "https:"), text: me("og:description", "description", "twitter:description").slice(0, 280), date: Number.isFinite(d) ? Math.min(d, Date.now()) : null };
+}
+
 /** Canal do YouTube pelo link, pelo @ ou pelo nome. Só vídeos longos (UULF…), sem Shorts nem lives; se o canal não tiver, o RSS normal. */
 export async function canal(q, fetcher, resolve) {
   q = String(q || "").trim().slice(0, 300); const F = "https://www.youtube.com/feeds/videos.xml?", tries = []; let m;
@@ -161,6 +170,7 @@ export function createHandler(env, fetcher, resolve) {
     let b = {}; try { b = await req.json(); } catch { /* sem corpo */ }
     if (b.action === "find") { try { return send(200, await find(String(b.url || "").slice(0, 600), fetcher, resolve)); } catch (e) { const m = String(e?.message || ""); return send(200, { error: /^(endereco|semrss)$/.test(m) ? m : "abrir" }); } }
     if (b.action === "search") { try { return send(200, { options: await search(b.q, fetcher, resolve) }); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "nome" : "abrir" }); } }
+    if (b.action === "pagina") { try { return send(200, await pagina(b.url, fetcher, resolve)); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "canal") { try { return send(200, { canais: await canal(b.q, fetcher, resolve) }); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "read") {
       const l = [...new Set((Array.isArray(b.feeds) ? b.feeds : []).map(String))].slice(0, 80), out = []; let i = 0;
