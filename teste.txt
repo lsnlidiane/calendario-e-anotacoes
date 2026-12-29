@@ -1,0 +1,198 @@
+Performing Streamed Install
+Success
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: br.com.lidesigner.app/.MainActivity
+TotalTime: 6091
+WaitTime: 6109
+Complete
+Broadcasting: Intent { act=br.com.lidesigner.app.TESTE flg=0x400000 cmp=br.com.lidesigner.app/.TestReceiver (has extras) }
+Broadcast completed: result=0
+== bloqueado tocando
+    topResumedActivity=ActivityRecord{746a0ba u0 br.com.lidesigner.app/.CallActivity t9}
+  * ServiceRecord{e7b6cbd u0 br.com.lidesigner.app/.RingService}
+  * ServiceRecord{aa946e0 u0 br.com.lidesigner.app/org.chromium.content.app.SandboxedProcessService0:0}
+    NotificationRecord(0x08d988f8: pkg=br.com.lidesigner.app user=UserHandle{0} id=1 tag=null importance=2 key=0|br.com.lidesigner.app|1|null|10192: Notification(channel=emuso shortcut=null contentVie
+      icon=Icon(typ=RESOURCE pkg=br.com.lidesigner.app id=0x7f040001)
+    RTC_WAKEUP #16: Alarm{e386a32 type 0 origWhen 1798562970864 whenElapsed 666482 br.com.lidesigner.app}
+      tag=*walarm*:br.com.lidesigner.app.CONSULTAR
+      type=RTC_WAKEUP origWhen=2026-12-29 16:49:30.864 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+9m53s185ms app_standby=-6s808ms device_idle=-- battery_saver=-6s808ms tare=-6s808ms
+      whenElapsed=+9m53s185ms maxWhenElapsed=+9m53s185ms
+      operation=PendingIntent{30ca383: PendingIntentRecord{85b900 br.com.lidesigner.app broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    ELAPSED #17: Alarm{d4df539 type 3 origWhen 946096 whenElapsed 946096 com.google.android.configupdater}
+      tag=*alarm*:com.google.android.configupdater.DELAYED_FLAG_COMMIT
+--
+    RTC_WAKEUP #21: Alarm{3fbc3e2 type 0 origWhen 1798564170842 whenElapsed 1866459 br.com.lidesigner.app}
+      tag=*walarm*:br.com.lidesigner.app.TOCAR
+      type=RTC_WAKEUP origWhen=2026-12-29 17:09:30.842 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+29m53s162ms app_standby=-6s812ms device_idle=-- battery_saver=-- tare=-6s812ms
+      whenElapsed=+29m53s162ms maxWhenElapsed=+29m53s162ms
+--
+        showIntent=PendingIntent{aad7373: PendingIntentRecord{2f96230 br.com.lidesigner.app startActivity}}
+      operation=PendingIntent{1399ea9: PendingIntentRecord{3963c2e br.com.lidesigner.app broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=301, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    ELAPSED #22: Alarm{6e1d3cf type 3 origWhen 7199999 whenElapsed 7199999 com.google.android.gms}
+      tag=*alarm*:com.google.android.location.ALARM_WAKEUP_SENSOR_UPLOADER
+--
+  Next wake from idle: Alarm{3fbc3e2 type 0 origWhen 1798564170842 whenElapsed 1866459 br.com.lidesigner.app}
+    tag=*walarm*:br.com.lidesigner.app.TOCAR
+    type=RTC_WAKEUP origWhen=2026-12-29 17:09:30.842 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x3
+    policyWhenElapsed: requester=+29m53s162ms app_standby=-6s812ms device_idle=-- battery_saver=-- tare=-6s812ms
+    whenElapsed=+29m53s162ms maxWhenElapsed=+29m53s162ms
+--
+      showIntent=PendingIntent{aad7373: PendingIntentRecord{2f96230 br.com.lidesigner.app startActivity}}
+    operation=PendingIntent{1399ea9: PendingIntentRecord{3963c2e br.com.lidesigner.app broadcastIntent}}
+bounds="[0,0][1080,2400]" bounds="[0,0][1080,2400]" bounds="[0,0][1080,2400]" bounds="[0,0][1080,2400]" bounds="[0,0][1080,2400]" text="LiDesigner está ligando" bounds="[74,221][1006,278]" bounds="[290,373][789,872]" bounds="[392,475][686,769]" text="Pagar o boleto do aluguel" bounds="[74,935][1006,1041]" text="Hoje às 16:39" bounds="[74,1067][1006,1128]" bounds="[74,1765][1006,2059]" bounds="[74,1765][540,2059]" content-desc="Adiar 1 hora" bounds="[204,1765][409,1970]" text="Adiar 1 hora" bounds="[74,1970][540,2059]" bounds="[540,1765][1006,2059]" content-desc="Feito" bounds="[670,1765][875,1970]" text="Feito" bounds="[540,1970][1006,2059]" text="Agora não" bounds="[380,2112][700,2253]" 
+== depois do Feito
+    topResumedActivity=ActivityRecord{27f2886 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t8}
+  * ServiceRecord{87608f0 u0 br.com.lidesigner.app/.SendService}
+  * ServiceRecord{aa946e0 u0 br.com.lidesigner.app/org.chromium.content.app.SandboxedProcessService0:0}
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="call">{&quot;T9&quot;:1798562372356}</string>
+    <string name="rem">{&quot;T9&quot;:1798562365367}</string>
+    <string name="tasks">[]</string>
+    <string name="token">3693f8d70e307a2f3947f5fe86a1ca9a55d33cc62a705cbfd8d1ba91d88f59a8</string>
+    <string name="pend">[{&quot;k&quot;:&quot;8881fa4b-70f8-4145-b4af-bdffd78decdd&quot;,&quot;id&quot;:&quot;T9&quot;,&quot;a&quot;:&quot;feito&quot;,&quot;at&quot;:1798565940000}]</string>
+</map>
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Broadcasting: Intent { act=br.com.lidesigner.app.TESTE flg=0x400000 cmp=br.com.lidesigner.app/.TestReceiver (has extras) }
+Broadcast completed: result=0
+== em uso, sem permissão por cima
+      topResumedActivity=ActivityRecord{4b509a0 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+  * ServiceRecord{26c86d0 u0 br.com.lidesigner.app/.RingService}
+    NotificationRecord(0x027d5618: pkg=br.com.lidesigner.app user=UserHandle{0} id=1 tag=null importance=4 key=0|br.com.lidesigner.app|1|null|10192: Notification(channel=ligacao shortcut=null contentV
+      icon=Icon(typ=RESOURCE pkg=br.com.lidesigner.app id=0x7f040001)
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Starting: Intent { act=android.settings.SETTINGS }
+Broadcasting: Intent { act=br.com.lidesigner.app.TESTE flg=0x400000 cmp=br.com.lidesigner.app/.TestReceiver (has extras) }
+Broadcast completed: result=0
+== em uso, por cima
+    topResumedActivity=ActivityRecord{91acd44 u0 br.com.lidesigner.app/.CallActivity t11}
+  * ServiceRecord{128f080 u0 br.com.lidesigner.app/.RingService}
+  * ServiceRecord{3a3425f u0 br.com.lidesigner.app/org.chromium.content.app.SandboxedProcessService0:0}
+    NotificationRecord(0x037a90b3: pkg=br.com.lidesigner.app user=UserHandle{0} id=1 tag=null importance=2 key=0|br.com.lidesigner.app|1|null|10192: Notification(channel=emuso shortcut=null contentVie
+      icon=Icon(typ=RESOURCE pkg=br.com.lidesigner.app id=0x7f040001)
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: br.com.lidesigner.app/.MainActivity
+TotalTime: 1006
+WaitTime: 1010
+Complete
+9333
+"{\"classe\":\"nativo\",\"info\":{\"t\":\"info\",\"h\":\"93e475402e15576204e0884c30cd8e7d3c27f4a9f4f1db17a1d0b56e6f49598b\",\"m\":\"Google sdk_gphone64_x86_64\",\"ok\":false,\"f\":\"funcionar com o app fechado\",\"v\":12},\"ver\":\"36 LiDesignerApp/2.1\"}"
+1
+"[842.2857055664062,\"Conta e sincronização\\n×\\n\\nVocê está sem conta, no modo local deste navegador — separado das contas. Entre para ver só os seus dados e sincronizar entre aparelhos.\\n\\nEntrar com Google\\n\\nUma conta só: já inclui Google Agenda e Tarefas, sem conectar de novo depois.\\n\\nFalta liberar: funcionar com o app fechado.\\n\\nLiberar permissõesTestar ligação\\n\\nDepois de tocar em testar, bloqueie a tela: a ligação chega \"]"
+1
+1
+total 8
+-rwxrwx--- 1 u0_a175 media_rw 2062 2026-12-29 16:41 lidesigner-backup-2026-12-29.json
+Starting: Intent { act=android.intent.action.VIEW dat=lidesigner://entrar/... }
+Warning: Activity not started, its current task has been brought to the front
+"?code=abcdef1234567890 LiDesigner"
+1
+    topResumedActivity=ActivityRecord{6d3101e u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity t13}
+"enviado ok"
+{"s":2,"lh":"2026-12-29"}
+"noite"
+"uma"
+12-29 16:41:35.769  6558  6558 I LiTeste : widget ok 1c-alta
+12-29 16:41:42.082  6558  6558 I LiTeste : widget ok 2-feliz
+12-29 16:41:48.377  6558  6558 I LiTeste : widget ok 3-dorme
+12-29 16:41:50.459  6558  6558 I LiTeste : widget ok 3b-dorme-larga
+12-29 16:41:56.771  6558  6558 I LiTeste : widget ok 4-uma
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Broadcasting: Intent { act=br.com.lidesigner.app.TESTE flg=0x400000 cmp=br.com.lidesigner.app/.TestReceiver (has extras) }
+Broadcast completed: result=0
+== perdida
+    topResumedActivity=ActivityRecord{f9f25c1 u0 com.google.android.permissioncontroller/com.android.permissioncontroller.permission.ui.GrantPermissionsActivity t8}
+  * ServiceRecord{94064ba u0 br.com.lidesigner.app/org.chromium.content.app.SandboxedProcessService0:0}
+    NotificationRecord(0x019a6c00: pkg=br.com.lidesigner.app user=UserHandle{0} id=2 tag=T9 importance=4 key=0|br.com.lidesigner.app|2|T9|10192: Notification(channel=lembretes shortcut=null contentVie
+      icon=Icon(typ=RESOURCE pkg=br.com.lidesigner.app id=0x7f040001)
+    RTC_WAKEUP #13: Alarm{d7e1a48 type 0 origWhen 1798563189450 whenElapsed 885068 br.com.lidesigner.app}
+      tag=*walarm*:br.com.lidesigner.app.CONSULTAR
+      type=RTC_WAKEUP origWhen=2026-12-29 16:53:09.450 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x5
+      policyWhenElapsed: requester=+9m58s960ms app_standby=-1s38ms device_idle=-- battery_saver=-1s38ms tare=-1s38ms
+      whenElapsed=+9m58s960ms maxWhenElapsed=+9m58s960ms
+      operation=PendingIntent{66350e1: PendingIntentRecord{9f42e06 br.com.lidesigner.app broadcastIntent}}
+      idle-options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false, android:broadcast.temporaryAppAllowlistReasonCode=302, android:broadcast.temporaryAppAllowlistDuration=10000, android:broadcast.temporaryAppAllowlistReason=, android:broadcast.temporaryAppAllowlistType=0, android:broadcast.flags=8}]
+    ELAPSED #14: Alarm{d4df539 type 3 origWhen 946096 whenElapsed 946096 com.google.android.configupdater}
+--
+    RTC_WAKEUP #18: Alarm{b631a1d type 0 origWhen 1798564326660 whenElapsed 2022278 br.com.lidesigner.app}
+      tag=*walarm*:br.com.lidesigner.app.TOCAR
+      type=RTC_WAKEUP origWhen=2026-12-29 17:12:06.660 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x3
+      policyWhenElapsed: requester=+28m56s170ms app_standby=-1s39ms device_idle=-- battery_saver=-- tare=-1s39ms
+      whenElapsed=+28m56s170ms maxWhenElapsed=+28m56s170ms
+      Alarm clock:
+        triggerTime=2026-12-29 17:12:06.660
+        showIntent=PendingIntent{a952492: PendingIntentRecord{2f96230 br.com.lidesigner.app startActivity}}
+--
+  Next wake from idle: Alarm{b631a1d type 0 origWhen 1798564326660 whenElapsed 2022278 br.com.lidesigner.app}
+    tag=*walarm*:br.com.lidesigner.app.TOCAR
+    type=RTC_WAKEUP origWhen=2026-12-29 17:12:06.660 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x3
+    policyWhenElapsed: requester=+28m56s170ms app_standby=-1s39ms device_idle=-- battery_saver=-- tare=-1s39ms
+    whenElapsed=+28m56s170ms maxWhenElapsed=+28m56s170ms
+    Alarm clock:
+      triggerTime=2026-12-29 17:12:06.660
+      showIntent=PendingIntent{a952492: PendingIntentRecord{2f96230 br.com.lidesigner.app startActivity}}
+--
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:br.com.lidesigner.app.CONSULTAR 
+          policyWhenElapsed: requester=+8m58s928ms app_standby=-1m1s63ms device_idle=-- battery_saver=-1m1s63ms tare=-1m1s63ms
+      #2: Reason=alarm_cancelled elapsed=-1s39ms rtc=2026-12-29 16:43:09.451
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:br.com.lidesigner.app.TOCAR 
+          policyWhenElapsed: requester=+28m56s169ms app_standby=-1m1s69ms device_idle=-- battery_saver=-- tare=-1m1s69ms
+      #3: Reason=alarm_cancelled elapsed=-1m1s67ms rtc=2026-12-29 16:42:09.423
+        Snapshot:
+          type=RTC_WAKEUP tag=*walarm*:br.com.lidesigner.app.CONSULTAR 
+          policyWhenElapsed: requester=+8m58s279ms app_standby=-1m1s718ms device_idle=-- battery_saver=-1m1s718ms tare=-1m1s718ms
+      #4: Reason=alarm_cancelled elapsed=-1m1s70ms rtc=2026-12-29 16:42:09.420
+        Snapshot:
+Starting: Intent { cmp=br.com.lidesigner.app/.MainActivity }
+Broadcasting: Intent { act=br.com.lidesigner.app.TESTE flg=0x400000 cmp=br.com.lidesigner.app/.TestReceiver (has extras) }
+Broadcast completed: result=0
+== evento tocando
+    topResumedActivity=ActivityRecord{358d28d u0 br.com.lidesigner.app/.CallActivity t15}
+  * ServiceRecord{1acfac7 u0 br.com.lidesigner.app/.RingService}
+  * ServiceRecord{813b8f7 u0 br.com.lidesigner.app/org.chromium.content.app.SandboxedProcessService0:0}
+    NotificationRecord(0x0702dac9: pkg=br.com.lidesigner.app user=UserHandle{0} id=1 tag=null importance=2 key=0|br.com.lidesigner.app|1|null|10192: Notification(channel=emuso shortcut=null contentVie
+      icon=Icon(typ=RESOURCE pkg=br.com.lidesigner.app id=0x7f040001)
+-- depois de adiar
+name="call">{&quot;ev:g-1|1798562640000&quot;:1798562641503}
+name="seen">{&quot;ev:g-1|1798562640000&quot;:1798563260799}
+      type=RTC_WAKEUP origWhen=2026-12-29 16:54:20.799 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x3
+      whenElapsed=+9m56s945ms maxWhenElapsed=+9m56s945ms
+      type=RTC_WAKEUP origWhen=2026-12-30 16:29:00.000 window=0 exactAllowReason=policy_permission repeatInterval=0 count=0 flags=0x5
+      whenElapsed=+23h44m36s147ms maxWhenElapsed=+23h44m36s147ms
+12-29 16:41:50.459  6558  6558 I LiTeste : widget ok 3b-dorme-larga
+12-29 16:41:56.771  6558  6558 I LiTeste : widget ok 4-uma
+12-29 16:43:15.260  7422  7422 I LiTeste : 32 [{"id":"ev:g-1|1798476240000","t":"Reunião com o cliente","at":1798476240000,"m":[15,10,5,0],"s":1},{"id":"ev:g-1|1798562640000","t":"Reunião com o cliente","at":1798562640000,"m":[15,10,5,0],"s":1},{"id":"ev:g-1|1798649040000","t":"Reunião com o cliente","at":1798649040000,"m":[15,10,5,0],"s":1},{"id":"ev:g-1|1798735440000","t":"Reunião com o cliente","at":1798735440000,"m":[15,10,5,0],"s":1},{"id":"ev:g-1|1798821840000","t":"Reunião com o cliente","at":1798821840000,"m":[15,10,5,0],"s":1},{"id":"ev:g-1|1798908240000","t":"Reunião com o cliente","at":1798908240000,"m":[15,10,5,0],"s":1},{"id":"ev:g-1|1798994640000","t":"Reunião com o cliente","at":1798994640000,"m":[15,10,5,0],"s":1},{"id":"ev:g-1|1799081040000","t":"Reunião com o cliente","at":1799081040000,"m":[15,10,5,0],"s":1},{"id":"ev:g-1|1799167440000","t":"Reunião com o cliente","at"
+== erros
+12-29 16:38:55.973   524  1954 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.wellbeing; callingUid: 10120; uidState: BFGS; uidBFSL: [BFSL]; intent: Intent { cmp=com.google.android.apps.wellbeing/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:BACKGROUND_ACTIVITY_PERMISSION; tempAllowListReason:<2ccfc5b android.intent.action.LOCKED_BOOT_COMPLETED/u0,reasonCode:LOCKED_BOOT_COMPLETED,duration:20000,callingUid:1000>; targetSdkVersion:33; callerTargetSdkVersion:33; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-29 16:38:58.718   524   973 W system_server: Long monitor contention with owner binder:524_7 (916) at android.util.Pair com.android.server.am.ProcessList.getNumForegroundServices()(ProcessList.java:5416) waiters=0 in boolean com.android.server.am.ActivityManagerService.unbindService(android.app.IServiceConnection) for 107ms
+12-29 16:39:02.169   524   598 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.wellbeing; callingUid: 10120; uidState: BTOP; uidBFSL: [BFSL]; intent: Intent { cmp=com.google.android.apps.wellbeing/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:BACKGROUND_ACTIVITY_PERMISSION; tempAllowListReason:<2ccfc5b android.intent.action.LOCKED_BOOT_COMPLETED/u0,reasonCode:LOCKED_BOOT_COMPLETED,duration:20000,callingUid:1000>; targetSdkVersion:33; callerTargetSdkVersion:33; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-29 16:39:13.128   524  1991 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.wellbeing; callingUid: 10120; uidState: BFGS; uidBFSL: [BFSL]; intent: Intent { cmp=com.google.android.apps.wellbeing/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:BACKGROUND_ACTIVITY_PERMISSION; tempAllowListReason:<968be85 android.intent.action.BOOT_COMPLETED/u0,reasonCode:BOOT_COMPLETED,duration:20000,callingUid:1000>; targetSdkVersion:33; callerTargetSdkVersion:33; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-29 16:39:15.608   524  1951 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.messaging; callingUid: 10130; uidState: CEM ; uidBFSL: n/a; intent: Intent { cmp=com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:BACKGROUND_FGS_PERMISSION; tempAllowListReason:<null>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-29 16:39:15.610   524  1951 W ActivityManager: Foreground service started from background can not have location/camera/microphone access: service com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService
+12-29 16:39:23.389  1655  2727 I AiAiCaptions: Enable com.google.android.apps.miphone.aiai.captions.CaptionsForegroundService
+12-29 16:39:37.986  5275  5275 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-29 16:39:38.002  5275  5275 I AndroidRuntime: Using default boot image
+12-29 16:39:38.002  5275  5275 I AndroidRuntime: Leaving lock profiling enabled
+12-29 16:39:38.248  5275  5275 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-29 16:39:39.468  5275  5275 D AndroidRuntime: Shutting down VM
+12-29 16:39:40.471   524  2856 W ForegroundServiceTypeLoggerModule: Logger should be tracking FGS types correctly for UID 10192 in package br.com.lidesigner.app
+12-29 16:40:19.089   524  2549 W ForegroundServiceTypeLoggerModule: Logger should be tracking FGS types correctly for UID 10192 in package br.com.lidesigner.app
+12-29 16:40:39.059   524  1933 W ForegroundServiceTypeLoggerModule: Logger should be tracking FGS types correctly for UID 10192 in package br.com.lidesigner.app
+12-29 16:41:58.852   524  1934 W ForegroundServiceTypeLoggerModule: Logger should be tracking FGS types correctly for UID 10192 in package br.com.lidesigner.app
+12-29 16:43:09.421   524   916 W ForegroundServiceTypeLoggerModule: Logger should be tracking FGS types correctly for UID 10192 in package br.com.lidesigner.app
+12-29 16:44:18.814  7646  7646 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-29 16:44:18.817  7646  7646 I AndroidRuntime: Using default boot image
+12-29 16:44:18.817  7646  7646 I AndroidRuntime: Leaving lock profiling enabled
+12-29 16:44:18.912  7646  7646 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-29 16:44:19.931  7646  7646 D AndroidRuntime: Shutting down VM
+12-29 16:44:20.798   524  2796 W ForegroundServiceTypeLoggerModule: Logger should be tracking FGS types correctly for UID 10192 in package br.com.lidesigner.app
