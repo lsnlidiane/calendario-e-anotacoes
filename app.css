@@ -618,3 +618,29 @@ body:not(.pg-clean) .dadd,body:not(.pg-clean) .pgx{animation:crIn .2s ease}.pgx{
 .pubw{margin:-2px 0 12px}.pubw.h .pubr{display:none}.pubw:not(.h) .pubv{display:none}.pubv{padding-left:6px}
 .pubr{display:flex;align-items:center;gap:6px;padding:8px 10px;border-radius:10px;background:var(--bg2);font-size:14px;min-width:0}.pubr>svg{width:16px;height:16px;color:#E3A008;flex:none}.pubr b{font-size:16px}.pubr small{color:var(--mut);font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pubx{background:none;border:0;color:var(--mut);font-size:12.5px;padding:2px 4px;cursor:pointer;text-decoration:underline;flex:none}
 .pubs{display:none}.pubs.on{display:inline-flex;align-items:center;gap:2px;margin-right:6px;color:#B7791F;font-weight:600;font-size:12px;vertical-align:-1px}.pubs svg{width:12px;height:12px;color:#E3A008}
+/* comer, beber e brincar mais de verdade: o corpo inclina, a cabeça desce até a tigela e mastiga, a comida acaba aos poucos */
+.wk .hop{transform-box:fill-box;transform-origin:50% 100%}
+.fd,.crm circle{transform-box:fill-box;transform-origin:50% 50%}.crm{opacity:0}
+.a-eat .wk .hop,.a-drink .wk .hop{animation:lean 3.2s ease-in-out both}
+@keyframes lean{0%{transform:none}12%,86%{transform:translateY(4px) scale(1.03,.94)}100%{transform:none}}
+.a-eat .wk .ch{animation:hdn .45s ease-out both,chew .42s .45s ease-in-out infinite}
+.a-drink .wk .ch{animation:hdn .45s ease-out both,lap .32s .45s ease-in-out infinite}
+@keyframes hdn{from{transform:none}to{transform:translate(0,46px) rotate(-4deg)}}
+@keyframes chew{0%,100%{transform:translate(0,46px) rotate(-4deg)}35%{transform:translate(1px,50px) rotate(1deg)}65%{transform:translate(-1px,47px) rotate(-6deg)}}
+@keyframes lap{0%,100%{transform:translate(0,47px) rotate(-3deg)}50%{transform:translate(0,50px) rotate(-1deg)}}
+.a-eat .wk .op,.a-drink .wk .op{opacity:0}.a-eat .wk .cl,.a-drink .wk .cl{opacity:1}
+.a-eat .wk .ce1,.a-drink .wk .ce2{animation:earf 1.6s .6s ease-in-out infinite;transform-box:fill-box;transform-origin:70% 100%}
+@keyframes earf{0%,70%,100%{transform:none}78%{transform:rotate(-14deg)}86%{transform:rotate(6deg)}}
+.a-eat .wk .tl,.a-drink .wk .tl{animation-duration:2.4s}
+.a-eat .fd{animation:fdd 3.2s linear forwards}@keyframes fdd{0%,10%{transform:scale(1)}100%{transform:scale(.3,.5);opacity:.5}}
+.a-eat .crm{opacity:1}.a-eat .crm circle{animation:crm .9s ease-out infinite;opacity:0}.a-eat .crm circle:nth-child(2){animation-delay:.25s}.a-eat .crm circle:nth-child(3){animation-delay:.5s}.a-eat .crm circle:nth-child(4){animation-delay:.7s}
+@keyframes crm{0%{opacity:0;transform:translate(0,0)}20%{opacity:1}100%{opacity:0;transform:translate(var(--cx,6px),10px)}}.crm circle:nth-child(odd){--cx:-7px}
+.a-drink .wk .tng{animation:ctg .32s .45s ease-in-out infinite}
+/* brincar: agacha, rebola, pula no novelo, bate com a patinha */
+.a-play .wk .hop{animation:pnc 1.9s ease-in-out infinite}
+@keyframes pnc{0%,100%{transform:translateX(18px)}18%{transform:translate(12px,5px) scale(1.04,.9) rotate(2deg)}24%{transform:translate(14px,5px) scale(1.04,.9) rotate(-2deg)}30%{transform:translate(12px,5px) scale(1.04,.9) rotate(2deg)}44%{transform:translate(-14px,-34px) rotate(-10deg)}56%{transform:translate(-34px,2px) scale(1.06,.92)}64%{transform:translate(-34px,0)}82%{transform:translate(-6px,0) rotate(3deg)}}
+.a-play .wk .pw1{animation:paw .95s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}@keyframes paw{0%,40%,100%{transform:none}55%{transform:translate(-6px,-16px) rotate(-30deg)}70%{transform:translate(-2px,-4px)}}
+.a-play .bl2{animation:roll 1.9s ease-in-out infinite}
+@keyframes roll{0%,100%{transform:translate(30px,0) rotate(0)}40%{transform:translate(-40px,0) rotate(-300deg)}52%{transform:translate(-52px,-14px) rotate(-340deg)}60%{transform:translate(-64px,0) rotate(-380deg)}80%{transform:translate(-10px,0) rotate(-180deg)}}
+.a-play .wk .tl{animation-duration:.45s}
+@media(prefers-reduced-motion:reduce){.a-eat .wk *,.a-drink .wk *,.a-play .wk *,.a-play .bl2{animation-duration:0s!important;animation-iteration-count:1!important}}
