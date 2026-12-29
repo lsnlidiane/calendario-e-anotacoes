@@ -2,7 +2,7 @@
    Os livros ficam em S.books, na conta. Apagar manda para a Lixeira. */
 const Livros=(()=>{
 Object.assign(ICON_PATHS,{headphones:'M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3',tablet:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'});
-const V='20261229-side3';
+const V='20261229-lvpg';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));
@@ -122,7 +122,16 @@ function body(){
 const paint=()=>{const e=$('#lvb');if(e)e.innerHTML=body()};
 VIEWS.livros=()=>'<div class="pad"><div class="ph plh"><h1>Livros</h1></div><div class="row lvq"><label class="quick sp">'+icon('search')+'<input id="lvq" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="Nome do livro ou autor" value="'+esc(fl.q)+'" aria-label="Procurar livro"></label><button class="btn" data-a="book-scan">'+icon('scan')+'Câmera</button></div>'+
  (live().length?'<div class="agb" data-keep="lvc" role="group" aria-label="Filtrar">'+[['','Todos',live().length],...Object.keys(ST).map(k=>[k,ST[k],list(k).length])].filter(x=>!x[0]||x[2]||x[0]===fl.st).map(x=>'<button class="agc'+(fl.st===x[0]?' on':'')+'" data-a="book-tab" data-k="'+x[0]+'" aria-pressed="'+(fl.st===x[0])+'">'+x[1]+' '+x[2]+'</button>').join('')+'</div>':'')+'<div id="lvb">'+body()+'</div></div>';
-AFTER.livros=m=>{warm();const i=m.querySelector('#lvq');i.oninput=()=>{fl.q=i.value.trim();clearTimeout(fl.t);fl.busy=false;fl.seq++;paint();if(fl.q.length>2)fl.t=setTimeout(find,300)};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(fl.t);i.blur();find()}}};
+AFTER.livros=m=>{warm();setTimeout(fillPages,1200);const i=m.querySelector('#lvq');i.oninput=()=>{fl.q=i.value.trim();clearTimeout(fl.t);fl.busy=false;fl.seq++;paint();if(fl.q.length>2)fl.t=setTimeout(find,300)};i.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();clearTimeout(fl.t);i.blur();find()}}};
+/* total de páginas automático: para os livros sem esse número, procura nos catálogos pelo ISBN ou pelo título e autor.
+   Tenta cada livro no máximo uma vez por dia; primeiro os que ela está lendo. */
+let fillBusy=false;
+async function fillPages(){if(fillBusy)return;const K='ld-lv-pgtry',t=todayStr();let tr={};try{tr=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ const l=live().filter(b=>!isAud(b)&&!(+b.pages>0)&&tr[b.id]!==t&&b.title).sort((a,b)=>(b.st==='lendo')-(a.st==='lendo')).slice(0,6);if(!l.length)return;fillBusy=true;let n=0;
+ for(const b of l){tr[b.id]=t;try{const q=b.isbn||(b.title+' '+((b.authors||[])[0]||'')).trim(),r=await lookup(q),hb=head(b.title),sb=sur(b);
+   const m=(r.books||[]).filter(x=>+x.pages>0&&(b.isbn&&x.isbn&&String(x.isbn).replace(/\D/g,'')===String(b.isbn).replace(/\D/g,'')||head(x.title)===hb&&(!sb||sur(x)===sb||!(x.authors||[]).length)));
+   if(m.length){const pg=m.map(x=>+x.pages).sort((a,c)=>a-c)[Math.floor((m.length-1)/2)];const x=byId(b.id);if(x&&!(+x.pages>0)){put(b.id,{pages:pg});n++}}}catch(e){}}
+ try{localStorage.setItem(K,JSON.stringify(tr))}catch(e){}fillBusy=false;if(n){if(UI.view==='livros'&&!document.querySelector('.ov'))renderMain();toast(n>1?'Achei o total de páginas de '+n+' livros':'Achei o total de páginas de um livro')}}
 /* pergunta direto aos catálogos e mostra o que o primeiro trouxer; se nenhum responder, tenta pela nuvem */
 const memo=new Map();
 let mod;const cat=()=>mod||(mod=import('./catalogo.js?v='+V).catch(e=>{mod=null;throw e}));
