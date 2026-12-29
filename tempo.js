@@ -27,7 +27,8 @@ const svg=k=>'<svg class="wxi" viewBox="0 0 24 24" aria-hidden="true">'+(ICO[k]|
 function chip(){const t=today();if(!t){load();return D?'':'<span class="wxc wxl">Carregando o tempo…</span>'}
  const i=info(t.code),ni=t.nowCode!=null?info(t.nowCode):i,k=!t.day&&(ni.k==='sol'||ni.k==='parcial')?'lua':ni.k,r=rain();
  const ch=r&&r.r.length?'Chuva '+r.max+'% · '+hrs(r.r):t.p>=20?'Chuva '+t.p+'% hoje':'Sem chuva hoje';
- return '<button class="wxc" data-a="tempo-open" title="Previsão de hoje">'+svg(k)+'<span class="wxt"><b>'+(t.now!=null?t.now+'°':t.max+'°')+'<small>'+t.max+'° / '+t.min+'°</small></b><small>'+esc(i.t)+'</small><small class="'+(r&&r.r.length?'wxr':'')+'">'+esc(ch)+'</small></span></button>'}
+ const sep='<i class="wxs">·</i>';
+ return '<button class="wxc" data-a="tempo-open" title="Previsão de hoje">'+svg(k)+'<b>'+(t.now!=null?t.now:t.max)+'°</b>'+sep+'<span>'+t.max+'° / '+t.min+'°</span>'+sep+'<span>'+esc(i.t)+'</span>'+sep+'<span class="'+(r&&r.r.length?'wxr':'')+'">'+esc(ch)+'</span></button>'}
 function paint(){const e=document.getElementById('wxh');if(e)e.innerHTML=chip()}
 function open(){if(!D||!D.hourly)return;const h=D.hourly,n=Date.now(),l=[];h.time.forEach((x,i)=>{const t=new Date(x).getTime();if(t>=n-36e5&&l.length<16)l.push([x,h.temperature_2m[i],h.precipitation_probability[i]||0,h.weather_code[i]])});const L=loc();
  dialog({title:'Previsão',body:'<p class="mut small" style="margin-bottom:10px">'+esc(L.name)+' · Open-Meteo</p>'+l.map(([x,te,p,c])=>{const hh=+x.slice(11,13),d=info(c),nt=hh<6||hh>=19;return '<div class="wxh">'+'<span class="wxhh">'+(x.slice(0,10)===day()?'':'amanhã ')+hh+'h</span>'+svg(nt&&(d.k==='sol'||d.k==='parcial')?'lua':d.k)+'<span class="sp">'+esc(d.t)+'</span><span class="wxp'+(p>=40?' wxr':'')+'">'+p+'%</span><b>'+Math.round(te)+'°</b></div>'}).join(''),foot:[{t:'Fechar',cls:'pri'}]})}

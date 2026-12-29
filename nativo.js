@@ -29,7 +29,7 @@ function drain(){if(!queue.length||!ready||!currentOwnerId)return;const left=[],
   let n=0;const i=setInterval(()=>{const d=CloudAPI.diagnostics();if(!d.pendingLocal||++n>40){clearInterval(i);if(!d.pendingLocal)post({t:'ok',l:ok.map(a=>a.k)})}},1000)}
  if(left.length)setTimeout(drain,1500)}
 N.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}
- if(m.t==='info'){info=m;link();permBar();if(window.PushAPI)PushAPI.renderSettings();window.dispatchEvent(new Event('li-info'))}
+ if(m.t==='info'){info=m;link();permBar();setTimeout(updBar,1500);if(window.PushAPI)PushAPI.renderSettings();window.dispatchEvent(new Event('li-info'))}
  else if(m.t==='ir'){const v=String(m.v||'').replace(/[^a-z]/g,'');if(location.hash==='#v='+v){UI.view=v;render()}else location.hash='#v='+v}
  else if(m.t==='pendentes'){const k=new Set(queue.map(a=>a.k));(m.l||[]).forEach(a=>{if(!k.has(a.k))queue.push(a)});drain()}
  else if(m.t==='voltar'){const p=document.querySelector('.anxv')||document.getElementById('cloud-panel'),x=document.querySelector('#modal-root [data-a="dlg-x"],#modal-root .x');
@@ -46,6 +46,13 @@ window.addEventListener('app-state-changed',wsoon);window.addEventListener('temp
 window.addEventListener('cloud-ready',()=>{link();setTimeout(()=>{ready=true;send();drain();wsoon()},4000)});
 setInterval(()=>{link();send()},20000);
 /* sem as permissões a ligação toca mas não aparece: avisa uma vez por dia, com o botão que abre o próximo ajuste */
+/* aplicativo antigo: avisa uma vez por dia que tem versão nova (2.0 traz o fundo do tempo no widget) */
+const APPV=11;
+function updBar(){const old=document.getElementById('updbar');if(!info.v||info.v>=APPV||document.getElementById('permbar')){if(old)old.remove();return}if(old)return;
+ let k='';try{k=localStorage.getItem('lidesigner-upd-aviso')||''}catch(e){}if(k===todayStr()+':'+APPV)return;
+ const b=document.createElement('div');b.id='updbar';b.setAttribute('role','status');b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:9998;background:var(--pop,#fff);color:var(--tx,#222);box-shadow:0 6px 28px rgba(0,0,0,.22);border-radius:14px;padding:14px 14px 12px;font-size:14px;line-height:1.45';
+ b.innerHTML='<b style="display:block;margin-bottom:4px">Tem aplicativo novo: versão 2.0</b><span style="color:var(--mut,#666)">Com ele, o fundo do widget muda com o tempo do dia. Seus dados continuam.</span><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn ghost sm" data-ub="x">Agora não</button><button class="btn pri sm" data-ub="ok">Baixar</button></div>';
+ b.onclick=e=>{const x=e.target.closest('[data-ub]');if(!x)return;try{localStorage.setItem('lidesigner-upd-aviso',todayStr()+':'+APPV)}catch(_){}b.remove();if(x.dataset.ub==='ok')post({t:'abrir',u:location.origin+'/baixar/'})};document.body.appendChild(b)}
 function permBar(){const old=document.getElementById('permbar');if(info.ok||!info.f){if(old)old.remove();return}
  let k='';try{k=localStorage.getItem('lidesigner-perm-aviso')||''}catch(e){}if(old){old.querySelector('span').textContent=info.f;return}if(k===todayStr())return;
  const b=document.createElement('div');b.id='permbar';b.setAttribute('role','alert');b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:9999;background:var(--pop,#fff);color:var(--tx,#222);box-shadow:0 6px 28px rgba(0,0,0,.22);border-radius:14px;padding:14px 14px 12px;font-size:14px;line-height:1.45';
