@@ -112,6 +112,18 @@ export async function options(q, fetcher) {
   const seen = new Set(); return got.flat().filter((x) => { const k = x.ean || x.name; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 30);
 }
 
+/** Completa o que está sendo digitado: "pip" vira pipoca, milho pipoca, pipoca yoki… e volta com os produtos de cada termo, intercalados. */
+export async function complete(q, kind, fetcher) {
+  q = String(q || "").trim().slice(0, 60); if (q.length < 3) return [];
+  const [store, base] = SMART[kind === "farmacia" ? 1 : 0], flat = (s) => words(s).join(" "), Q = flat(q); let terms = [];
+  try { const r = await fetcher(base + "/_v/api/intelligent-search/autocomplete_suggestions/?locale=pt-BR&query=" + encodeURIComponent(q), { signal: AbortSignal.timeout(4000), headers: { "User-Agent": UA, Accept: "application/json" } });
+    if (r.ok) { const j = await r.json(); terms = (Array.isArray(j?.searches) ? j.searches : []).map((x) => String(x.term || "")).filter(Boolean); } } catch { /* segue com o que foi digitado */ }
+  const head = terms.filter((x) => flat(x).startsWith(Q)), rest = terms.filter((x) => !flat(x).startsWith(Q) && flat(x).split(" ").some((w) => w.startsWith(Q.split(" ")[0])));
+  const use = [...new Set([...head.slice(0, 1), ...rest.slice(0, 1), ...head.slice(1, 3)])].slice(0, 4); if (!use.length) use.push(q);
+  const got = await Promise.all(use.map(async (x) => { let l = []; try { l = await smart(x, store, base, fetcher); } catch { /* segue */ } if (!l.length) { try { l = (await vtex(x, base, fetcher)).map((p) => ({ name: p.name, brand: p.brand, img: p.img, price: p.price, ean: p.ean, store })); } catch { /* segue */ } } return l.filter((p) => p.price); }));
+  const out = [], seen = new Set(); for (let i = 0; i < 16; i++) for (const l of got) { const p = l[i], k = p && (p.ean || p.name); if (!p || seen.has(k)) continue; seen.add(k); out.push(p); }
+  return out.slice(0, 30);
+}
 /** Loja que só mostra a página depois de uma verificação (Mercado Livre, por exemplo): não insiste nem contorna, só avisa. */
 export function wall(f) { return /account-verification|captcha|\/challenge|\/(login|signin)([/?]|$)/i.test(f.url) || (/<title[^>]*>\s*(just a moment|access denied|robot check|attention required|pardon our interruption)/i.test(f.body) && !/ld\+json/i.test(f.body)); }
 
@@ -139,6 +151,7 @@ export function createHandler(env, fetcher, resolve) {
     if (!ok) return send(403, { error: "dona" });
     let b = {}; try { b = await req.json(); } catch { /* sem corpo */ }
     if (b.action === "link") { try { const f = await open(String(b.url || "").slice(0, 800), fetcher, resolve); if (wall(f)) return send(200, { error: "bloqueio" }); return send(200, readProduct(f.body, f.url)); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "endereco" : "abrir" }); } }
+    if (b.action === "completa") return send(200, { l: await complete(b.q, b.kind, fetcher) });
     if (b.action === "opcoes") {
       const qs = [...new Set((Array.isArray(b.q) ? b.q : [b.q]).map((s) => String(s || "").trim()).filter(Boolean))].slice(0, 12), out = {}; let i = 0;
       await Promise.all(Array.from({ length: 4 }, async () => { while (i < qs.length) { const q = qs[i++]; try { out[q] = await options(q, fetcher); } catch { out[q] = null; } } }));

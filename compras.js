@@ -40,10 +40,11 @@ function parse(t){t=t.trim().replace(/\s+/g,' ');let qty=1,unit='un',price=null,
  if((m=t.match(/^(\d+(?:[.,]\d+)?)\s*(kg|g|l|ml|un|und|unid|pct|cx|dz|latas?|garrafas?)?\s+(.+)$/i))){qty=num(m[1])||1;unit=(m[2]||'un').toLowerCase().replace(/^und?$|^unid$/,'un').replace(/s$/,'');t=m[3]}
  else if((m=t.match(/^(.+?)\s*x\s*(\d+)$/i))){t=m[1];qty=+m[2]}
  return{name:t.charAt(0).toUpperCase()+t.slice(1),qty,unit,price}}
-function add(txt,ex){const p=parse(txt);if(ex){if(ex.qty)p.qty=ex.qty;if(ex.unit&&ex.unit!=='un')p.unit=ex.unit;if(ex.price!=null)p.price=ex.price}if(!p.name)return;const L=cur(),k=normTxt(p.name),old=memo()[k],same0=rows(L.id).find(r=>normTxt(r.name)===k&&!r.done);
+function add(txt,ex){const pd=ex&&ex.prod,p=pd?{name:txt,qty:1,unit:'un',price:null}:parse(txt);if(ex){if(ex.qty)p.qty=ex.qty;if(ex.unit&&ex.unit!=='un')p.unit=ex.unit;if(ex.price!=null)p.price=ex.price}if(!p.name)return;const L=cur(),k=normTxt(p.name),old=memo()[k],same0=rows(L.id).find(r=>normTxt(r.name)===k&&!r.done);
  if(same0){same0.qty=(same0.qty||1)+(p.qty||1);if(p.price!=null)same0.price=p.price;touch(same0);save();paint();toast(p.name+': agora '+qtyTxt(same0));return}
  const r=touch({id:uid(),list:L.id,name:p.name,qty:p.qty,unit:p.unit!=='un'?p.unit:(old&&old.unit)||'un',price:p.price!=null?p.price:old&&old.price!=null?old.price:null,cat:old&&old.cat&&old.cat!=='out'?old.cat:guessCat(p.name),img:old&&!old.link&&old.img||'',picked:!!(old&&old.picked&&!old.link),done:false,createdAt:NOW()});
- S.shop.push(r);save();paint();Loja.want(r.id)}
+ if(pd){const g=guessCat(p.name);Object.assign(r,{img:pd.img||r.img,picked:!!pd.img,iv:2,noImg:false,info:{brand:pd.brand||'',desc:pd.name},est:pd.price?{v:pd.price,store:'web',of:pd.name,at:NOW()}:null});if(r.cat==='out'&&g!=='out')r.cat=g}
+ S.shop.push(r);save();paint();if(!pd)Loja.want(r.id)}
 /* ---------- confere se um produto da internet é mesmo o que ela escreveu ----------
    Precisa ter todas as palavras (aceita um errinho de digitação), começar pelo mesmo tipo de produto
    ("pipoca sabor leite ninho" não é leite ninho), e não ser versão diferente da pedida (zero, kit, condensado…). */
@@ -141,8 +142,19 @@ const Loja=(()=>{const K='ld-shop-op1';let M={};try{M=JSON.parse(localStorage.ge
   names.forEach(n=>{if(key(n).length<3)M[key(n)]={at:Date.now(),l:[]};if(apply(n))ch=true});
   rs.forEach(r=>{if(!r.img&&!r.noImg&&!r.link&&M[key(r.name)])Img.want(r.id)})}
   finally{busy=false;if(ch){save();soft()}if(want.size&&Date.now()>=off)setTimeout(go,300)}}
- return{want:id=>{want.add(id);clearTimeout(t);t=setTimeout(go,150)},link:url=>call({action:'link',url}).catch(()=>({error:'rede'})),has:n=>fresh(M[key(n)]),
+ return{call,want:id=>{want.add(id);clearTimeout(t);t=setTimeout(go,150)},link:url=>call({action:'link',url}).catch(()=>({error:'rede'})),has:n=>fresh(M[key(n)]),
   options:async n=>{if(key(n).length<3)return[];if(!fresh(M[key(n)])){const j=await ask([n]).catch(()=>({error:'rede'}));if(j&&j.error)return null}return Bate.rank(n,(M[key(n)]||{}).l).filter(x=>x[0]>0).map(x=>Object.assign({ok:x[0]>=Bate.ok},x[1]))}}})();
+/* completa enquanto ela digita: "pip" → "Pipoca Microondas Yoki 100g…", com foto e valor aproximado */
+{const NO={roupas:1,moveis:1,eletro:1,papelaria:1},R={},kind=()=>{const t=cur().type;return t==='farmacia'?'farmacia':''},kk=q=>kind()+'|'+normTxt(q).trim(),W=q=>normTxt(q).trim().split(/\s+/).filter(Boolean);
+ const hit=(p,w)=>{const n=normTxt(p.name+' '+(p.brand||'')).replace(/[^a-z0-9 ]+/g,' ').split(/\s+/);return w.every(x=>n.some(y=>y.startsWith(x)))};
+ const tidy=n=>n.replace(/\s+/g,' ').replace(/\b(TP|PET|UN|PCT|Pet)\b\.?/g,'').replace(/\s+/g,' ').trim();
+ SUG.shdl={can:q=>{const w=W(q);return !NO[cur().type]&&w.join('').length>2&&!isUrl(q)&&!urlIn(q)&&!!(window.CloudAPI&&CloudAPI.client&&CloudAPI.client())},done:q=>!!R[kk(q)],
+  now(q){if(NO[cur().type])return[];const w=W(q);if(!w.length)return[];let l=R[kk(q)];
+   /* enquanto a resposta nova não chega, filtra a da palavra mais curta que já veio */
+   if(!l)for(let k=kk(q);k.length>kind().length+3&&!l;k=k.slice(0,-1))l=R[k];if(!l)return[];
+   const skip=new Set(rows(cur().id).filter(r=>!r.done).map(r=>normTxt(r.name))),by={},a=[],b=[];l.filter(p=>hit(p,w)&&!skip.has(normTxt(tidy(p.name)))).forEach(p=>{const m=normTxt(p.brand||p.name);by[m]=(by[m]||0)+1;(by[m]>2?b:a).push(p)});
+   return a.concat(b).slice(0,10).map(p=>({v:tidy(p.name),img:p.img,x:p.price?about(p.price):'',d:p}))},
+  async ask(q){const k=kk(q),j=await Loja.call({action:'completa',q:q.trim(),kind:kind()});if(j&&Array.isArray(j.l)){R[k]=j.l;const ks=Object.keys(R);if(ks.length>80)delete R[ks[0]]}}}}
 /* escolher a foto: as opções das lojas, a mais parecida primeiro */
 function picker(id){const r=byId(id);if(!r)return;let L=[];
  dialog({title:'Foto do produto',body:'<div class="row shpq2"><input id="pkq" value="'+esc(r.name)+'" enterkeyhint="search" aria-label="Procurar produto"><button class="btn" id="pkb">'+icon('search')+'Buscar</button></div><div id="pkr" class="shgrid"></div><div class="row shimg"><button class="btn ghost sm" data-a="shp-img-up" data-id="'+esc(r.id)+'">'+icon('camera')+'Usar minha foto</button>'+(r.img?'<button class="btn ghost sm" data-a="shp-img-off" data-id="'+esc(r.id)+'">'+icon('x')+'Sem imagem</button>':'')+'</div>',
@@ -195,7 +207,7 @@ function addNow(){const i=$('#shq');if(!i||!i.value.trim()){if(i)i.focus();retur
 AFTER.compras=m=>{const i=m.querySelector('#shq');if(!i)return;i.onkeydown=e=>{if(e.key==='Enter'&&i.value.trim()){e.preventDefault();addNow()}};i.onpaste=()=>setTimeout(()=>{if(urlIn(i.value))addNow()},30);i.onblur=()=>{if(fl.dirty&&![...document.querySelectorAll('.shadd input')].some(x=>x.value)){fl.dirty=0;setTimeout(soft,200)}};
  const p=m.querySelector('#shqp'),qq=m.querySelector('#shqq');p.onkeydown=qq.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addNow()}};
  /* ao escolher algo que já comprou, preenche o último preço e a unidade */
- i.addEventListener('sugpick',()=>{const o=memo()[normTxt(i.value)];if(o&&o.unit&&!qq.value)m.querySelector('#shqu').value=o.unit;addNow()});
+ i.addEventListener('sugpick',e=>{const w=e.detail&&e.detail.d;if(w){const q=num(qq.value),un=$('#shqu').value,pr=num(p.value);i.value='';fl.focus=1;add(e.detail.v,{qty:q,unit:un,price:pr,prod:w});return}const o=memo()[normTxt(i.value)];if(o&&o.unit&&!qq.value)m.querySelector('#shqu').value=o.unit;addNow()});
  i.onchange=()=>{const o=memo()[normTxt(i.value)];if(o){if(o.price!=null&&!p.value)p.value=String(o.price.toFixed(2)).replace('.',',');if(o.unit)m.querySelector('#shqu').value=o.unit}};
  {const o=m.querySelector('.shls .on');if(o)o.parentNode.scrollLeft=Math.max(0,o.offsetLeft-o.parentNode.offsetLeft-40)}setTimeout(mend,300);rows(cur().id).forEach(r=>{if(r.link)return;if(!r.done&&(r.iv!==2||!Loja.has(r.name)))Loja.want(r.id);});if(fl.focus){fl.focus=0;setTimeout(()=>i.focus(),60)}};
 function paint(){const m=$('#main'),f=document.activeElement&&document.activeElement.id==='shq';if(f)fl.focus=1;render()}
