@@ -129,8 +129,8 @@ A['sgrp-menu']=(el,e,d)=>{const s=S.settings.side||{},c=(s.gv||{})[d.id],set=v=>
 function group(key,label,body,add,def){const open=OPEN.get('s:'+key,def!==false);return '<div class="sgroup"><div class="shead"><button data-a="side-flip" data-k="s:'+key+'" data-d="'+(def!==false?1:'')+'" aria-expanded="'+open+'">'+esc(label)+'</button>'+(add||'')+'</div>'+(open?'<div class="gbox sv-'+grpView('g:'+key)+'">'+body+'</div>':'')+'</div>'}
 /* ---------- barra lateral do jeito da pessoa ---------- */
 /* settings.side = {view, tree, hide}. Em tree cada nó é uma tela ('livros'), uma página ('p:id'), uma base ('b:id'), um grupo fixo ('g:pag') ou uma pasta {id,name,view,items} */
-const SVIEW=[['lista','Lista','list'],['quadros','Quadrados','board'],['blocos','Retângulos','panel']],SGRP={'g:fav':'Favoritas','g:pag':'Páginas','g:bas':'Bases'},SVIEWS=()=>Object.keys(NICON).filter(v=>v!=='notas');
-const sideDef=()=>['inicio','caixa','calendario','tarefas','foco','temas','noticias','email','livros','filmes','financas','cofre','revisoes','g:fav','g:pag','g:bas',{id:'mais',name:'Mais',items:['quadros','grafo','lixeira','config']}];
+const SVIEW=[['lista','Lista','list'],['quadros','Quadrados','board'],['blocos','Retângulos','panel']],SGRP={'g:fav':'Favoritas','g:pag':'Páginas','g:bas':'Bases'},SVIEWS=()=>Object.keys(NICON);
+const sideDef=()=>['inicio','caixa','calendario','tarefas','notas','foco','temas','noticias','email','livros','filmes','financas','cofre','revisoes','g:fav','g:pag','g:bas',{id:'mais',name:'Mais',items:['quadros','grafo','lixeira','config']}];
 function sideOk(k){if(typeof k!=='string')return false;if(k.startsWith('p:')){const x=itemById(k.slice(2));return !!x&&!isDeleted(x)}if(k.startsWith('b:'))return !!baseById(k.slice(2));return !!SGRP[k]||SVIEWS().includes(k)}
 function sideTree(){const s=S.settings.side||{},seen=new Set(),one=k=>sideOk(k)&&!seen.has(k)&&!!seen.add(k),t=(Array.isArray(s.tree)?s.tree:sideDef()).map(n=>n&&n.id?Object.assign({},n,{items:(n.items||[]).filter(k=>!SGRP[k]&&one(k))}):one(n)?n:null).filter(Boolean);
  /* tela nova do app entra sozinha, antes dos grupos */
