@@ -56,7 +56,7 @@ export function parse(s, url) {
     const href = (link(x) ? abs(link(x), url) : "") || (/^https?:/i.test(gid) ? abs(gid, url) : ""), md = (x.match(/<(?:media:content|media:thumbnail|enclosure|itunes:image)\b[^>]*>/gi) || []).find((t) => !/^(audio|video)/i.test(attr(t, "type")) && attr(t, "medium") !== "video" && (attr(t, "url") || attr(t, "href")));
     const im = (cdata(html) + cdata(sum)).match(/<img\b[^>]*>/gi) || [], pic = md ? attr(md, "url") || attr(md, "href") : (im.map((t) => attr(t, "src") || attr(t, "data-src")).find((u) => u && !/^data:|pixel|feedburner|\/1x1|gravatar|emoji/i.test(u)) || "");
     const d = Date.parse(text(tag(x, "pubDate") || tag(x, "published") || tag(x, "dc:date") || tag(x, "updated")));
-    return { id: (gid || href).slice(0, 300), title: text(tag(x, "title")).slice(0, 240), link: href, date: Number.isFinite(d) ? Math.min(d, Date.now()) : null, img: (pic ? abs(pic, url) : "").replace(/^http:/, "https:"), text: text(sum).slice(0, 280), by: text(tag(x, "dc:creator") || tag(tag(x, "author"), "name")).slice(0, 80) };
+    return { id: (gid || href).slice(0, 300), title: text(tag(x, "title")).slice(0, 240), link: href, date: Number.isFinite(d) ? Math.min(d, Date.now()) : null, img: (pic ? abs(pic, url) : "").replace(/^http:/, "https:"), text: text(sum).slice(0, 280), by: text(tag(x, "source") || tag(x, "dc:creator") || tag(tag(x, "author"), "name")).slice(0, 80), from: attr((x.match(/<source\b[^>]*>/i) || [""])[0], "url").replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 80) };
   }).filter((i) => i.link && i.title).map((i) => {
     // No Google Notícias o título traz " - Veículo" no fim e o resumo só repete o título.
     if (!/^https:\/\/news\.google\.com\//.test(url)) return i;

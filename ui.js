@@ -209,6 +209,20 @@ A['refresh-all']=async()=>{if(UI.sync)return;if(navigator.onLine===false){toast(
  if(document.activeElement&&document.activeElement.isContentEditable)document.activeElement.blur();const spin=v=>{UI.sync=v;const b=$('#rfb');if(b)b.classList.toggle('spin',v)};spin(true);
  const t0=Date.now();let r=null;try{r=window.CloudAPI&&CloudAPI.refreshAll?await CloudAPI.refreshAll():null}catch(e){r={ok:false}}
  await new Promise(k=>setTimeout(k,Math.max(0,700-(Date.now()-t0))));spin(false);if(!busy())render();toast(r&&r.ok?'Tudo atualizado':r&&r.guest?'Entre na sua conta para buscar o que está na nuvem':'Não consegui atualizar agora. Tente de novo em instantes.')};
+/* puxar para baixo atualiza: com a tela no topo, arrasta e solta. Faz o mesmo que o botão de atualizar (nuvem, Google, finanças e versão nova)
+   e ainda busca de novo o que a tela mostra (notícias ou e-mails). Não começa com teclado, janela ou menu aberto, nem onde o dedo já move outra coisa. */
+{const LIM=72;let el=null,y0=0,x0=0,d=0,on=false,live=false;const m=$('#main');
+ const box=()=>{if(!el||!el.isConnected){el=document.createElement('div');el.id='ptr';el.setAttribute('aria-hidden','true');el.innerHTML='<i>'+icon('refresh')+'</i>';$('#shell').append(el)}return el},
+  put1=v=>{const e=box();e.style.transform='translate(-50%,'+(v-46)+'px)';e.style.opacity=Math.min(1,v/34);e.firstChild.style.transform='rotate('+v*3.4+'deg)';e.classList.toggle('ok',v>=LIM)},
+  hide=()=>{if(!el)return;el.classList.remove('go','ok','mv');el.style.transform='translate(-50%,-46px)';el.style.opacity=0},
+  can=t=>{if(live||UI.sync||m.scrollTop>0||busy()||!$('#menu').hidden||document.querySelector('#modal-root .ov:not(.bye),.anxv')||document.body.classList.contains('side-open')||['quadro','grafo'].includes(UI.view)||t.closest('#fscene,canvas,input[type=range]'))return false;for(let n=t;n&&n!==m;n=n.parentElement)if(n.scrollTop>0)return false;return true};
+ const mv=e=>{const p=e.touches[0];if(e.touches.length>1||document.body.classList.contains('dragging'))return off(),hide();const dy=p.clientY-y0,dx=p.clientX-x0;
+   if(!on){if(Math.abs(dy)<8&&Math.abs(dx)<8)return;if(dy<=0||dy<Math.abs(dx)*1.4||m.scrollTop>0)return off();on=true;y0=p.clientY;box().classList.add('mv')}
+   if(e.cancelable)e.preventDefault();const was=d>=LIM,y=Math.max(0,p.clientY-y0);d=Math.min(104,y*.55);put1(d);if(!was&&d>=LIM&&navigator.vibrate)navigator.vibrate(8)},
+  up=async e=>{const go1=on&&d>=LIM&&e.type!=='touchcancel';if(on)UI.eat=Date.now();off();if(!go1)return hide();live=true;const b=box();b.classList.remove('mv');b.classList.add('go');b.style.transform='translate(-50%,16px)';b.style.opacity=1;b.firstChild.style.transform='';
+   try{if(UI.view==='inicio'&&typeof News!=='undefined')News.data.at=0;const x=document.querySelector('#main [data-a=news-refresh],#main [data-a=mail-refresh]');await Promise.all([A['refresh-all'](),x&&navigator.onLine!==false?A[x.dataset.a](x,e,x.dataset):null])}catch(q){}live=false;hide()},
+  off=()=>{on=false;d=0;document.removeEventListener('touchmove',mv);document.removeEventListener('touchend',up);document.removeEventListener('touchcancel',up)};
+ m.addEventListener('touchstart',e=>{off();if(e.touches.length!==1||!can(e.target))return;y0=e.touches[0].clientY;x0=e.touches[0].clientX;document.addEventListener('touchmove',mv,{passive:false});document.addEventListener('touchend',up);document.addEventListener('touchcancel',up)},{passive:true})}
 /* página limpa: só capa e texto; as opções (ícone, propriedade, revisão, tarefa, trocar capa, compartilhar, favoritar) aparecem quando ela toca no botão de ajustes */
 let pgOpen=false,pgLast=null;
 const pside=()=>UI.view==='pagina'&&(isMob()?!!UI.psm:!!S.settings.pageSide);
