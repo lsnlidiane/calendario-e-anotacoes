@@ -34,7 +34,7 @@ function load(){ym=todayStr().slice(0,7);owner=currentOwnerId;casaAt=0;try{casa=
 /* ao entrar: junta o que mudou e busca nos bancos, sem precisar tocar em nada */
 function auto(){if(owner)setTimeout(async()=>{await sync();if(!guest()&&(!P.at||Date.now()-new Date(P.at)>3*36e5))setTimeout(()=>banks(true),2500)},600)}
 window.addEventListener('cloud-ready',()=>auto());
-function store(){try{localStorage.setItem(key(),JSON.stringify(R));localStorage.setItem(dkey(),JSON.stringify([...dirty]))}catch(e){toast('Este aparelho está sem espaço para salvar as finanças.')}}
+function store(){try{LDguarda(key(),JSON.stringify(R));LDguarda(dkey(),JSON.stringify([...dirty]))}catch(e){toast('Este aparelho está sem espaço para salvar as finanças.')}}
 function put(l){[].concat(l).forEach(r=>{r.updatedAt=NOW();const i=R.findIndex(x=>x.id===r.id);if(i<0&&casa&&casa.active&&r.kind==='tx'&&!r.fromBank&&!r.who)r.who=myName();if(i<0)R.push(r);else R[i]=r;dirty.add(r.id)});store();clearTimeout(put.t);put.t=setTimeout(sync,900)}
 function drop(ids){const n=NOW();put(ids.map(by).filter(Boolean).map(r=>Object.assign(r,{deletedAt:n})))}
 function merge(l){let c=false;(l||[]).forEach(r=>{if(!r||!r.id)return;const i=R.findIndex(x=>x.id===r.id);if(i<0){R.push(r);c=true}else if(String(r.updatedAt)>String(R[i].updatedAt)){R[i]=r;c=true}else return;if(!r._srv)dirty.add(r.id);delete r._srv});if(c){store();if(window.Cofre&&l.some(r=>r&&r.kind==='vault'))Cofre.changed();if(!busy()&&['financas','inicio','calendario'].includes(UI.view))render()}return c}

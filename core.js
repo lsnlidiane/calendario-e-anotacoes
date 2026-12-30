@@ -333,10 +333,18 @@ function emitStateChanged(source){try{const json=JSON.stringify(S);
  window.dispatchEvent(new CustomEvent('app-state-changed',{detail:{state:JSON.parse(json),source:source||'local',ownerId:currentOwnerId}}))}catch(e){}}
 /* Gravação: as edições mudam S na hora; a cópia no aparelho é agrupada
    enquanto se digita e sempre gravada ao sair, trocar de aba ou de conta. */
-let saveTimer=null,saveDirty=false;
+let saveTimer=null,saveDirty=false,semEspaco=0;
+/* O navegador dá uns 5 MB por site. Se encher, solta o que é só cópia e pode ser buscado de novo
+   (notícias, capas, preços, tempo) e grava outra vez. Nunca mexe no que ela escreveu. */
+function LDguarda(k,v){try{localStorage.setItem(k,v);return}catch(e){
+  const l=Object.keys(localStorage).filter(x=>/^(ld-noticias:|ld-pubr|ld-lv-|ld-shop-img|ld-shop-op|ld-tempo$|lidesigner-livros-|lidesigner-rel:|lidesigner-alta)/.test(x)&&x!==k);
+  for(const x of l){localStorage.removeItem(x);try{localStorage.setItem(k,v);return}catch(z){}}
+  throw e}}
+window.LDguarda=LDguarda;
 function writeLocal(){saveDirty=false;
- try{localStorage.setItem(storageKey(currentOwnerId),JSON.stringify(S))}
- catch(e){toast('Este aparelho está sem espaço para salvar. Exporte um backup em Configurações.')}}
+ try{LDguarda(storageKey(currentOwnerId),JSON.stringify(S));semEspaco=0}
+ catch(e){if(Date.now()-semEspaco<18e5)return;semEspaco=Date.now();
+  toast(currentOwnerId?'A memória deste aparelho encheu. O que você faz continua indo para a sua conta quando há internet.':'Este aparelho está sem espaço para salvar. Exporte um backup em Configurações.')}}
 function flushSave(source){clearTimeout(saveTimer);saveTimer=null;if(!saveDirty)return;writeLocal();emitStateChanged(typeof source==='string'?source:'local')}
 function save(){registerTombstones();saveDirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(flushSave,220)}
 function saveSoon(){saveDirty=true;clearTimeout(saveTimer);saveTimer=setTimeout(flushSave,700)}
@@ -357,7 +365,7 @@ window.AppState={
   const next=ownerId?String(ownerId):null;
   if(next===currentOwnerId)return false;
   flushSave();
-  try{localStorage.setItem(storageKey(currentOwnerId),JSON.stringify(S))}catch(e){}
+  try{LDguarda(storageKey(currentOwnerId),JSON.stringify(S))}catch(e){}
   currentOwnerId=next;
   S=loadStateFor(next);applyTombstones();
   if(typeof onOwnerChanged==='function')onOwnerChanged();

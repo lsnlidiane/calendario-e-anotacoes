@@ -255,7 +255,7 @@
     if (existing && (existing.hash || stateHash(existing.state)) === hash) return existing;
     pendingSeq = Math.max(pendingSeq + 1, Date.now());
     var rec = { ownerId: String(ownerId), seq: pendingSeq, savedAt: Date.now(), hash: hash, state: clone(snapshot) };
-    try { localStorage.setItem(pendingKey(ownerId), JSON.stringify(rec)); } catch (e) { syncLog('fila local não gravou', classifySyncError(e)); }
+    try { (window.LDguarda || localStorage.setItem.bind(localStorage))(pendingKey(ownerId), JSON.stringify(rec)); } catch (e) { syncLog('fila local não gravou', classifySyncError(e)); }
     return rec;
   }
   function clearPendingIf(ownerId, seq) {
@@ -318,8 +318,13 @@
              (i.operation === 'delete' && i.title && row.title && i.title === row.title));
         });
         if (inOutbox) return true;
-        if (!rowMatchesServerRow(row, serverRows)) return false; /* ausente: limpa */
-        row._googleDeleteConfirmedAt = Date.now();
+        /* Apagado há pouco: o servidor pode ainda não ter visto. Fica pendente. */
+        if (!rowMatchesServerRow(row, serverRows)) return Date.now() - Date.parse(row.deletedAt) < 15 * 60000;
+        /* Só vale como apagado no Google se o servidor confirmou ESTA linha. Não estar na
+           fila não prova nada: pode ter sido apagada enquanto a sincronização corria. */
+        var sv = serverRows.filter(function (r) { return r.googleId === row.googleId && isDeleteConfirmed(r); })[0];
+        if (!sv) return true;
+        row._googleDeleteConfirmedAt = sv._googleDeleteConfirmedAt;
         row._googleUpload = 'deleted';
         changed = true;
         return true;
@@ -1116,12 +1121,12 @@
     if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(function (reg) { if (reg && reg.update) return reg.update(); }).catch(function () {});
     if (!activeOwnerId) return Promise.resolve({ ok: false, guest: true });
     return limit(initSupabase().then(function () {
-      if (!sb || !user) { recheckSession(); return { ok: false }; }
+      if (!sb || !user) { recheckSession(); return { ok: false, erro: true }; }
       var ownerId = String(user.id);
       return safePush(true).then(function () {
         return queryWithTimeout(sb.from('settings').select('state_revision').eq('owner_id', ownerId).maybeSingle(), 15000, 'conferir servidor');
       }).then(function (r) {
-        if (!r || r.error) return { ok: false };
+        if (!r || r.error) return { ok: false, erro: true };
         return pullState().then(function () {
           var google = serverSync.connected || googleToken || googleWasConnected() ? googleSync({ silent: true, force: true }).catch(function () {}) : null;
           var fin = window.Fin && window.Fin.sync ? Promise.resolve(window.Fin.sync()).catch(function () {}) : null;
@@ -1670,6 +1675,22 @@
     });
     return merged;
   }
+  /* Exclusões feitas durante a sincronização: pede outra rodada logo em seguida (até 3 por item). */
+  var lateTries = {}, lateTimer = null;
+  function retryLateDeletes(ownerId) {
+    var st = state(), late = false;
+    if (!st || !serverSync.connected || lateTimer) return;
+    [['tasks', 'task'], ['events', 'event']].forEach(function (p) {
+      (st[p[0]] || []).forEach(function (r) {
+        if (!r.deletedAt || !r.googleId || isDeleteConfirmed(r)) return;
+        if ((serverSync.pendingItems || []).some(function (i) { return i.googleId === r.googleId; })) return;
+        lateTries[r.googleId] = (lateTries[r.googleId] || 0) + 1;
+        if (lateTries[r.googleId] <= 3) late = true;
+      });
+    });
+    if (late) lateTimer = setTimeout(function () { lateTimer = null;
+      if (isCurrentOwner(ownerId)) safePush(true).catch(function () {}).then(function () { return googleSync({ silent: true, auto: true }); }).catch(function () {}); }, 2500);
+  }
   function applyServerResult(result, localAtStart) {
     var ownerId = activeOwnerId;
     serverSync.available = true;
@@ -1722,6 +1743,7 @@
       }
     }
     if (!result.appState) confirmCompletedLocally(serverSync.completedItems, ownerId);
+    retryLateDeletes(ownerId);
     if (serverSync.connected) markGoogleSingleLoginOk();
     if (hasPendingLocal(ownerId)) setSyncIndicator('syncing', 'Salvando…');
     else setSyncIndicator(serverSync.pending ? 'pending' : 'ok',
@@ -2820,7 +2842,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261229-barra'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261230-conserto'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

@@ -124,13 +124,17 @@ function stripStaleSyncMeta(state) {
   }
   return state;
 }
-// Tombstone sem item correspondente no outbox não-done: exclusão já done
-// ou item já gone no Google. Confirma em vez de gerar desired eterno.
-function reconcileFinalDeletes(state, pendingItems, now) {
+// Tombstone que ENTROU nesta rodada (seen) e já não está no outbox não-done:
+// exclusão done ou item já gone no Google. Confirma em vez de gerar desired
+// eterno. O que foi apagado enquanto a rodada corria não estava em `seen`:
+// nunca foi pedido ao Google, fica pendente e sai na próxima. Antes era dado
+// por apagado sem ter ido (apagar vários eventos seguidos só tirava o primeiro).
+function reconcileFinalDeletes(state, pendingItems, now, seen) {
   let changed = false;
   for (const [key, kind] of [["tasks", "task"], ["events", "event"]]) {
     for (const row of state[key] || []) {
       if (!row.deletedAt || !row.googleId || isDeleteConfirmed(row)) continue;
+      if (!seen || !seen.has(kind + ":" + row.googleId)) continue;
       const inOutbox = (pendingItems || []).some((i) => i.kind === kind &&
         ((i.localId && String(i.localId) === String(row.id)) ||
          (i.googleId && i.googleId === row.googleId) ||
@@ -1571,8 +1575,11 @@ async function syncOwner(ctx, ownerId, opts) {
     const completedBefore = await completedOutboxItems(ctx, ownerId)
       .catch(() => []);
     applyCompletedToState(state, completedBefore);
+    const desiredNow = desiredOutbox(state);
+    const seenDeletes = new Set(desiredNow.filter((d) => d.operation === "delete")
+      .map((d) => d.kind + ":" + d.google_id));
     const enqueueFailures = await enqueueDesired(ctx, ownerId,
-      desiredOutbox(state), !!opts.force);
+      desiredNow, !!opts.force);
     const processed = await processOutbox(ctx, ownerId, accessToken, refresh, pulled, state);
     const failures = pulled.failures.concat(enqueueFailures || [],
       processed.failures);
@@ -1605,7 +1612,7 @@ async function syncOwner(ctx, ownerId, opts) {
       // pode ter ficado pending mesmo com a fila done).
       applyCompletedToState(finalState, completedItems);
       if (!enqueueFailures.length) {
-        reconcileFinalDeletes(finalState, rawPendingItems, ctx.now());
+        reconcileFinalDeletes(finalState, rawPendingItems, ctx.now(), seenDeletes);
       }
       stripStaleSyncMeta(finalState);
       // Sem mudança real de conteúdo NÃO grava settings: era o motor do
@@ -1617,7 +1624,7 @@ async function syncOwner(ctx, ownerId, opts) {
         finalState = stripStaleSyncMeta(clone(latest.appState || {}));
         applyCompletedToState(finalState, completedItems);
         if (!enqueueFailures.length) {
-          reconcileFinalDeletes(finalState, rawPendingItems, ctx.now());
+          reconcileFinalDeletes(finalState, rawPendingItems, ctx.now(), seenDeletes);
         }
         written = true;
         finalRevision = latest.revision;
@@ -1650,7 +1657,11 @@ async function syncOwner(ctx, ownerId, opts) {
       ? Number(syncState.consecutive_failures || 0) + 1 : 0;
     // Teto de 1h também aqui: um pending órfão com prazo absurdo não pode
     // empurrar a próxima sincronização do cron para um futuro distante.
-    const nextAttempt = nextPending && nextPending > ctx.now()
+    // Apagado durante a rodada: a próxima sai já, sem esperar o intervalo.
+    const lateDeletes = desiredFinal.some((d) => d.operation === "delete" &&
+      !seenDeletes.has(d.kind + ":" + d.google_id));
+    const nextAttempt = lateDeletes && !hasFailures ? ctx.now()
+      : nextPending && nextPending > ctx.now()
       ? Math.min(nextPending, ctx.now() + MAX_BACKOFF_MS)
       : ctx.now() + (hasFailures
           ? backoffMs(failuresCount, 0, ctx.backoffBaseMs)
