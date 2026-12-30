@@ -238,8 +238,15 @@ function renderTop(){const it=UI.view==='pagina'?itemById(UI.pageId):null,closed
   (it&&!isDeleted(it)?'<span class="pgx"><span class="mut small desk" style="padding:0 8px;white-space:nowrap">Editada '+esc(fmtDate(it.updatedAt))+'</span>'+ib('share','share','Compartilhar','data-id="'+esc(it.id)+'"')+'<button class="ib star'+(it.pinned?' on':'')+'" data-a="pin" data-id="'+esc(it.id)+'" aria-label="Favoritar" title="Favoritar">'+icon('star')+'</button></span><button class="ib pgo'+(pgOpen?' on':'')+'" data-a="pg-opts" aria-pressed="'+pgOpen+'" aria-label="'+(pgOpen?'Esconder as opções da página':'Mostrar as opções da página')+'" title="'+(pgOpen?'Esconder as opções':'Opções da página')+'">'+icon('sliders')+'</button><button class="ib pgsd'+(pside()?' on':'')+'" data-a="pg-side" aria-pressed="'+pside()+'" aria-label="Painel de detalhes" title="Detalhes: propriedades e ligações">'+icon('panel')+'</button>':UI.view==='inicio'?ib('home-edit','sliders','Personalizar o início'):'')+
   '');
  if(window.CloudAPI&&CloudAPI.mountBtn)CloudAPI.mountBtn();
- const b=(v,l,ic)=>'<button class="'+(UI.view===v?'on':'')+'" data-a="nav" data-v="'+v+'">'+icon(ic||NICON[v])+l+'</button>';
- put('#bottomnav',b('inicio','Início')+b('calendario','Agenda')+'<button class="plus" data-a="create" aria-label="Criar">'+icon('plus')+'</button>'+b('tarefas','Planner')+b('financas','Finanças'))}
+ put('#bottomnav',barra().map(v=>v==='criar'?'<button class="plus" data-a="create" aria-label="Criar">'+icon('plus')+'</button>':'<button class="'+(UI.view===v?'on':'')+'" data-a="nav" data-v="'+v+'">'+icon(NICON[v])+'<span>'+barNome(v)+'</span></button>').join(''))}
+/* barra de baixo do celular: cinco lugares que ela escolhe em Configurações (S.settings.barra) */
+const BARRA=['inicio','calendario','criar','tarefas','financas'],barNome=v=>({criar:'Criar',calendario:'Agenda',caixa:'Entrada',filmes:'Filmes',grafo:'Mapa',config:'Ajustes'})[v]||TITLES[v],
+ barra=()=>{const l=Array.isArray(S.settings.barra)?S.settings.barra:[],ok=l.length===5&&new Set(l).size===5&&l.every(v=>v==='criar'||NICON[v]);return ok?l:BARRA},
+ setBarra=l=>{S.settings.barra=l;S.settings.updatedAt=NOW();save();renderTop()};
+A['bar-edit']=()=>dialog({title:'Barra de baixo',body:'<p class="mut">Toque em um lugar para trocar o que aparece nele.</p><div class="barp" id="barp"></div><button type="button" class="btn ghost sm" id="barz">'+icon('undo')+'Voltar ao padrão</button>',
+ onOpen:o=>{const p=o.querySelector('#barp'),draw=()=>{p.innerHTML=barra().map((v,i)=>'<button type="button" data-i="'+i+'" aria-label="Lugar '+(i+1)+': '+barNome(v)+'. Tocar para trocar">'+icon(v==='criar'?'plus':NICON[v])+'<span>'+barNome(v)+'</span></button>').join('');o.querySelector('#barz').hidden=barra().join()===BARRA.join()};draw();
+  p.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i,cur=barra();openMenu(b,['criar',...SVIEWS()].map(v=>{const j=cur.indexOf(v);return{t:v==='criar'?'Criar':sideName(v),icon:v==='criar'?'plus':NICON[v],ck:j===i,sub:j>=0&&j!==i?'Já está na barra, os dois trocam de lugar':'',run:()=>{const l=barra().slice(),k=l.indexOf(v);if(k>=0)l[k]=l[i];l[i]=v;setBarra(l);draw()}}}))};
+  o.querySelector('#barz').onclick=()=>{setBarra(BARRA.slice());draw()}},foot:[{t:'Pronto',cls:'pri'}]});
 
 /* ---------- ações gerais ---------- */
 document.addEventListener('click',e=>{if(UI.eat&&Date.now()-UI.eat<90){UI.eat=0;e.preventDefault();e.stopPropagation();return}
