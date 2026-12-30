@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, finanças, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20261230-mapa2">
+<link rel="manifest" href="manifest.webmanifest?v=20261230-chave">
 <link rel="icon" type="image/png" sizes="64x64" href="brand/favicon-64.png">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="brand/apple-touch.png">
@@ -26,21 +26,27 @@
    publicação, junto com sw.js e cloud.js. */
 (function(){try{
  if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
- var had=!!navigator.serviceWorker.controller,guard=false;
- navigator.serviceWorker.addEventListener('controllerchange',function(){
-  var c=navigator.serviceWorker.controller;if(guard||!had||(c&&c.scriptURL.indexOf('v=20261230-mapa2')>0))return;
-  var last=0;try{last=+(sessionStorage.getItem('lidesigner-sw-reloaded-at')||0)}catch(e){}
-  if(Date.now()-last<30000)return;guard=true;
-  try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
-  location.reload();
- });
- navigator.serviceWorker.register('sw.js?v=20261230-mapa2',{updateViaCache:'none'})
+ var c0=navigator.serviceWorker.controller,had=!!c0,guard=false,V='v=20261230-chave',tem=function(c){return !!c&&c.scriptURL.indexOf(V)>0};
+ /* A mesma URL pode trazer conteúdo novo (o app ficou aberto e saiu versão). Só não recarrega
+    quando foi esta página, já nova, que trocou o ajudante antigo pelo dela. */
+ window.__swNovo=function(){
+  var c=navigator.serviceWorker.controller,antes=c0;if(c===c0)return;c0=c;if(guard||!had||(tem(c)&&!tem(antes)))return;guard=true;
+  (function vai(){
+   var a=document.activeElement,ocupada=document.visibilityState==='visible'&&((a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)))||document.querySelector('.ov:not(.bye)'));
+   var last=0;try{last=+(sessionStorage.getItem('lidesigner-sw-reloaded-at')||0)}catch(e){}
+   if(ocupada||Date.now()-last<30000)return setTimeout(vai,3000);
+   try{sessionStorage.setItem('lidesigner-sw-reloaded-at',String(Date.now()))}catch(e){}
+   location.reload();
+  })();
+ };
+ navigator.serviceWorker.addEventListener('controllerchange',window.__swNovo);
+ navigator.serviceWorker.register('sw.js?v=20261230-chave',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="app.css?v=20261230-mapa2">
+<link rel="stylesheet" href="app.css?v=20261230-chave">
 </head>
 <body>
 <div id="app">
@@ -51,29 +57,29 @@
 <div id="mscrim"></div><div id="menu" hidden></div>
 <div id="modal-root"></div><div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=20261230-mapa2"></script>
-<script src="core.js?v=20261230-mapa2"></script>
-<script src="ui.js?v=20261230-mapa2"></script>
-<script src="editor.js?v=20261230-mapa2"></script>
-<script src="views.js?v=20261230-mapa2"></script>
-<script src="anexos.js?v=20261230-mapa2"></script>
-<script src="liga.js?v=20261230-mapa2"></script>
-<script src="fin.js?v=20261230-mapa2"></script>
-<script src="cofre.js?v=20261230-mapa2"></script>
-<script src="news.js?v=20261230-mapa2"></script>
-<script src="email.js?v=20261230-mapa2"></script>
-<script src="drive.js?v=20261230-mapa2"></script>
-<script src="livros.js?v=20261230-mapa2"></script>
-<script src="filmes.js?v=20261230-mapa2"></script>
-<script src="compras.js?v=20261230-mapa2"></script>
-<script src="alimentacao.js?v=20261230-mapa2"></script>
-<script src="gratidao.js?v=20261230-mapa2"></script>
-<script src="indicar.js?v=20261230-mapa2"></script>
-<script src="lugares.js?v=20261230-mapa2"></script>
-<script src="mapa.js?v=20261230-mapa2"></script>
-<script src="gatinha.js?v=20261230-mapa2"></script>
-<script src="foco.js?v=20261230-mapa2"></script>
-<script src="tempo.js?v=20261230-mapa2"></script>
+<script src="config.js?v=20261230-chave"></script>
+<script src="core.js?v=20261230-chave"></script>
+<script src="ui.js?v=20261230-chave"></script>
+<script src="editor.js?v=20261230-chave"></script>
+<script src="views.js?v=20261230-chave"></script>
+<script src="anexos.js?v=20261230-chave"></script>
+<script src="liga.js?v=20261230-chave"></script>
+<script src="fin.js?v=20261230-chave"></script>
+<script src="cofre.js?v=20261230-chave"></script>
+<script src="news.js?v=20261230-chave"></script>
+<script src="email.js?v=20261230-chave"></script>
+<script src="drive.js?v=20261230-chave"></script>
+<script src="livros.js?v=20261230-chave"></script>
+<script src="filmes.js?v=20261230-chave"></script>
+<script src="compras.js?v=20261230-chave"></script>
+<script src="alimentacao.js?v=20261230-chave"></script>
+<script src="gratidao.js?v=20261230-chave"></script>
+<script src="indicar.js?v=20261230-chave"></script>
+<script src="lugares.js?v=20261230-chave"></script>
+<script src="mapa.js?v=20261230-chave"></script>
+<script src="gatinha.js?v=20261230-chave"></script>
+<script src="foco.js?v=20261230-chave"></script>
+<script src="tempo.js?v=20261230-chave"></script>
 <script>
 /* Início do app */
 (function(){
@@ -95,7 +101,7 @@
   if(ok||++n>8)history.replaceState(null,'',location.pathname+hashOf());else setTimeout(tryOpen,1000)})();
 })();
 </script>
-<script src="nativo.js?v=20261230-mapa2"></script>
-<script src="cloud.js?v=20261230-mapa2"></script>
+<script src="nativo.js?v=20261230-chave"></script>
+<script src="cloud.js?v=20261230-chave"></script>
 </body>
 </html>

@@ -2866,23 +2866,8 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261230-mapa2'; /* subir junto com sw.js a cada publicação */
-  var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
-  var swReloadGuard = false;
-  function reloadOnceForNewSw() {
-    if (swReloadGuard || !swHadController || swIsMine()) return; /* 1ª instalação não recarrega */
-    var last = 0;
-    try { last = +(sessionStorage.getItem('lidesigner-sw-reloaded-at') || 0); } catch (e) {}
-    if (Date.now() - last < 30000) return; /* sem loop; nova publicação depois recarrega de novo */
-    swReloadGuard = true;
-    try { sessionStorage.setItem('lidesigner-sw-reloaded-at', String(Date.now())); } catch (e) {}
-    window.location.reload();
-  }
-  /* A página já aberta é da versão nova: não precisa recarregar. */
-  function swIsMine() { var c = navigator.serviceWorker.controller; return !!c && c.scriptURL.indexOf('v=' + SW_VERSION) > 0; }
-  if ('serviceWorker' in navigator && navigator.serviceWorker.addEventListener) {
-    navigator.serviceWorker.addEventListener('controllerchange', reloadOnceForNewSw);
-  }
+  var SW_VERSION = '20261230-chave'; /* subir junto com sw.js a cada publicação */
+  /* a troca de versão (recarregar a tela) mora no index.html: window.__swNovo */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);
     return navigator.serviceWorker.register('sw.js?v=' + SW_VERSION, { updateViaCache: 'none' })
