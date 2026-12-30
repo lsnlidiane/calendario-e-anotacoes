@@ -275,6 +275,12 @@ export async function buscaLugar(b, fetcher) {
     return { name: limpa(p.osm_key === "highway" ? "" : p.name) || rua, addr: limpa(end, 300), lat: num(c[1]), lon: num(c[0]), kind: KINDS[p.osm_value] || "", osm: /^[NWR]$/.test(p.osm_type) && p.osm_id ? p.osm_type + p.osm_id : "" }; })
     .filter((x) => { const k = flat(x.name + "|" + x.addr); return x.name && !seen.has(k) && seen.add(k); }).slice(0, 10);
 }
+/** Busca completa (Nominatim), só quando a pessoa pede: o serviço não aceita busca a cada letra. O app lê o resultado. */
+export async function buscaForte(b, fetcher) {
+  const q = limpa(b.q, 160), lat = num(b.lat), lon = num(b.lon); if (q.length < 2) return []; const u = new URL("https://nominatim.openstreetmap.org/search"); Object.entries({ q, format: "jsonv2", limit: "12", countrycodes: "br", addressdetails: "1", extratags: "1", "accept-language": "pt-BR" }).forEach(([k, v]) => u.searchParams.set(k, v));
+  if (lat != null && lon != null) u.searchParams.set("viewbox", [lon - .4, lat + .4, lon + .4, lat - .4].map((x) => x.toFixed(2)).join(","));
+  const d = await memo(u.href, async () => { await vez("nominatim"); return json(u.href, fetcher); }); return (Array.isArray(d) ? d : []).slice(0, 12);
+}
 /** Site, telefone e horário de um lugar do OpenStreetMap. */
 export async function fichaLugar(osm, fetcher) {
   if (!/^[NWR]\d{1,14}$/.test(osm || "")) return {}; const d = await memo("osm" + osm, async () => { await vez("nominatim"); return json("https://nominatim.openstreetmap.org/lookup?format=jsonv2&extratags=1&addressdetails=1&accept-language=pt-BR&osm_ids=" + osm, fetcher); }), x = d[0]; if (!x) return {};
@@ -334,7 +340,7 @@ export function createHandler(env, fetcher, resolve) {
     if (b.action === "pagina") { try { return send(200, await pagina(b.url, fetcher, resolve)); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "indicacoes") { try { return send(200, await lista(b, fetcher, resolve)); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "endereco" : "abrir" }); } }
     if (b.action === "lugar") { try { return send(200, { lugar: b.osm ? await fichaLugar(String(b.osm), fetcher) : await lugar(b, fetcher, resolve) }); } catch (e) { const m = String(e?.message || ""); return send(200, { error: /^(endereco|lugar)$/.test(m) ? m : "abrir" }); } }
-    if (b.action === "lugares") { try { return send(200, { list: await buscaLugar(b, fetcher) }); } catch { return send(200, { error: "abrir" }); } }
+    if (b.action === "lugares") { try { return send(200, b.forte ? { nom: await buscaForte(b, fetcher) } : { list: await buscaLugar(b, fetcher) }); } catch (e) { console.warn("mapa", b.forte ? "nominatim" : "photon", String(e?.message || e).slice(0, 160)); return send(200, { error: "abrir" }); } }
     if (b.action === "canal") { try { return send(200, { canais: await canal(b.q, fetcher, resolve) }); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "read") {
       const l = [...new Set((Array.isArray(b.feeds) ? b.feeds : []).map(String))].slice(0, 80), out = []; let i = 0;
