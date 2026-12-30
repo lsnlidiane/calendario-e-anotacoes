@@ -707,6 +707,9 @@ const Backups={
  recover(copy){const old=normalize(JSON.parse(copy.data));let n=0;const now=new Date().toISOString();
   ['items','boards','inbox','books','shows'].forEach(k=>(old[k]||[]).forEach(x=>{if(x.deletedAt)return;const cur=(S[k]=S[k]||[]).find(y=>same(y.id,x.id));
    if(!cur){S[k].push(Object.assign(x,{updatedAt:now}));n++}else if(cur.deletedAt){cur.deletedAt=null;cur.updatedAt=now;n++}}));
+  /* diário e alimentação: só os dias que sumiram. Compras: só listas que sumiram inteiras, com os produtos delas. */
+  const falta=(k,f)=>(old[k]||[]).filter(x=>!x.deletedAt&&!(S[k]||[]).some(y=>same(y.id,x.id))&&(!f||f(x))).map(x=>{(S[k]=S[k]||[]).push(Object.assign(x,{updatedAt:now}));n++;return x});
+  falta('diario');falta('food');{const l=falta('shopLists');falta('shop',x=>l.some(y=>same(y.id,x.list)))}
   old.bases.forEach(b=>{if(!baseById(b.id)){delete tombs().bases[String(b.id)];S.bases.push(b);n++}});
   old.relations.forEach(r=>{if(!S.relations.some(y=>same(y.id,r.id)))S.relations.push(r)});
   saveNow('local');return n}
