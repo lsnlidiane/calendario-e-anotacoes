@@ -12,6 +12,11 @@ const item = (x, type) => { const k = type || x.media_type; if (k !== "movie" &&
 /* "Netflix Standard with Ads" e "Netflix" são o mesmo lugar */
 const places = (l) => { const out = []; for (const p of (l || []).sort((a, b) => a.display_priority - b.display_priority)) { const n = cut(p.provider_name, 60).replace(/\s+(Standard|Basic)?\s*with Ads$/i, "").replace(/\s+Amazon Channel$|\s+Apple TV Channel$/i, "").replace(/^Amazon Prime Video$/i, "Prime Video").replace(/^Disney Plus$/i, "Disney+").replace(/^Apple TV Plus$/i, "Apple TV+").trim(); if (n && !out.includes(n)) out.push(n); } return out.slice(0, 3); };
 
+/* Gostos: cada um vira gênero do TMDB. Séries não têm terror, suspense nem romance como gênero lá; esses vão por palavra-chave (procurada pelo nome). */
+const GOSTO = { suspense: [{ g: 53 }, { k: ["thriller", "psychological thriller", "suspense"] }], terror: [{ g: 27, v: 6.3 }, { k: ["horror", "supernatural horror"] }], misterio: [{ g: 9648 }, { g: 9648 }], crime: [{ g: 80 }, { g: 80 }], reais: [{ g: 99, k: ["true crime", "serial killer"], n: 15 }, { g: 99, k: ["true crime", "serial killer"], n: 10 }],
+  drama: [{ g: 18 }, { g: 18 }], comedia: [{ g: 35 }, { g: 35 }], romance: [{ g: 10749 }, { k: ["romance", "love"] }], fantasia: [{ g: 14 }, { g: 10765 }], ficcao: [{ g: 878 }, { g: 10765, k: ["space", "dystopia", "time travel", "alien"] }], acao: [{ g: 28 }, { g: 10759 }], aventura: [{ g: 12 }, { g: 10759 }], animacao: [{ g: 16 }, { g: 16 }], familia: [{ g: 10751 }, { g: 10751 }],
+  documentario: [{ g: 99, n: 60 }, { g: 99, n: 25 }], historia: [{ g: 36 }, { k: ["period drama", "historical drama"] }], musica: [{ g: 10402 }, { k: ["music", "musician"] }], guerra: [{ g: 10752 }, { g: 10768 }], faroeste: [{ g: 37 }, { g: 37, n: 30 }], novela: [null, { g: 10766, n: 5, v: 6 }], nacional: [{ c: "BR", n: 40 }, { c: "BR", n: 15 }] };
+
 export function createHandler(env, fetcher) {
   const get = (k) => String(env(k) || "").trim(), seen = new Map(), memo = new Map();
   const tmdb = async (path, q = {}) => { const key = get("TMDB_KEY"), v4 = /^eyJ/.test(key), u = new URL(T + path); Object.entries({ language: "pt-BR", ...q, ...(v4 ? {} : { api_key: key }) }).forEach(([k, v]) => u.searchParams.set(k, v));
@@ -34,6 +39,15 @@ export function createHandler(env, fetcher) {
     if (t === "tv") { const s = {}, last = d.last_episode_to_air; (d.seasons || []).forEach((x) => { const n = +x.season_number, c = +x.episode_count; if (!(n > 0 && c > 0)) return; if (last && n > last.season_number) return; s[n] = last && n === last.season_number ? Math.min(c, +last.episode_number || c) : c; }); if (Object.keys(s).length) o.seasons = s; }
     return o; }
 
+  const word = (w) => once("k:" + w, 6048e5, async () => ((await tmdb("/search/keyword", { query: w })).results || []).filter((x) => String(x.name).toLowerCase() === w).map((x) => x.id));
+  /* uma categoria, num tipo: bem avaliados e conhecidos, com nome em letra latina e cartaz */
+  async function byTaste(k, t, page) { const r = GOSTO[k][t === "tv" ? 1 : 0]; if (!r) return []; const q = { sort_by: "popularity.desc", include_adult: "false", "vote_average.gte": String(r.v || 6.8), "vote_count.gte": String(r.n || (t === "tv" ? 120 : 400)), page: String(page) };
+    if (r.g) q.with_genres = String(r.g); if (r.c) q.with_origin_country = r.c;
+    if (r.k) { const ids = (await Promise.all(r.k.map((w) => word(w).catch(() => [])))).flat(); if (!ids.length) return []; q.with_keywords = ids.join("|"); }
+    const no = [...(t === "tv" ? [10763, 10764, 10767] : []), ...(["animacao", "familia"].includes(k) ? [] : [16])]; if (no.length) q.without_genres = no.join(",");
+    const run = async (n) => ((await tmdb(`/discover/${t}`, { ...q, page: String(n) })).results || []).map((x) => item(x, t)).filter((x) => x && x.cover && /\p{Script=Latin}/u.test(x.title));
+    let l = await run(page); if (!l.length && page > 1) l = await run(1); return l.slice(0, 14).map((x) => ({ ...x, desc: "", src: "", g: k })); }
+
   return async (req) => {
     const origin = req.headers.get("origin") || "", list = get("APP_ORIGINS").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
     const cors = { "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Max-Age": "86400", Vary: "Origin" };
@@ -52,6 +66,9 @@ export function createHandler(env, fetcher) {
       if (b.imdb) { const c = String(b.imdb); if (!/^tt\d{6,10}$/.test(c)) return send(400, { error: "id" }); const f = await once("f" + c, 36e5, () => tmdb("/find/" + c, { external_source: "imdb_id" })), t = f.tv_results?.[0], m = f.movie_results?.[0], x = b.kind === "serie" ? t || m : m || t; if (!x) return send(200, { item: null }); const k = x === t ? "serie" : "filme"; return send(200, { item: await once(k + x.id, 6e5, () => details(x.id, k)) }); }
       // Filmes e séries em listas separadas, para um não tomar o lugar do outro. Título sem letra latina ainda não tem nome por aqui.
       if (b.alta) return send(200, { list: await once("alta", 36e5, async () => { const r = await Promise.allSettled(["movie", "tv"].map(async (t) => ((await tmdb(`/trending/${t}/week`)).results || []).map((x) => item(x, t)).filter((x) => x && x.cover && /\p{Script=Latin}/u.test(x.title)).slice(0, 18))); const l = r.flatMap((x) => (x.status === "fulfilled" ? x.value : [])); if (!l.length) throw r[0].reason; return l; }) });
+      // Indicações pelas categorias favoritas.
+      if (Array.isArray(b.gosto)) { const ks = [...new Set(b.gosto.map(String))].filter((k) => Object.hasOwn(GOSTO, k)).slice(0, 8), pg = Math.min(5, Math.max(1, parseInt(b.pg, 10) || 1)); if (!ks.length) return send(200, { list: [] });
+        const r = await Promise.allSettled(ks.flatMap((k) => ["tv", "movie"].map((t) => once(`g:${k}:${t}:${pg}`, 216e5, () => byTaste(k, t, pg))))), l = r.flatMap((x) => (x.status === "fulfilled" ? x.value : [])); if (!l.length && r.some((x) => x.status !== "fulfilled")) throw r.find((x) => x.status !== "fulfilled").reason; return send(200, { list: l }); }
       const q = String(b.q || ""); return send(200, { list: await once("q:" + q.toLowerCase().trim(), 6e5, () => search(q)) });
     } catch (e) { return send(200, { error: e?.message === "chave" ? "chave" : "tmdb" }); }
   };

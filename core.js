@@ -337,7 +337,7 @@ let saveTimer=null,saveDirty=false,semEspaco=0;
 /* O navegador dá uns 5 MB por site. Se encher, solta o que é só cópia e pode ser buscado de novo
    (notícias, capas, preços, tempo) e grava outra vez. Nunca mexe no que ela escreveu. */
 function LDguarda(k,v){try{localStorage.setItem(k,v);return}catch(e){
-  const l=Object.keys(localStorage).filter(x=>/^(ld-noticias:|ld-pubr|ld-lv-|ld-shop-img|ld-shop-op|ld-tempo$|lidesigner-livros-|lidesigner-rel:|lidesigner-alta)/.test(x)&&x!==k);
+  const l=Object.keys(localStorage).filter(x=>/^(ld-noticias:|ld-pubr|ld-lv-|ld-shop-img|ld-shop-op|ld-tempo$|lidesigner-livros-|lidesigner-rel:|lidesigner-alta|lidesigner-indicados)/.test(x)&&x!==k);
   for(const x of l){localStorage.removeItem(x);try{localStorage.setItem(k,v);return}catch(z){}}
   throw e}}
 window.LDguarda=LDguarda;
