@@ -88,27 +88,27 @@ export async function pagina(u, fetcher, resolve) {
 
 /* ---------- indicações de livros, filmes e séries numa página ----------
    Lê os dados estruturados, títulos, listas, negritos e textos entre aspas, e devolve os nomes prováveis. Quem confere se existe é o app, nos catálogos. */
-const NOPE = /^(leia( tamb[eé]m| mais)?|veja( mais| tamb[eé]m)?|confira|saiba mais|compartilh\w*|coment[aá]rios?|sinopse|resumo|conclus[aã]o|introdu[cç][aã]o|sum[aá]rio|[ií]ndice|autora?|editora|p[aá]ginas|g[eê]nero|onde (assistir|comprar|ler)|comprar?|compre|dispon[ií]vel|elenco|dire[cç][aã]o|nota|ano|newsletter|publicidade|continua|mais lidas|relacionad\w*|posts?|categorias?|tags?|sobre( n[oó]s| o autor| a autora)?|contato|menu|in[ií]cio|home|perguntas frequentes|faq|refer[eê]ncias|fontes?|cr[eé]ditos|foto|imagem|amazon|clique|assine|siga|inscreva|kindle|share|related|read more|b[oô]nus|dicas?|instagram|facebook|twitter|whatsapp|pinterest|telegram|tiktok|youtube|netflix|prime video|disney\+?|hbo ?max|max|globoplay|apple tv\+?|cap[ií]tulos?|temporadas?|epis[oó]dios?)\b[\s:!.]*$/i;
-const NT = "(?!\\p{L}+\\s*:)(?:\\p{Lu}\\.(?:\\s?\\p{Lu}\\.)*|\\p{Lu}[\\p{L}'’-]*)", NM = NT + "(?:\\s+(?:(?:d[aeo]s?|e|van|von|de la|le|di|&)\\s+)?" + NT + "){0,6}";
+const NOPE = /^(leia( tamb[eé]m| mais)?|veja( mais| tamb[eé]m)?|confira|saiba mais|compartilh\w*|coment[aá]rios?|sinopse|resumo|conclus[aã]o|introdu[cç][aã]o|sum[aá]rio|[ií]ndice|autora?|editora|p[aá]ginas|g[eê]nero|onde (assistir|comprar|ler)|comprar?|compre|dispon[ií]vel|elenco|dire[cç][aã]o|nota|ano|newsletter|publicidade|continua|mais lidas|relacionad\w*|posts?|categorias?|tags?|sobre( n[oó]s| o autor| a autora)?|contato|menu|in[ií]cio|home|perguntas frequentes|faq|refer[eê]ncias|fontes?|cr[eé]ditos|foto|imagem|amazon|clique|assine|siga|inscreva|kindle|share|related|read more|b[oô]nus|dicas?|instagram|facebook|twitter|whatsapp|pinterest|telegram|tiktok|youtube|netflix|prime video|disney\+?|hbo ?max|max|globoplay|apple tv\+?|cap[ií]tulos?|temporadas?|epis[oó]dios?|usu[aá]rios|imprensa|adorocinema|filtros?|t[ií]tulo original|assistir em streaming|deseja ver|inicial|programa[cç][aã]o|v[ií]deos?|trailers?|not[ií]cias|streaming|televis[aã]o|a[cç][aã]o|aventura|anima[cç][aã]o|com[eé]dias?( dram[aá]tica| rom[aâ]ntica| musical)?|drama|suspense|terror|policial|fantasia|fic[cç][aã]o( cient[ií]fica)?|romance|document[aá]rio|guerra|faroeste|fam[ií]lia|biografia|hist[oó]ri[ac]o?|musical|m[uú]sica|esporte|espionagem|er[oó]tico|thriller|horror|crime|mist[eé]rio)\b[\s:!.]*$/i;
+const NT = "(?!\\p{L}+\\s*:)(?:\\p{Lu}\\.(?:\\s?\\p{Lu}\\.)*|\\p{Lu}[\\p{L}'’-]*)", NM = "(?!(?:O|A|Os|As|Um|Uma|The|Parte|Volume|Temporada|Livro|Filme)\\s)" + NT + "(?:\\s+(?:(?:d[aeo]s?|e|van|von|de la|le|di|&)\\s+)?" + NT + "){0,6}";
 /** "3. Garota Exemplar, de Gillian Flynn (2012)" vira { t, a, y, n }. */
 export function linha(s) {
   let t = String(s || "").replace(/\p{Extended_Pictographic}|\uFE0F|\u20E3/gu, " ").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim(), n = false, a = "", y = null, m;
   t = t.replace(/^(?:[-•*·–—>►▶✔✅]+\s*)+/, "").replace(/^[([]?\d{1,2}:\d{2}(?::\d{2})?[)\]]?\s*[-–—|:]?\s*/, ""); if ((m = /^(?:#|n[ºo°]\.?\s*)?\d{1,3}(?:\s*[.)ºª:–—-]+\s*|\s+(?=["“«]))/i.exec(t)) && m[0].length < t.length) { n = true; t = t.slice(m[0].length); }
   t = t.replace(/^(?:t[ií]tulo|livro|filme|s[eé]rie)\s*:\s*/i, () => { n = true; return ""; }).trim();
   if ((m = /\s*[([](?:[^()[\]]*?\b)?((?:19|20)\d{2})(?:\s*[-–—]\s*(?:\d{4}|presente|atual)?)?[^()[\]]*[)\]]\s*/.exec(t))) { y = +m[1]; const pos = t.slice(m.index + m[0].length), x = new RegExp("^[\\s,–—|-]*(?:de|do|da|por|by)\\s+(" + NM + ")", "u").exec(pos); if (x) a = x[1]; t = m.index > 1 ? t.slice(0, m.index).trim() : pos.trim(); }
-  const q = /^["“”«']([^"“”«»]{2,90})["“”»'](.*)$/u.exec(t); let rest = "";
+  const cru = limpo(t), q = /^["“”«']([^"“”«»]{2,90})["“”»'](.*)$/u.exec(t); let rest = "";
   if (q) { t = q[1]; rest = q[2]; n = true; m = new RegExp("^[\\s,–—(|-]*(?:(?:de|do|da|por|by|escrito por|autora?:)\\s+)?(" + NM + ")", "u").exec(rest); if (m) a = m[1]; }
   else if ((m = new RegExp("^(.{2,90}?)\\s*\\((" + NM + ")\\)", "u").exec(t)) && / /.test(m[2])) { t = m[1]; a = m[2]; }
   else if (n && (m = /^(.{2,60}?)\s+(?:é|foi|traz|conta|narra|mostra|te faz|vai)\s+\S/.exec(t))) return { t: limpo(t), a: "", y, n, alt: { t: limpo(m[1]), a: "" } };
   else if ((m = new RegExp("^(.{2,90}?)(?:\\s*[,–—|(-]\\s*|\\s+)(?:por|by|escrito por|autora?:)\\s+(" + NM + ")", "u").exec(t)) || (m = new RegExp("^(.{2,90}?)\\s*[,–—|-]\\s*(?:de|do|da)\\s+(" + NM + ")", "u").exec(t)) || (m = new RegExp("^(.{2,90}?)\\s+[–—|-]\\s+(" + NM + ")\\s*(?:$|[,(:.])", "u").exec(t))) { t = m[1]; a = m[2]; }
   else if ((m = new RegExp("^(.{4,80}?)\\s+de\\s+(" + NM + ")$", "u").exec(t)) && / /.test(m[2]) && !/^(?:d[aeo]s?|e)$/i.test(m[2].split(" ")[1])) return { t: limpo(t), a: "", y, n, alt: { t: limpo(m[1]), a: m[2] } };
   else if (!a && (m = new RegExp("^([^,]{2,80}),\\s+(" + NM + ")$", "u").exec(t)) && / /.test(m[2])) return { t: limpo(t), a: "", y, n, alt: { t: limpo(m[1]), a: m[2] } };
-  return { t: limpo(t), a: limpo(a), y, n };
+  return { t: limpo(t), a: limpo(a), y, n, ...(a && !q ? { r: cru } : {}) };
 }
 const limpo = (s) => String(s || "").replace(/\s*[([](?:netflix|prime video|amazon prime|disney\+?|hbo( max)?|max|globoplay|apple tv\+?|filme|livro|s[eé]rie)[)\]]\s*$/i, "").replace(/^[\s"“”«»'‘’*_:;,.–—|-]+|[\s"“”«»'‘*_:;,–—|-]+$/g, "").replace(/([^.])\.$/, "$1").trim();
 const serve = (c) => { const x = c.t; return x.length > 1 && x.length <= 90 && x.split(" ").length <= 14 && /\p{L}/u.test(x) && !NOPE.test(x) && !/[?]$/.test(x) && !/^(os|as|top|\d+)\s+(\d+\s+)?(melhores|livros|filmes|s[eé]ries)\b/i.test(x) && !/^(melhores\s+)?(livros|filmes|s[eé]ries)\s+(de|para|que|sobre|do|da)\b/i.test(x); };
 export function indicacoes(html) {
-  const G = {}, put = (g, c) => { if (c && serve(c)) (G[g] = G[g] || []).push(c); }, out = [], seen = new Set();
+  const G = {}, put = (g, c) => { if (c && serve(c)) (G[g] = G[g] || []).push(c); };
   const plano = !/<\/(p|div|li|h[1-6]|body|span|a|td)>/i.test(html);
   if (plano) { String(html).split(/\r?\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => { const c = linha(x); if (serve(c)) put(c.n || c.a || c.alt || c.y ? "li" : "txt", c); (x.match(/[“"«][^”"»]{2,90}[”"»][^“"«]{0,60}/g) || []).forEach((k) => put("aspas", linha(k))); }); }
   else {
@@ -118,33 +118,56 @@ export function indicacoes(html) {
       if (/ListItem/.test(ty) && !o.item?.name && o.name) return put("ldi", { ...linha(text(o.name)), n: true }); if (/ListItem/.test(ty) && typeof o.item?.name === "string" && !/Book|Movie|TV/.test([].concat(o.item["@type"] || []).join(" "))) return put("ldi", { ...linha(text(o.item.name)), n: true });
       if (/BreadcrumbList|SiteNavigation|Organization|Person/.test(ty)) return; Object.values(o).forEach((x) => walk(x, d + 1)); };
     for (const m of html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) { try { walk(JSON.parse(m[1].trim()), 0); } catch { /* bloco ruim */ } }
-    let h = html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|iframe|template)\b[\s\S]*?<\/\1\s*>/gi, " ");
+    let h = html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|svg|nav|footer|aside|iframe|template|select|button)\b[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<(header|form)\b[\s\S]*?<\/\1\s*>/gi, (m) => (/<h[2-6]\b/i.test(m) || m.length > 20000 ? m : " "));
     /* Goodreads e Letterboxd têm marcas próprias */
     for (const m of h.matchAll(/<a\b[^>]*class="[^"]*bookTitle[^"]*"[^>]*>([\s\S]*?)<\/a>([\s\S]{0,1500}?)(?=class="[^"]*bookTitle|$)/gi)) { const c = linha(text(m[1])), a = m[2].match(/class="[^"]*authorName[^"]*"[^>]*>([\s\S]*?)<\/a>/i); put("ld", { t: c.t, y: c.y, n: true, a: a ? text(a[1]) : c.a }); }
     for (const m of h.matchAll(/\sdata-(?:item|film)-(?:full-display-)?name="([^"]+)"/gi)) put("ld", { ...linha(decode(m[1])), n: true });
-    const art = [...h.matchAll(/<(article|main)\b[^>]*>[\s\S]*?<\/\1\s*>/gi)].map((m) => m[0]).sort((a, b) => b.length - a.length)[0]; if (art && text(art).length > 600) h = art;
-    const corte = h.search(/<[^>]+(?:id|class)="[^"]*\b(comments?|comentarios|related|relacionad\w*|leia-tambem)\b[^"]*"/i); if (corte > 2000 && text(h.slice(0, corte)).length > 600) h = h.slice(0, corte);
-    const re = /<(h[1-6]|li|p|figcaption|td|strong|b|em|i|cite)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
-    const olha = (src) => { for (const m of src.matchAll(re)) { const g = m[1].toLowerCase(), tx = text(m[2]), at = m.index + m[0].length;
-      if (/^h/.test(g)) { const c = linha(tx); if (!c.a && !c.alt) { const f = text(src.slice(at, at + 1800).split(/<h[1-6]\b/i)[0]), x = new RegExp("(?:[Aa]utora?(?:\\(a\\))?s?\\s*:|[Ee]scrito por|\\b[Ll]ivro de)\\s*(" + NM + ")", "u").exec(f.slice(0, 500)); if (x) c.a = limpo(x[1]); const yy = !c.y && /(?:ano|lan[cç]amento)[^:]{0,15}:\s*[^\d]{0,12}((?:19|20)\d{2})/i.exec(f.slice(0, 700)); if (yy) c.y = +yy[1]; } put(g, c); continue; }
-      if (g === "p" || g === "li" || g === "td" || g === "figcaption") { if (tx.length <= 130) { const c = linha(tx); if (g !== "p" || c.n || (c.a && tx.length <= c.t.length + c.a.length + 16 && !/^(comece|depois|outr[oa]|tamb[eé]m|j[aá]|se|para|em|no|na|com|foto|cena|texto)\b/i.test(tx))) put(g, c); } else if (g === "li") { const c = linha(tx.split(/[:.]\s/)[0]); if (c.a || c.n) put(g, c); }
-        (tx.match(/[“"«][^”"»]{2,90}[”"»][^“"«]{0,60}/g) || []).forEach((k) => put("aspas", linha(k)));
-        for (const e of m[2].matchAll(/<(strong|b|em|i|cite)\b[^>]*>([\s\S]*?)<\/\1\s*>(?=([\s\S]{0,160}))/gi)) { const c = linha(text(e[2])); if (!c.a) { const x = new RegExp("^[\\s,–—(|-]*(?:de|do|da|por|by)\\s+(" + NM + ")", "u").exec(text(e[3])); if (x) c.a = limpo(x[1]); } put(/^(strong|b)$/i.test(e[1]) ? "forte" : "ital", c); } } else put(/^(strong|b)$/.test(g) ? "forte" : "ital", linha(tx)); } };
-    olha(h); for (const m of h.matchAll(/<img\b[^>]*>/gi)) { const al = attr(m[0], "alt").replace(/^(capa|poster|p[oô]ster|cartaz|imagem|foto|cena)\s+(d[aeo]s?\s+)?((livro|filme|s[eé]rie)\s+)?/i, ""); if (al && al.length < 90) put("img", linha(al)); }
+    /* miolo da página: <main>, ou o <article> quando um só tem quase tudo (em listas, cada obra pode ser um <article>) */
+    const total = text(h).length, main = /<main\b[^>]*>([\s\S]*)<\/main\s*>/i.exec(h), arts = [...h.matchAll(/<article\b[^>]*>[\s\S]*?<\/article\s*>/gi)].map((m) => m[0]).sort((a, b) => b.length - a.length);
+    if (arts[0] && text(arts[0]).length > Math.max(600, total * .5)) h = arts[0]; else if (main && text(main[1]).length > 300) h = main[1];
+    const corte = h.search(/<[^>]+(?:id|class)="[^"]*\b(comments|comentarios|relacionad\w*|leia-tambem)\b[^"]*"/i); if (corte > h.length * .5) h = h.slice(0, corte);
+    /* blocos iguais têm a mesma classe: a classe separa a lista de verdade das caixas laterais */
+    const cl = (at) => (attr(" " + at, "class").split(/\s+/).filter((x) => x && !/\d/.test(x))[0] || ""), OBRA = /\/(?:filmes?|movies?|films?|series?|title|tv|shows?|livros?|books?|dp|gp\/product|works?|obras?|produtos?|products?)[\/-][^"'\s]*[\w-]{2,}/i;
+    const heads = [...h.matchAll(/<(h[1-6])\b([^>]*)>([\s\S]*?)<\/\1\s*>/gi)];
+    heads.forEach((m, i) => { const g = m[1].toLowerCase(), at = m.index + m[0].length, src = h.slice(at, Math.min(at + 6000, heads[i + 1] ? heads[i + 1].index : h.length)), c = linha(text(m[3])), f = text(src).slice(0, 900);
+      if (!c.a && !c.alt) { const x = new RegExp("(?:[Aa]utora?(?:\\(a\\))?s?\\s*:|[Ee]scrito por|\\b[Ll]ivro de)\\s*(" + NM + ")", "u").exec(f.slice(0, 500)); if (x) c.a = limpo(x[1]); }
+      const yy = !c.y && /(?:ano|lan[cç]amento|estreia)[^:\d]{0,15}:\s*[^\d]{0,12}((?:19|20)\d{2})/i.exec(f); if (yy) c.y = +yy[1];
+      const og = /(?:T[ií]tulo original|Original title|Nome original)\s*:?\s*(?:<[^>]+>\s*)+:?\s*([^<]{2,90})/i.exec(src) || /(?:T[ií]tulo original|Nome original)\s*:\s*([^<]{2,90})/i.exec(src); if (og) c.o = limpo(decode(og[1]));
+      c.k = OBRA.test((m[3].match(/<a\b[^>]*>/i) || [""])[0]) || !!c.o; put(g + "." + cl(m[2]), c); });
+    /* listas e parágrafos; os que guardam um título dentro já foram lidos pelo título */
+    for (const m of h.matchAll(/<(li|p|figcaption|td)\b[^>]*>((?:(?!<(?:li|p|td|h[1-6])\b)[\s\S])*?)<\/\1\s*>/gi)) { const g = m[1].toLowerCase(), tx = text(m[2]);
+      if (tx.length <= 130) { const c = linha(tx); c.k = OBRA.test((m[2].match(/<a\b[^>]*>/i) || [""])[0]); if (g !== "p" || c.n || (c.a && tx.length <= c.t.length + c.a.length + 16 && !/^(comece|depois|outr[oa]|tamb[eé]m|j[aá]|se|para|em|no|na|com|foto|cena|texto)\b/i.test(tx))) put(g, c); } else if (g === "li") { const c = linha(tx.split(/[:.]\s/)[0]); if (c.a || c.n) put(g, c); }
+      (tx.match(/[“"«][^”"»]{2,90}[”"»][^“"«]{0,60}/g) || []).forEach((k) => put("aspas", linha(k))); }
+    for (const e of h.matchAll(/<(strong|b|em|i|cite)\b[^>]*>([^<]*(?:<(?!\/?(?:strong|b|em|i|cite)\b)[^>]*>[^<]*)*)<\/\1\s*>(?=([\s\S]{0,160}))/gi)) { const c = linha(text(e[2])); if (!c.a) { const x = new RegExp("^[\\s,–—(|-]*(?:de|do|da|por|by)\\s+(" + NM + ")", "u").exec(text(e[3])); if (x) c.a = limpo(x[1]); } if (!c.y) { const y = /^\s*[([]((?:19|20)\d{2})[)\]]/.exec(text(e[3])); if (y) c.y = +y[1]; } put(/^(strong|b)$/i.test(e[1]) ? "forte" : "ital", c); }
+    for (const m of h.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) { if (!OBRA.test(attr(m[1], "href"))) continue; const tx = text(m[2]); if (tx && tx.length < 100) put("a." + cl(m[1]), { ...linha(tx), k: true }); }
+    for (const m of h.matchAll(/<img\b[^>]*>/gi)) { const al = attr(m[0], "alt").replace(/^(capa|p[oô]ster|cartaz|imagem|foto|cena|cover|poster)\s+((d[aeo]s?|of|for)\s+)?((livro|filme|s[eé]rie)\s+)?/i, ""); if (al && al.length < 90) put("img", linha(al)); }
   }
-  /* o grupo que mais parece uma lista de obras manda; os outros só entram quando ele é fraco */
-  const bom = (l) => l.filter((c) => c.n || c.a || c.alt || c.y).length, uq = (l) => l.filter((c, i) => l.findIndex((d) => flat(d.t) === flat(c.t)) === i); Object.keys(G).forEach((k) => (G[k] = uq(G[k])));
-  const peso = { ld: 6, ldi: 1, h1: 0, h2: 1.6, h3: 1.7, h4: 1.5, h5: 1.2, h6: 1, li: 1.2, p: 1.1, forte: 1.2, ital: 1.1, aspas: 1.1, td: 1, img: .5, figcaption: .8, txt: .6 };
-  const rank = Object.keys(G).filter((k) => peso[k]).map((k) => [bom(G[k]) >= 3 ? bom(G[k]) * peso[k] : 0, k]).sort((a, b) => b[0] - a[0]);
-  let ks = rank[0]?.[0] ? [rank[0][1]] : []; const forte = ks[0]; if (forte) rank.slice(1).forEach(([v, k]) => { if (v >= rank[0][0] * .8 && k !== "img") ks.push(k); }); else ks = ["h2", "h3", "h4", "ital", "aspas", "forte", "li", "txt", "p", "img"].filter((k) => G[k]);
-  ks.forEach((k) => (forte && bom(G[k]) >= G[k].length * .5 ? G[k].filter((c) => c.n || c.a || c.alt || c.y) : G[k]).forEach((c) => { const f = flat(c.t); if (!f || seen.has(f) || (c.alt && seen.has(flat(c.alt.t)))) return; seen.add(f); if (c.alt) seen.add(flat(c.alt.t)); out.push({ t: c.t, a: c.a || "", y: c.y || null, certo: !!(c.n || c.a || c.alt || c.y), ...(c.alt ? { alt: c.alt } : {}) }); }));
-  return out.slice(0, 80);
+  /* cada grupo ganha nota: nomes numerados, com autor ou ano valem mais; blocos iguais que levam à página de uma obra também */
+  const bom = (c) => !!(c.n || c.a || c.alt || c.y || c.o), peso = { ld: 3, ldi: .9, h1: 0, h2: 1.6, h3: 1.7, h4: 1.5, h5: 1.2, h6: 1, li: 1.1, p: 1.1, forte: 1.1, ital: 1.1, aspas: 1.1, td: 1, a: 1, img: .5, figcaption: .8, txt: .6 };
+  const grupos = Object.keys(G).map((k) => { const l = G[k].filter((c, i) => G[k].findIndex((d) => flat(d.t) === flat(c.t)) === i).slice(0, 80), w = peso[k.split(".")[0]] || 0, b = l.filter(bom).length, o = l.filter((c) => c.k).length, n = l.length, pts = w * ((b >= 3 ? Math.min(b, 40) : b * .4) + (o >= 3 ? Math.min(o, 40) * (/^h/.test(k) ? 1.5 : .7) : 0) + (/^h[2-6]\./.test(k) && n >= 5 ? Math.min(n, 30) * .5 : Math.min(n, 10) * .1));
+    return { k, pts, l: b >= n * .5 ? l.filter((c) => bom(c) || c.k) : l, forte: b >= 3 || o >= 3 }; }).filter((g) => g.pts > 0 && g.l.length).sort((a, b) => b.pts - a.pts);
+  /* o melhor grupo vem primeiro; os seguintes são reserva, para o app tentar se quase nada bater nos catálogos */
+  const out = [], tidos = []; for (const g of grupos) { const nomes = g.l.map((c) => flat(c.t)); if (tidos.some((t) => nomes.filter((x) => t.has(x)).length >= nomes.length * .8)) continue; tidos.push(new Set(nomes)); out.push(g.l.map((c) => ({ t: c.t, a: c.a || "", y: c.y || null, certo: g.forte, ...(c.o ? { o: c.o } : {}), ...(c.alt ? { alt: c.alt } : {}), ...(c.r && flat(c.r) !== flat(c.t) ? { r: c.r } : {}) }))); if (out.length >= 5) break; }
+  /* sem grupo forte (texto corrido), junta tudo numa lista só */
+  if (out.length > 1 && !grupos[0].forte) { const seen = new Set(), all = out.flat().filter((c) => { const f = flat(c.t); return !seen.has(f) && seen.add(f); }).slice(0, 80); return [all]; }
+  return out;
 }
+/** Endereço da próxima página de uma lista, quando existe. */
+export function proxima(html, url) {
+  const u = new URL(url), at = +(u.searchParams.get("page") || u.searchParams.get("pagina") || u.searchParams.get("p") || (u.pathname.match(/\/(?:page|pagina)\/(\d+)/) || [])[1] || 1) || 1, tags = html.match(/<(?:a|link)\b[^>]*>/gi) || [], rel = tags.find((t) => /\bnext\b/i.test(attr(t, "rel")) && attr(t, "href")), ok = (h) => { const x = abs(h, url); return x && new URL(x).host === u.host && x !== url ? x : ""; };
+  if (rel && ok(attr(rel, "href"))) return ok(attr(rel, "href")); const base = u.pathname.replace(/\/(?:page|pagina)\/\d+\/?$/, "").replace(/\/$/, "");
+  for (const t of tags) { const x = ok(attr(t, "href")); if (!x) continue; const y = new URL(x), n = +(y.searchParams.get("page") || y.searchParams.get("pagina") || y.searchParams.get("p") || (y.pathname.match(/\/(?:page|pagina)\/(\d+)/) || [])[1] || 0); if (n === at + 1 && y.pathname.replace(/\/(?:page|pagina)\/\d+\/?$/, "").replace(/\/$/, "") === base) return x; }
+  /* o AdoroCinema esconde os links das páginas no código */
+  if (/(^|\.)adorocinema\.com$/.test(u.hostname) && /\/(melhores|filmes-todos|series-tv|agenda|numero-cinemas)/.test(u.pathname) && /pagination/i.test(html)) { u.searchParams.set("page", String(at + 1)); return u.href; }
+  return "";
+}
+const monta = (x) => { const l = x ? indicacoes(x) : []; return { itens: l[0] || [], mais: l.slice(1) }; };
 export async function lista(b, fetcher, resolve) {
-  if (b.text) return { title: "", src: "", itens: indicacoes(String(b.text).slice(0, 60000)) };
+  if (b.text) return { title: "", src: "", ...monta(String(b.text).slice(0, 60000)) };
   let u = String(b.url || "").trim().slice(0, 1500); if (!/^https?:\/\//i.test(u)) u = "https://" + u; if (!safe(u)) throw new Error("endereco"); const p = await open(u, fetcher, resolve), host = new URL(p.url).hostname.replace(/^www\./, "");
-  if (/(^|\.)(youtube\.com|youtu\.be)$/.test(host)) { const m = /"shortDescription":("(?:[^"\\]|\\.)*")/.exec(p.body); let d = ""; try { d = JSON.parse(m[1]); } catch { /* sem descrição */ } return { title: text(tag(p.body, "title")).slice(0, 200), src: "YouTube", itens: d ? indicacoes(d) : [] }; }
-  const og = (p.body.match(/<meta\b[^>]*>/gi) || []).find((x) => /og:site_name/i.test(x)); return { title: text(tag(p.body, "title")).slice(0, 200), src: (og ? text(attr(og, "content")) : "").slice(0, 60) || host, itens: indicacoes(p.body) };
+  if (/(^|\.)(youtube\.com|youtu\.be)$/.test(host)) { const m = /"shortDescription":("(?:[^"\\]|\\.)*")/.exec(p.body); let d = ""; try { d = JSON.parse(m[1]); } catch { /* sem descrição */ } return { title: text(tag(p.body, "title")).slice(0, 200), src: "YouTube", ...monta(d) }; }
+  const og = (p.body.match(/<meta\b[^>]*>/gi) || []).find((x) => /og:site_name/i.test(x)); return { title: text(tag(p.body, "title")).slice(0, 200), src: (og ? text(attr(og, "content")) : "").slice(0, 60) || host, ...monta(p.body), prox: proxima(p.body, p.url) };
 }
 
 /** Canal do YouTube pelo link, pelo @ ou pelo nome. Só vídeos longos (UULF…), sem Shorts nem lives; se o canal não tiver, o RSS normal. */
