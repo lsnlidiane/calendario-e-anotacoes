@@ -47,11 +47,11 @@ export function priv(ip) {
 }
 export const isFeed = (s) => /<(rss|feed|rdf:RDF)[\s>]/i.test(s.slice(0, 3000));
 
-export function parse(s, url) {
+export function parse(s, url, max = 40) {
   const atom = !/<(rss|rdf:RDF)[\s>]/i.test(s.slice(0, 3000)), re = atom ? /<entry[\s>][\s\S]*?<\/entry>/gi : /<item[\s>][\s\S]*?<\/item>/gi, top = s.split(atom ? /<entry[\s>]/i : /<item[\s>]/i)[0];
   const link = (x) => { const ls = x.match(/<(?:atom:)?link\b[^>]*>/gi) || [], l = ls.find((t) => attr(t, "href") && (!attr(t, "rel") || attr(t, "rel") === "alternate")); return l ? attr(l, "href") : text(tag(x, "link")); };
   const site = abs(link(top), url) || new URL(url).origin + "/";
-  const items = (s.match(re) || []).slice(0, 40).map((x) => {
+  const items = (s.match(re) || []).slice(0, max).map((x) => {
     const html = tag(x, "content:encoded") || tag(x, "content") || "", sum = tag(x, "description") || tag(x, "summary") || tag(x, "media:description") || html, gid = text(tag(x, "guid") || tag(x, "id"));
     const href = (link(x) ? abs(link(x), url) : "") || (/^https?:/i.test(gid) ? abs(gid, url) : ""), md = (x.match(/<(?:media:content|media:thumbnail|enclosure|itunes:image)\b[^>]*>/gi) || []).find((t) => !/^(audio|video)/i.test(attr(t, "type")) && attr(t, "medium") !== "video" && (attr(t, "url") || attr(t, "href")));
     const im = (cdata(html) + cdata(sum)).match(/<img\b[^>]*>/gi) || [], pic = md ? attr(md, "url") || attr(md, "href") : (im.map((t) => attr(t, "src") || attr(t, "data-src")).find((u) => u && !/^data:|pixel|feedburner|\/1x1|gravatar|emoji/i.test(u)) || "");
@@ -121,6 +121,16 @@ const KNOWN = [
 ];
 const flat = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const gnews = (q) => "https://news.google.com/rss/search?q=" + encodeURIComponent(q) + "&hl=pt-BR&gl=BR&ceid=BR:pt-419";
+/** O RSS do Google não traz foto: procura a mesma manchete no RSS do próprio jornal e usa a foto de lá. Nunca atrasa mais de 6 s. */
+export async function fotos(items, fetcher, resolve) {
+  const alvo = items.slice(0, 16).filter((i) => !i.img && i.from), ws = (t) => new Set(flat(t).split(" ").filter((w) => w.length > 2)), by = {}, jobs = [];
+  const quick = (u, o) => fetcher(u, { ...o, signal: AbortSignal.timeout(5000) });
+  alvo.forEach((i) => (by[i.from] = by[i.from] || []).push(i));
+  const casa = async (u, l) => { try { const f = await open(u, quick, resolve); if (!isFeed(f.body)) return; const r = parse(f.body, f.url, 100).items.filter((x) => x.img).map((x) => ({ x, w: ws(x.title) }));
+    l.forEach((i) => { if (i.img) return; const w = ws(i.title); let best = null, bs = 0; r.forEach((y) => { let c = 0; w.forEach((k) => { if (y.w.has(k)) c++; }); const sc = c / Math.max(w.size, y.w.size, 1); if (sc > bs) { bs = sc; best = y.x; } }); if (best && bs >= .7) i.img = best.img; }); } catch { /* sem foto, tudo bem */ } };
+  Object.entries(by).slice(0, 10).forEach(([h, l]) => { const k = KNOWN.find(([, d]) => h === d || h.endsWith("." + d)); if (k && k[2].length) k[2].slice(0, 7).forEach(([, u]) => jobs.push(casa(u, l))); else { jobs.push(casa("https://" + h + "/feed/", l)); l.slice(0, 2).forEach((i) => jobs.push(casa("https://" + h + "/?feed=rss2&s=" + encodeURIComponent(i.title), [i]))); } });
+  await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 6000))]); return items;
+}
 /** Procura sites pelo nome (ou endereço) e devolve só as opções que abrem agora. */
 export async function search(q, fetcher, resolve) {
   q = String(q || "").trim().slice(0, 200); const url = /^\S+\.\S{2,}$/.test(q), host = url ? (safe(/^https?:/i.test(q) ? q : "https://" + q)?.hostname || "").replace(/^www\./, "") : "", k = flat(host || q); if (k.length < 2) throw new Error("endereco");
@@ -175,6 +185,7 @@ export function createHandler(env, fetcher, resolve) {
     if (b.action === "read") {
       const l = [...new Set((Array.isArray(b.feeds) ? b.feeds : []).map(String))].slice(0, 80), out = []; let i = 0;
       await Promise.all(Array.from({ length: 10 }, async () => { while (i < l.length) { const u = l[i++]; try { const f = await open(u, fetcher, resolve); if (!isFeed(f.body)) throw new Error("semrss"); out.push({ url: u, ...parse(f.body, f.url) }); } catch { out.push({ url: u, error: "abrir" }); } } }));
+      const g = out.find((f) => /^https:\/\/news\.google\.com\/rss\?/.test(f.url) && f.items); if (g) await fotos(g.items, fetcher, resolve);
       return send(200, { feeds: out });
     }
     return send(400, { error: "acao" });
