@@ -247,10 +247,11 @@ const limpa = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n |
 const num = (x) => { const v = parseFloat(x); return Number.isFinite(v) ? Math.round(v * 1e6) / 1e6 : null; };
 /** "Padaria X, R. Tal, 12 - Bairro, São Paulo - SP" vira nome e endereço. */
 export function nomeEnd(t) {
-  const l = limpa(t, 500).split(/,\s*/); if (l.length < 2) return { name: l[0] || "", addr: "" };
-  if (RUA.test(l[0] + " ") && /^\d|^s\/n/i.test(l[1])) return { name: "", addr: l.join(", ") };
-  let i = l.findIndex((x, k) => k > 0 && RUA.test(x + " ")); if (i < 0) i = l.findIndex((x, k) => k > 0 && (/\d{5}-?\d{3}/.test(x) || /\s-\s[A-Z]{2}$/.test(x))); if (i < 0) i = 1;
-  return { name: l.slice(0, i).join(", "), addr: l.slice(i).join(", ") };
+  const x = limpa(t, 500); if (/^(?:r|rua|av|avenida|al|alameda|rod|rodovia|estr|estrada|travessa|tv)\.?\s[^,]+,\s*(?:\d|s\/?n)/i.test(x)) return { name: "", addr: x };
+  /* o Google separa com vírgula ou com traço: "Sesc Ipiranga - R. Bom Pastor, 822 - Ipiranga, São Paulo - SP" */
+  let best = null; for (const m of x.matchAll(/(?:,\s*|\s[-–]\s)(?=(\S.*))/g)) { const r = m[1], forte = /^(?:r|rua|av|avenida|al|alameda|p[cç]a|pra[cç]a|tv|travessa|rod|rodovia|estr|estrada|largo|lgo|ladeira|viaduto)\.?\s/i.test(r), n = /^[^,]+?(?:,\s*|\s)(?:\d+|s\/?n)\b/i.test(r), v = forte ? (n ? 3 : 2) : RUA.test(r) && n ? 1 : 0; if (v > (best ? best.v : 0)) best = { v, i: m.index, r }; }
+  if (best) return { name: x.slice(0, best.i).trim(), addr: best.r };
+  const l = x.split(/,\s*/); if (l.length < 2) return { name: x, addr: "" }; let k = l.findIndex((y, z) => z > 0 && (/\d{5}-?\d{3}/.test(y) || /\s-\s[A-Z]{2}$/.test(y))); if (k < 0) k = 1; return { name: l.slice(0, k).join(", "), addr: l.slice(k).join(", ") };
 }
 const doMaps = (h) => /(^|\.)google\.(com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/.test(h) || /^(maps\.app\.goo\.gl|goo\.gl|g\.co|share\.google|maps\.google\.com)$/.test(h);
 /** Lê um endereço do Google Maps, sem abrir a página. */
