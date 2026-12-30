@@ -8,7 +8,8 @@ const yr = (v) => { const n = parseInt(String(v || "").slice(0, 4), 10); return 
 const cut = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
 const img = (p) => (/^\/[\w.-]+$/.test(p || "") ? "https://image.tmdb.org/t/p/w342" + p : "");
 const item = (x, type) => { const k = type || x.media_type; if (k !== "movie" && k !== "tv") return null; const title = cut(x.title || x.name, 200); if (!title || !x.id) return null;
-  return { tmdb: x.id, kind: k === "tv" ? "serie" : "filme", title, orig: cut(x.original_title || x.original_name, 200), year: yr(x.release_date || x.first_air_date), cover: img(x.poster_path), desc: cut(x.overview, 1200), src: x.overview ? "tmdb" : "" }; };
+  return { tmdb: x.id, kind: k === "tv" ? "serie" : "filme", title, orig: cut(x.original_title || x.original_name, 200), year: yr(x.release_date || x.first_air_date), cover: img(x.poster_path), desc: cut(x.overview, 1200), src: x.overview ? "tmdb" : "", lang: x.original_language || "" }; };
+const flat = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 /* "Netflix Standard with Ads" e "Netflix" são o mesmo lugar */
 const places = (l) => { const out = []; for (const p of (l || []).sort((a, b) => a.display_priority - b.display_priority)) { const n = cut(p.provider_name, 60).replace(/\s+(Standard|Basic)?\s*with Ads$/i, "").replace(/\s+Amazon Channel$|\s+Apple TV Channel$/i, "").replace(/^Amazon Prime Video$/i, "Prime Video").replace(/^Disney Plus$/i, "Disney+").replace(/^Apple TV Plus$/i, "Apple TV+").trim(); if (n && !out.includes(n)) out.push(n); } return out.slice(0, 3); };
 
@@ -29,9 +30,17 @@ export function createHandler(env, fetcher) {
     if (!ok && key && /^[0-9a-f-]{36}$/i.test(user.id || "")) { const r = await fetcher(get("SUPABASE_URL") + "/rest/v1/casa?select=owner_id&active=is.true&member_id=eq." + user.id, { headers: { apikey: key, ...(/^eyJ/.test(key) ? { Authorization: "Bearer " + key } : {}) } }); ok = r.ok && (await r.json()).length === 1; }
     if (!ok) return 403; if (seen.size > 50) seen.clear(); seen.set(token, Date.now() + 3e5); return 200; };
 
-  async function search(q) { q = cut(q, 120); if (!q) return []; const m = /^(.*\S)\s+\(?((?:19|20)\d{2})\)?$/.exec(q), run = async (s) => ((await tmdb("/search/multi", { query: s, include_adult: "false", region: "BR" })).results || []).map((x) => item(x)).filter(Boolean);
-    let l = await run(q); if (!l.length && m) l = (await run(m[1])).sort((a, b) => (b.year === +m[2]) - (a.year === +m[2])); return l.slice(0, 20); }
-  async function details(id, kind) { const t = kind === "serie" ? "tv" : "movie", d = await tmdb(`/${t}/${id}`, { append_to_response: "credits,external_ids,watch/providers" }), o = item(d, t); if (!o) throw new Error("tmdb");
+  /* sem tradução no cadastro principal, o TMDB devolve o nome original: procura o nome brasileiro nos títulos alternativos */
+  const br = async (o) => { if (!o || o.lang === "pt" || !o.orig || flat(o.title) !== flat(o.orig)) return o; const t = o.kind === "serie" ? "tv" : "movie";
+    const n = await once(`n:${t}${o.tmdb}`, 864e5, async () => { const j = await tmdb(`/${t}/${o.tmdb}/alternative_titles`), l = (j.titles || j.results || []).filter((x) => x.iso_3166_1 === "BR" && x.title), a = l.find((x) => !x.type) || l[0]; return a ? cut(a.title, 200) : ""; }).catch(() => ""); return n ? { ...o, title: n } : o; };
+  const nomes = async (l) => { const a = await Promise.all(l.map((x, i) => (i < 40 ? br(x) : x))); return a.map(({ lang: _l, ...x }) => x); };
+  const porImdb = async (c, kind) => { const f = await once("f" + c, 36e5, () => tmdb("/find/" + c, { external_source: "imdb_id" })), t = f.tv_results?.[0], m = f.movie_results?.[0], x = kind === "serie" ? t || m : m || t; return x ? { x, k: x === t ? "serie" : "filme" } : null; };
+  async function search(q) { q = cut(q, 120); if (!q) return []; const m = /^(.*\S)\s+\(?((?:19|20)\d{2})\)?$/.exec(q);
+    /* duas páginas; quando o nome é de ator ou direção, entram os trabalhos mais conhecidos da pessoa */
+    const run = async (s) => { const pg = (n) => tmdb("/search/multi", { query: s, include_adult: "false", region: "BR", page: String(n) }), a = await pg(1), b = a.total_pages > 1 ? await pg(2).catch(() => ({})) : {}, seen = new Set();
+      return [...(a.results || []), ...(b.results || [])].flatMap((x) => (x.media_type === "person" ? x.known_for || [] : [x])).map((x) => item(x)).filter((x) => x && !seen.has(x.kind + x.tmdb) && seen.add(x.kind + x.tmdb)); };
+    let l = await run(q); if (!l.length && m) l = (await run(m[1])).sort((a, b) => (b.year === +m[2]) - (a.year === +m[2])); return nomes(l.slice(0, 40)); }
+  async function details(id, kind) { const t = kind === "serie" ? "tv" : "movie", d = await tmdb(`/${t}/${id}`, { append_to_response: "credits,external_ids,watch/providers" }), o = (await nomes([item(d, t)].filter(Boolean)))[0]; if (!o) throw new Error("tmdb");
     if (!o.desc) { const e = await tmdb(`/${t}/${id}`, { language: "en-US" }).catch(() => ({})); if (e.overview) { o.desc = cut(e.overview, 1200); o.src = "en"; } }
     o.genres = (d.genres || []).slice(0, 4).map((g) => cut(g.name, 40)); o.mins = d.runtime || null; o.imdb = /^tt\d+$/.test(d.external_ids?.imdb_id || "") ? d.external_ids.imdb_id : "";
     o.dir = (t === "tv" ? d.created_by || [] : (d.credits?.crew || []).filter((c) => c.job === "Director")).slice(0, 3).map((c) => cut(c.name, 80)).join(", "); o.cast = (d.credits?.cast || []).slice(0, 4).map((c) => cut(c.name, 80)).join(", ");
@@ -46,7 +55,7 @@ export function createHandler(env, fetcher) {
     if (r.k) { const ids = (await Promise.all(r.k.map((w) => word(w).catch(() => [])))).flat(); if (!ids.length) return []; q.with_keywords = ids.join("|"); }
     const no = [...(t === "tv" ? [10763, 10764, 10767] : []), ...(["animacao", "familia"].includes(k) ? [] : [16])]; if (no.length) q.without_genres = no.join(",");
     const run = async (n) => ((await tmdb(`/discover/${t}`, { ...q, page: String(n) })).results || []).map((x) => item(x, t)).filter((x) => x && x.cover && /\p{Script=Latin}/u.test(x.title));
-    let l = await run(page); if (!l.length && page > 1) l = await run(1); return l.slice(0, 14).map((x) => ({ ...x, desc: "", src: "", g: k })); }
+    let l = await run(page); if (!l.length && page > 1) l = await run(1); return (await nomes(l.slice(0, 14))).map((x) => ({ ...x, desc: "", src: "", g: k })); }
 
   return async (req) => {
     const origin = req.headers.get("origin") || "", list = get("APP_ORIGINS").split(",").map((s) => s.trim().replace(/\/$/, "")).filter(Boolean);
@@ -63,9 +72,11 @@ export function createHandler(env, fetcher) {
     try {
       if (b.id) { const id = parseInt(b.id, 10), k = b.kind === "serie" ? "serie" : "filme"; if (!(id > 0)) return send(400, { error: "id" }); return send(200, { item: await once(k + id, 6e5, () => details(id, k)) }); }
       // Itens guardados antes do TMDB: acha pelo código do IMDb.
-      if (b.imdb) { const c = String(b.imdb); if (!/^tt\d{6,10}$/.test(c)) return send(400, { error: "id" }); const f = await once("f" + c, 36e5, () => tmdb("/find/" + c, { external_source: "imdb_id" })), t = f.tv_results?.[0], m = f.movie_results?.[0], x = b.kind === "serie" ? t || m : m || t; if (!x) return send(200, { item: null }); const k = x === t ? "serie" : "filme"; return send(200, { item: await once(k + x.id, 6e5, () => details(x.id, k)) }); }
+      if (b.imdb) { const c = String(b.imdb); if (!/^tt\d{6,10}$/.test(c)) return send(400, { error: "id" }); const h = await porImdb(c, b.kind); if (!h) return send(200, { item: null }); return send(200, { item: await once(h.k + h.x.id, 6e5, () => details(h.x.id, h.k)) }); }
+      // Vários de uma vez, só o básico: completa a busca com o que veio de outros catálogos.
+      if (Array.isArray(b.imdbs)) { const l = b.imdbs.slice(0, 16).filter((x) => /^tt\d{6,10}$/.test(x?.imdb || "")), r = await Promise.all(l.map((x) => porImdb(x.imdb, x.kind).then((h) => (h ? { ...item(h.x, h.k === "serie" ? "tv" : "movie"), imdb: x.imdb } : null)).catch(() => null))); return send(200, { list: await nomes(r.filter((x) => x && x.tmdb)) }); }
       // Filmes e séries em listas separadas, para um não tomar o lugar do outro. Título sem letra latina ainda não tem nome por aqui.
-      if (b.alta) return send(200, { list: await once("alta", 36e5, async () => { const r = await Promise.allSettled(["movie", "tv"].map(async (t) => ((await tmdb(`/trending/${t}/week`)).results || []).map((x) => item(x, t)).filter((x) => x && x.cover && /\p{Script=Latin}/u.test(x.title)).slice(0, 18))); const l = r.flatMap((x) => (x.status === "fulfilled" ? x.value : [])); if (!l.length) throw r[0].reason; return l; }) });
+      if (b.alta) return send(200, { list: await once("alta", 36e5, async () => { const r = await Promise.allSettled(["movie", "tv"].map(async (t) => ((await tmdb(`/trending/${t}/week`)).results || []).map((x) => item(x, t)).filter((x) => x && x.cover && /\p{Script=Latin}/u.test(x.title)).slice(0, 18))); const l = r.flatMap((x) => (x.status === "fulfilled" ? x.value : [])); if (!l.length) throw r[0].reason; return nomes(l); }) });
       // Indicações pelas categorias favoritas.
       if (Array.isArray(b.gosto)) { const ks = [...new Set(b.gosto.map(String))].filter((k) => Object.hasOwn(GOSTO, k)).slice(0, 8), pg = Math.min(5, Math.max(1, parseInt(b.pg, 10) || 1)); if (!ks.length) return send(200, { list: [] });
         const r = await Promise.allSettled(ks.flatMap((k) => ["tv", "movie"].map((t) => once(`g:${k}:${t}:${pg}`, 216e5, () => byTaste(k, t, pg))))), l = r.flatMap((x) => (x.status === "fulfilled" ? x.value : [])); if (!l.length && r.some((x) => x.status !== "fulfilled")) throw r.find((x) => x.status !== "fulfilled").reason; return send(200, { list: l }); }

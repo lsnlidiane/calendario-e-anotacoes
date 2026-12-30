@@ -86,6 +86,67 @@ export async function pagina(u, fetcher, resolve) {
   return { title: (me("og:title", "twitter:title") || text(tag(p.body, "title"))).slice(0, 240), src: (me("og:site_name") || new URL(p.url).hostname.replace(/^www\./, "")).slice(0, 80), img: (img ? abs(img, p.url) : "").replace(/^http:/, "https:"), text: me("og:description", "description", "twitter:description").slice(0, 280), date: Number.isFinite(d) ? Math.min(d, Date.now()) : null };
 }
 
+/* ---------- indicações de livros, filmes e séries numa página ----------
+   Lê os dados estruturados, títulos, listas, negritos e textos entre aspas, e devolve os nomes prováveis. Quem confere se existe é o app, nos catálogos. */
+const NOPE = /^(leia( tamb[eé]m| mais)?|veja( mais| tamb[eé]m)?|confira|saiba mais|compartilh\w*|coment[aá]rios?|sinopse|resumo|conclus[aã]o|introdu[cç][aã]o|sum[aá]rio|[ií]ndice|autora?|editora|p[aá]ginas|g[eê]nero|onde (assistir|comprar|ler)|comprar?|compre|dispon[ií]vel|elenco|dire[cç][aã]o|nota|ano|newsletter|publicidade|continua|mais lidas|relacionad\w*|posts?|categorias?|tags?|sobre( n[oó]s| o autor| a autora)?|contato|menu|in[ií]cio|home|perguntas frequentes|faq|refer[eê]ncias|fontes?|cr[eé]ditos|foto|imagem|amazon|clique|assine|siga|inscreva|kindle|share|related|read more|b[oô]nus|dicas?|instagram|facebook|twitter|whatsapp|pinterest|telegram|tiktok|youtube|netflix|prime video|disney\+?|hbo ?max|max|globoplay|apple tv\+?|cap[ií]tulos?|temporadas?|epis[oó]dios?)\b[\s:!.]*$/i;
+const NT = "(?!\\p{L}+\\s*:)(?:\\p{Lu}\\.(?:\\s?\\p{Lu}\\.)*|\\p{Lu}[\\p{L}'’-]*)", NM = NT + "(?:\\s+(?:(?:d[aeo]s?|e|van|von|de la|le|di|&)\\s+)?" + NT + "){0,6}";
+/** "3. Garota Exemplar, de Gillian Flynn (2012)" vira { t, a, y, n }. */
+export function linha(s) {
+  let t = String(s || "").replace(/\p{Extended_Pictographic}|\uFE0F|\u20E3/gu, " ").replace(/https?:\/\/\S+/g, " ").replace(/\s+/g, " ").trim(), n = false, a = "", y = null, m;
+  t = t.replace(/^(?:[-•*·–—>►▶✔✅]+\s*)+/, "").replace(/^[([]?\d{1,2}:\d{2}(?::\d{2})?[)\]]?\s*[-–—|:]?\s*/, ""); if ((m = /^(?:#|n[ºo°]\.?\s*)?\d{1,3}(?:\s*[.)ºª:–—-]+\s*|\s+(?=["“«]))/i.exec(t)) && m[0].length < t.length) { n = true; t = t.slice(m[0].length); }
+  t = t.replace(/^(?:t[ií]tulo|livro|filme|s[eé]rie)\s*:\s*/i, () => { n = true; return ""; }).trim();
+  if ((m = /\s*[([](?:[^()[\]]*?\b)?((?:19|20)\d{2})(?:\s*[-–—]\s*(?:\d{4}|presente|atual)?)?[^()[\]]*[)\]]\s*/.exec(t))) { y = +m[1]; const pos = t.slice(m.index + m[0].length), x = new RegExp("^[\\s,–—|-]*(?:de|do|da|por|by)\\s+(" + NM + ")", "u").exec(pos); if (x) a = x[1]; t = m.index > 1 ? t.slice(0, m.index).trim() : pos.trim(); }
+  const q = /^["“”«']([^"“”«»]{2,90})["“”»'](.*)$/u.exec(t); let rest = "";
+  if (q) { t = q[1]; rest = q[2]; n = true; m = new RegExp("^[\\s,–—(|-]*(?:(?:de|do|da|por|by|escrito por|autora?:)\\s+)?(" + NM + ")", "u").exec(rest); if (m) a = m[1]; }
+  else if ((m = new RegExp("^(.{2,90}?)\\s*\\((" + NM + ")\\)", "u").exec(t)) && / /.test(m[2])) { t = m[1]; a = m[2]; }
+  else if (n && (m = /^(.{2,60}?)\s+(?:é|foi|traz|conta|narra|mostra|te faz|vai)\s+\S/.exec(t))) return { t: limpo(t), a: "", y, n, alt: { t: limpo(m[1]), a: "" } };
+  else if ((m = new RegExp("^(.{2,90}?)(?:\\s*[,–—|(-]\\s*|\\s+)(?:por|by|escrito por|autora?:)\\s+(" + NM + ")", "u").exec(t)) || (m = new RegExp("^(.{2,90}?)\\s*[,–—|-]\\s*(?:de|do|da)\\s+(" + NM + ")", "u").exec(t)) || (m = new RegExp("^(.{2,90}?)\\s+[–—|-]\\s+(" + NM + ")\\s*(?:$|[,(:.])", "u").exec(t))) { t = m[1]; a = m[2]; }
+  else if ((m = new RegExp("^(.{4,80}?)\\s+de\\s+(" + NM + ")$", "u").exec(t)) && / /.test(m[2]) && !/^(?:d[aeo]s?|e)$/i.test(m[2].split(" ")[1])) return { t: limpo(t), a: "", y, n, alt: { t: limpo(m[1]), a: m[2] } };
+  else if (!a && (m = new RegExp("^([^,]{2,80}),\\s+(" + NM + ")$", "u").exec(t)) && / /.test(m[2])) return { t: limpo(t), a: "", y, n, alt: { t: limpo(m[1]), a: m[2] } };
+  return { t: limpo(t), a: limpo(a), y, n };
+}
+const limpo = (s) => String(s || "").replace(/\s*[([](?:netflix|prime video|amazon prime|disney\+?|hbo( max)?|max|globoplay|apple tv\+?|filme|livro|s[eé]rie)[)\]]\s*$/i, "").replace(/^[\s"“”«»'‘’*_:;,.–—|-]+|[\s"“”«»'‘*_:;,–—|-]+$/g, "").replace(/([^.])\.$/, "$1").trim();
+const serve = (c) => { const x = c.t; return x.length > 1 && x.length <= 90 && x.split(" ").length <= 14 && /\p{L}/u.test(x) && !NOPE.test(x) && !/[?]$/.test(x) && !/^(os|as|top|\d+)\s+(\d+\s+)?(melhores|livros|filmes|s[eé]ries)\b/i.test(x) && !/^(melhores\s+)?(livros|filmes|s[eé]ries)\s+(de|para|que|sobre|do|da)\b/i.test(x); };
+export function indicacoes(html) {
+  const G = {}, put = (g, c) => { if (c && serve(c)) (G[g] = G[g] || []).push(c); }, out = [], seen = new Set();
+  const plano = !/<\/(p|div|li|h[1-6]|body|span|a|td)>/i.test(html);
+  if (plano) { String(html).split(/\r?\n/).map((x) => x.trim()).filter(Boolean).forEach((x) => { const c = linha(x); if (serve(c)) put(c.n || c.a || c.alt || c.y ? "li" : "txt", c); (x.match(/[“"«][^”"»]{2,90}[”"»][^“"«]{0,60}/g) || []).forEach((k) => put("aspas", linha(k))); }); }
+  else {
+    /* dados estruturados */
+    const walk = (o, d) => { if (!o || typeof o !== "object" || d > 8) return; if (Array.isArray(o)) return o.forEach((x) => walk(x, d + 1)); const ty = [].concat(o["@type"] || []).join(" "), au = [].concat(o.author || o.creator || [])[0];
+      if (/Book|Movie|TVSeries|TVSeason|CreativeWorkSeries/.test(ty) && o.name) { const c = linha(text(o.name)); return put("ld", { t: c.t, a: limpo(text(typeof au === "string" ? au : au?.name || "")) || c.a, y: +(String(o.datePublished || o.dateCreated || "").match(/\d{4}/) || [])[0] || c.y, n: true }); }
+      if (/ListItem/.test(ty) && !o.item?.name && o.name) return put("ldi", { ...linha(text(o.name)), n: true }); if (/ListItem/.test(ty) && typeof o.item?.name === "string" && !/Book|Movie|TV/.test([].concat(o.item["@type"] || []).join(" "))) return put("ldi", { ...linha(text(o.item.name)), n: true });
+      if (/BreadcrumbList|SiteNavigation|Organization|Person/.test(ty)) return; Object.values(o).forEach((x) => walk(x, d + 1)); };
+    for (const m of html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) { try { walk(JSON.parse(m[1].trim()), 0); } catch { /* bloco ruim */ } }
+    let h = html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|iframe|template)\b[\s\S]*?<\/\1\s*>/gi, " ");
+    /* Goodreads e Letterboxd têm marcas próprias */
+    for (const m of h.matchAll(/<a\b[^>]*class="[^"]*bookTitle[^"]*"[^>]*>([\s\S]*?)<\/a>([\s\S]{0,1500}?)(?=class="[^"]*bookTitle|$)/gi)) { const c = linha(text(m[1])), a = m[2].match(/class="[^"]*authorName[^"]*"[^>]*>([\s\S]*?)<\/a>/i); put("ld", { t: c.t, y: c.y, n: true, a: a ? text(a[1]) : c.a }); }
+    for (const m of h.matchAll(/\sdata-(?:item|film)-(?:full-display-)?name="([^"]+)"/gi)) put("ld", { ...linha(decode(m[1])), n: true });
+    const art = [...h.matchAll(/<(article|main)\b[^>]*>[\s\S]*?<\/\1\s*>/gi)].map((m) => m[0]).sort((a, b) => b.length - a.length)[0]; if (art && text(art).length > 600) h = art;
+    const corte = h.search(/<[^>]+(?:id|class)="[^"]*\b(comments?|comentarios|related|relacionad\w*|leia-tambem)\b[^"]*"/i); if (corte > 2000 && text(h.slice(0, corte)).length > 600) h = h.slice(0, corte);
+    const re = /<(h[1-6]|li|p|figcaption|td|strong|b|em|i|cite)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
+    const olha = (src) => { for (const m of src.matchAll(re)) { const g = m[1].toLowerCase(), tx = text(m[2]), at = m.index + m[0].length;
+      if (/^h/.test(g)) { const c = linha(tx); if (!c.a && !c.alt) { const f = text(src.slice(at, at + 1800).split(/<h[1-6]\b/i)[0]), x = new RegExp("(?:[Aa]utora?(?:\\(a\\))?s?\\s*:|[Ee]scrito por|\\b[Ll]ivro de)\\s*(" + NM + ")", "u").exec(f.slice(0, 500)); if (x) c.a = limpo(x[1]); const yy = !c.y && /(?:ano|lan[cç]amento)[^:]{0,15}:\s*[^\d]{0,12}((?:19|20)\d{2})/i.exec(f.slice(0, 700)); if (yy) c.y = +yy[1]; } put(g, c); continue; }
+      if (g === "p" || g === "li" || g === "td" || g === "figcaption") { if (tx.length <= 130) { const c = linha(tx); if (g !== "p" || c.n || (c.a && tx.length <= c.t.length + c.a.length + 16 && !/^(comece|depois|outr[oa]|tamb[eé]m|j[aá]|se|para|em|no|na|com|foto|cena|texto)\b/i.test(tx))) put(g, c); } else if (g === "li") { const c = linha(tx.split(/[:.]\s/)[0]); if (c.a || c.n) put(g, c); }
+        (tx.match(/[“"«][^”"»]{2,90}[”"»][^“"«]{0,60}/g) || []).forEach((k) => put("aspas", linha(k)));
+        for (const e of m[2].matchAll(/<(strong|b|em|i|cite)\b[^>]*>([\s\S]*?)<\/\1\s*>(?=([\s\S]{0,160}))/gi)) { const c = linha(text(e[2])); if (!c.a) { const x = new RegExp("^[\\s,–—(|-]*(?:de|do|da|por|by)\\s+(" + NM + ")", "u").exec(text(e[3])); if (x) c.a = limpo(x[1]); } put(/^(strong|b)$/i.test(e[1]) ? "forte" : "ital", c); } } else put(/^(strong|b)$/.test(g) ? "forte" : "ital", linha(tx)); } };
+    olha(h); for (const m of h.matchAll(/<img\b[^>]*>/gi)) { const al = attr(m[0], "alt").replace(/^(capa|poster|p[oô]ster|cartaz|imagem|foto|cena)\s+(d[aeo]s?\s+)?((livro|filme|s[eé]rie)\s+)?/i, ""); if (al && al.length < 90) put("img", linha(al)); }
+  }
+  /* o grupo que mais parece uma lista de obras manda; os outros só entram quando ele é fraco */
+  const bom = (l) => l.filter((c) => c.n || c.a || c.alt || c.y).length, uq = (l) => l.filter((c, i) => l.findIndex((d) => flat(d.t) === flat(c.t)) === i); Object.keys(G).forEach((k) => (G[k] = uq(G[k])));
+  const peso = { ld: 6, ldi: 1, h1: 0, h2: 1.6, h3: 1.7, h4: 1.5, h5: 1.2, h6: 1, li: 1.2, p: 1.1, forte: 1.2, ital: 1.1, aspas: 1.1, td: 1, img: .5, figcaption: .8, txt: .6 };
+  const rank = Object.keys(G).filter((k) => peso[k]).map((k) => [bom(G[k]) >= 3 ? bom(G[k]) * peso[k] : 0, k]).sort((a, b) => b[0] - a[0]);
+  let ks = rank[0]?.[0] ? [rank[0][1]] : []; const forte = ks[0]; if (forte) rank.slice(1).forEach(([v, k]) => { if (v >= rank[0][0] * .8 && k !== "img") ks.push(k); }); else ks = ["h2", "h3", "h4", "ital", "aspas", "forte", "li", "txt", "p", "img"].filter((k) => G[k]);
+  ks.forEach((k) => (forte && bom(G[k]) >= G[k].length * .5 ? G[k].filter((c) => c.n || c.a || c.alt || c.y) : G[k]).forEach((c) => { const f = flat(c.t); if (!f || seen.has(f) || (c.alt && seen.has(flat(c.alt.t)))) return; seen.add(f); if (c.alt) seen.add(flat(c.alt.t)); out.push({ t: c.t, a: c.a || "", y: c.y || null, certo: !!(c.n || c.a || c.alt || c.y), ...(c.alt ? { alt: c.alt } : {}) }); }));
+  return out.slice(0, 80);
+}
+export async function lista(b, fetcher, resolve) {
+  if (b.text) return { title: "", src: "", itens: indicacoes(String(b.text).slice(0, 60000)) };
+  let u = String(b.url || "").trim().slice(0, 1500); if (!/^https?:\/\//i.test(u)) u = "https://" + u; if (!safe(u)) throw new Error("endereco"); const p = await open(u, fetcher, resolve), host = new URL(p.url).hostname.replace(/^www\./, "");
+  if (/(^|\.)(youtube\.com|youtu\.be)$/.test(host)) { const m = /"shortDescription":("(?:[^"\\]|\\.)*")/.exec(p.body); let d = ""; try { d = JSON.parse(m[1]); } catch { /* sem descrição */ } return { title: text(tag(p.body, "title")).slice(0, 200), src: "YouTube", itens: d ? indicacoes(d) : [] }; }
+  const og = (p.body.match(/<meta\b[^>]*>/gi) || []).find((x) => /og:site_name/i.test(x)); return { title: text(tag(p.body, "title")).slice(0, 200), src: (og ? text(attr(og, "content")) : "").slice(0, 60) || host, itens: indicacoes(p.body) };
+}
+
 /** Canal do YouTube pelo link, pelo @ ou pelo nome. Só vídeos longos (UULF…), sem Shorts nem lives; se o canal não tiver, o RSS normal. */
 export async function canal(q, fetcher, resolve) {
   q = String(q || "").trim().slice(0, 300); const F = "https://www.youtube.com/feeds/videos.xml?", tries = []; let m;
@@ -181,6 +242,7 @@ export function createHandler(env, fetcher, resolve) {
     if (b.action === "find") { try { return send(200, await find(String(b.url || "").slice(0, 600), fetcher, resolve)); } catch (e) { const m = String(e?.message || ""); return send(200, { error: /^(endereco|semrss)$/.test(m) ? m : "abrir" }); } }
     if (b.action === "search") { try { return send(200, { options: await search(b.q, fetcher, resolve) }); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "nome" : "abrir" }); } }
     if (b.action === "pagina") { try { return send(200, await pagina(b.url, fetcher, resolve)); } catch { return send(200, { error: "abrir" }); } }
+    if (b.action === "indicacoes") { try { return send(200, await lista(b, fetcher, resolve)); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "endereco" : "abrir" }); } }
     if (b.action === "canal") { try { return send(200, { canais: await canal(b.q, fetcher, resolve) }); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "read") {
       const l = [...new Set((Array.isArray(b.feeds) ? b.feeds : []).map(String))].slice(0, 80), out = []; let i = 0;
