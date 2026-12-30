@@ -1038,16 +1038,39 @@
       }).subscribe(function (st) { rtOk = st === 'SUBSCRIBED'; if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT') { var c = rtChan; setTimeout(function () { if (rtChan === c) { rtStop(); rtStart(); } }, 15000); } });
     } catch (e) { rtChan = null; rtOwner = null; }
   }
-  function rtPull(o) { clearTimeout(rtTimer); rtTimer = setTimeout(function () { if (!isCurrentOwner(o)) return; if (pushing || pulling) { rtPull(o); return; } pullState(); }, 350); }
+  function rtPull(o) { clearTimeout(rtTimer); rtTimer = setTimeout(function () { if (!isCurrentOwner(o)) return; if (pushing || pulling) { rtPull(o); return; } pullState(true); }, 350); }
   function rtSend() { if (rtChan && rtOk && lastKnownRevision != null) { try { var x = rtChan.send({ type: 'broadcast', event: 'rev', payload: { rev: lastKnownRevision, dev: rtDev } }); if (x && x.catch) x.catch(function () {}); } catch (e) {} } }
 
-  function pullState() {
+  /* Revisão do servidor cujo conteúdo este aparelho já tem (junto do hash daquele conteúdo). */
+  function revKey(ownerId) { return 'ca-rev:user-' + ownerId; }
+  function setRevMark(ownerId) { try { localStorage.setItem(revKey(ownerId), lastKnownRevision + '|' + getConfirmedHash(ownerId)); } catch (e) {} }
+  function sameAsServer(ownerId, rev) {
+    if (rev == null) return false;
+    if (pulledOwners[ownerId]) return rev === lastKnownRevision;
+    /* Primeira conferida ao abrir: só vale se o que está guardado aqui é mesmo o conteúdo daquela revisão. */
+    var h = getConfirmedHash(ownerId), local = state(), mark = null;
+    try { mark = localStorage.getItem(revKey(ownerId)); } catch (e) {}
+    return !!(h && mark === rev + '|' + h && local && !isNearEmptyState(local) &&
+      (readPending(ownerId) || stateHash(local) === h));
+  }
+  /* Antes de baixar tudo, pergunta só o número da revisão. direto = já se sabe que mudou. */
+  function pullState(direto) {
     if (!sb || !user) return Promise.resolve();
     var ownerId = String(user.id);
     if (pulling && pullingOwnerId === ownerId) return pulling;
     pullingOwnerId = ownerId;
-    pulling = queryWithTimeout(sb.from('settings').select('data,updated_at,state_revision').eq('owner_id', ownerId).maybeSingle(), 20000, 'ler o servidor').then(function (r) {
+    var full = function () { return queryWithTimeout(sb.from('settings').select('data,updated_at,state_revision').eq('owner_id', ownerId).maybeSingle(), 20000, 'ler o servidor'); };
+    pulling = (direto === true ? full() : queryWithTimeout(sb.from('settings').select('state_revision').eq('owner_id', ownerId).maybeSingle(), 15000, 'conferir revisão').then(function (q) {
+      if (!isCurrentOwner(ownerId) || q.error || !q.data || !sameAsServer(ownerId, q.data.state_revision)) return full();
+      lastKnownRevision = q.data.state_revision; pulledOwners[ownerId] = true; rtStart();
+      return null;
+    })).then(function (r) {
       if (!isCurrentOwner(ownerId)) return;
+      if (!r) {
+        if (hasPendingLocal(ownerId)) return pushState(true);
+        if (!pendingGoogleRows()) setSyncIndicator('ok', 'Sincronizado');
+        return;
+      }
       if (r.error) throw r.error;
       if (r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
       var remote = r.data && r.data.data && r.data.data.appState;
@@ -1072,7 +1095,7 @@
         merged._cloudUpdatedAt = savedAt || merged._cloudUpdatedAt || 0;
         /* Pull sem alteração real NÃO chama push: o remoto vira o hash
            confirmado e só diferença de conteúdo do merge reenvia (1x). */
-        setConfirmedHash(ownerId, stateHash(remote)); setBaseline(ownerId, remote); pulledOwners[ownerId]=true; rtStart();
+        setConfirmedHash(ownerId, stateHash(remote)); setBaseline(ownerId, remote); setRevMark(ownerId); pulledOwners[ownerId]=true; rtStart();
         window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
         var mergedNow = state() || merged;
         if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
@@ -1110,7 +1133,7 @@
     lastRemoteLook = Date.now();
     return queryWithTimeout(sb.from('settings').select('state_revision').eq('owner_id', ownerId).maybeSingle(), 15000, 'conferir novidades').then(function (r) {
       if (!isCurrentOwner(ownerId) || pushing || !r || r.error || !r.data) return;
-      if (r.data.state_revision !== lastKnownRevision) return pullState();
+      if (r.data.state_revision !== lastKnownRevision) return pullState(true);
     }).catch(function () {});
   }
 
@@ -1127,7 +1150,7 @@
         return queryWithTimeout(sb.from('settings').select('state_revision').eq('owner_id', ownerId).maybeSingle(), 15000, 'conferir servidor');
       }).then(function (r) {
         if (!r || r.error) return { ok: false, erro: true };
-        return pullState().then(function () {
+        return pullState(!!(r.data && !sameAsServer(ownerId, r.data.state_revision))).then(function () {
           var google = serverSync.connected || googleToken || googleWasConnected() ? googleSync({ silent: true, force: true }).catch(function () {}) : null;
           var fin = window.Fin && window.Fin.sync ? Promise.resolve(window.Fin.sync()).catch(function () {}) : null;
           return limit(Promise.all([google, fin]), 12000);
@@ -1228,7 +1251,7 @@
         if (r && r.data && r.data.state_revision != null) lastKnownRevision = r.data.state_revision;
         /* Confirmação do servidor: só agora a fila daquela sequência limpa.
            Mudança feita durante o envio tem seq maior e continua pendente. */
-        setConfirmedHash(ownerId, stateHash(snapshot)); setBaseline(ownerId, snapshot);
+        setConfirmedHash(ownerId, stateHash(snapshot)); setBaseline(ownerId, snapshot); setRevMark(ownerId);
         clearPendingIf(ownerId, snapSeq);
         pushRetryAttempt = 0;
         lastCloudError = null;
@@ -1730,6 +1753,7 @@
              diferença real (edição feita durante a sincronização) —
              diferença só de confirmação NÃO reenvia estado. */
           setConfirmedHash(ownerId, stateHash(confirmedBase)); setBaseline(ownerId, confirmedBase);
+          if (result.revision != null && lastKnownRevision != null && Number(result.revision) >= Number(lastKnownRevision)) { lastKnownRevision = Number(result.revision); setRevMark(ownerId); }
           window.AppState.setState(merged, { source: 'cloud', ownerId: ownerId });
           var mergedNow = state() || merged;
           if (stateHash(mergedNow) !== getConfirmedHash(ownerId)) {
@@ -1760,7 +1784,7 @@
         schedulePushRetry(activeOwnerId);
         var e = new Error('local_pending'); e.code = 'transient'; e.quiet = true; throw e;
       }
-      return invokeGoogleSyncFunction('sync', { force: !!(opts && opts.force) });
+      return invokeGoogleSyncFunction('sync', { force: !!(opts && opts.force), rev: activeOwnerId && pulledOwners[activeOwnerId] ? lastKnownRevision : null });
     }).then(function (result) {
       lastGoogleSyncAt = Date.now();
       return applyServerResult(result, localAtStart);
@@ -2842,7 +2866,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261230-conserto'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261230-leve'; /* subir junto com sw.js a cada publicação */
   var swHadController = !!('serviceWorker' in navigator && navigator.serviceWorker.controller);
   var swReloadGuard = false;
   function reloadOnceForNewSw() {

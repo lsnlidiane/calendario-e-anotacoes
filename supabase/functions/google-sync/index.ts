@@ -584,10 +584,12 @@ function mapGoogleTask(t, list) {
   };
 }
 
+function shortHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return s.length + ":" + h.toString(36); }
 function uniqById(rows) { const seen = new Set(); return (rows || []).filter((r) => { const k = String(r && r.id); if (seen.has(k)) return false; seen.add(k); return true; }); }
 async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) {
   const now = ctx.now();
   const failures = [];
+  let news = 0; // novidades vindas do Google nesta leitura (leitura completa conta como novidade)
   const calList = await googleFetchAll(ctx, accessToken,
     CAL + "/users/me/calendarList?maxResults=250", refreshAccessToken);
   const taskLists = await googleFetchAll(ctx, accessToken,
@@ -654,6 +656,7 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
       failures.push({ area: "calendar", id: cal.id, code: safeErrorCode(err) });
       continue;
     }
+    news += incremental ? result.items.length : 1;
     if (!incremental) {
       for (const [gid, row] of Array.from(eventSnapshot.entries())) {
         if (row.calendarId === cal.id) eventSnapshot.delete(gid);
@@ -712,6 +715,9 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
       failures.push({ area: "tasks", id: list.id, code: safeErrorCode(err) });
       continue;
     }
+    // A leitura por data repete de propósito o último minuto já visto: só conta o que é mais novo.
+    const seenUntil = cursor.updatedMin ? Date.parse(cursor.updatedMin) + 60000 : 0;
+    news += incremental ? result.items.filter((r) => !r.updated || Date.parse(r.updated) > seenUntil).length : 1;
     if (!incremental) {
       for (const [gid, row] of Array.from(taskSnapshot.entries())) {
         if (row.listId === list.id) taskSnapshot.delete(gid);
@@ -751,6 +757,7 @@ async function pullGoogle(ctx, accessToken, refreshAccessToken, state, cursors) 
     events: Array.from(eventSnapshot.values()),
     tasks: Array.from(taskSnapshot.values()),
     cursors: { calendar: nextCalendarCursors, tasks: nextTaskCursors },
+    news, sig: shortHash(JSON.stringify([gCals, gLists])),
     // Excluídos explicitamente no Google (deleted/cancelled no pull):
     // confirma a tombstone local sem precisar de DELETE de novo.
     deletedGoogleIds: {
@@ -1529,6 +1536,30 @@ async function writeSettingsConditional(ctx, ownerId, appState, revision) {
   return rows.length > 0;
 }
 
+// Rodada automática sem novidade: se a conta está na mesma revisão da última
+// sincronização completa, a fila está vazia e o Google não trouxe nada, não há
+// o que fazer. Evita baixar o estado inteiro (mais de 1 MB) a cada 5 minutos.
+async function quietRound(ctx, ownerId, credential, syncState) {
+  const mark = syncState.task_cursors || {};
+  if (mark._rev == null || !mark._sig || syncState.last_error_code) return null;
+  const row = await dbSelectOne(ctx, "settings", { owner_id: ownerId }, "state_revision");
+  if (!row || Number(row.state_revision) !== Number(mark._rev)) return null;
+  if ((await pendingOutboxItems(ctx, ownerId)).length) return null;
+  let accessToken = await getAccessToken(ctx, ownerId, credential, false);
+  const refresh = async () => (accessToken = await getAccessToken(ctx, ownerId, credential, true));
+  const pulled = await pullGoogle(ctx, accessToken, refresh, {},
+    { calendar: syncState.calendar_cursors || {}, tasks: mark });
+  if (pulled.failures.length || pulled.news || pulled.sig !== mark._sig) return null;
+  await dbPatch(ctx, "google_sync_state", { owner_id: ownerId }, {
+    calendar_cursors: pulled.cursors.calendar,
+    task_cursors: Object.assign({}, pulled.cursors.tasks,
+      { _rev: mark._rev, _sig: mark._sig }, mark._rem ? { _rem: mark._rem } : {}),
+    last_sync_at: iso(ctx.now()), last_success_at: iso(ctx.now()),
+    consecutive_failures: 0, next_attempt_at: iso(ctx.now() + 5 * 60000),
+    updated_at: iso(ctx.now()),
+  });
+  return { connected: true, ok: true, quiet: true };
+}
 async function syncOwner(ctx, ownerId, opts) {
   opts = opts || {};
   const credential = await dbSelectOne(ctx, "google_credentials",
@@ -1552,6 +1583,10 @@ async function syncOwner(ctx, ownerId, opts) {
   if (!locked.length) return { connected: true, skipped: true, reason: "locked" };
 
   try {
+    if (opts.cron) {
+      const quiet = await quietRound(ctx, ownerId, credential, syncState).catch(() => null);
+      if (quiet) return quiet;
+    }
     const initial = await readSettings(ctx, ownerId);
     const state = stripStaleSyncMeta(initial.appState || {});
     if (!opts.force && state._googleSyncPausedUntil &&
@@ -1668,7 +1703,11 @@ async function syncOwner(ctx, ownerId, opts) {
           : 5 * 60000);
     await dbPatch(ctx, "google_sync_state", { owner_id: ownerId }, {
       calendar_cursors: pulled.cursors.calendar,
-      task_cursors: pulled.cursors.tasks,
+      task_cursors: Object.assign({}, pulled.cursors.tasks,
+        syncState.task_cursors && syncState.task_cursors._rem ? { _rem: syncState.task_cursors._rem } : {},
+        // Só marca "está tudo em dia nesta revisão" quando não sobrou nada por fazer.
+        !hasFailures && !rawPendingItems.length && !desiredFinal.length
+          ? { _rev: finalRevision, _sig: pulled.sig } : {}),
       last_sync_at: iso(ctx.now()),
       last_success_at: hasFailures ? syncState.last_success_at : iso(ctx.now()),
       last_error_code: hasFailures ? failures[0].code : null,
@@ -2114,6 +2153,38 @@ async function sendWebPush(ctx, subscription, payload) {
   });
   return res.status;
 }
+// Só as linhas que podem avisar até `until`. Mesmo resultado de dueReminders no estado inteiro.
+function reminderRows(st, now, until) {
+  const lead = (r) => Math.max(0, ...(Array.isArray(r.reminders) ? r.reminders : []).map((x) => Math.min(40320, Number(x && x.minutes) || 0))) * 60000;
+  const has = (r) => r && !r.deletedAt && Array.isArray(r.reminders) && r.reminders.length;
+  const near = (r, start) => start != null && start - lead(r) <= until && start >= now - 8 * 864e5;
+  const pick = (r, ks) => { const o = {}; for (const k of ks) if (r[k] != null) o[k] = r[k]; return o; };
+  return {
+    tasks: (st.tasks || []).filter((t) => has(t) && t.status !== "completed" && t.kanban !== "concluido" && near(t, parseWhenMs(t.due, t.time || "09:00")))
+      .map((t) => pick(t, ["id", "title", "due", "time", "reminders"])),
+    events: (st.events || []).filter((e) => has(e) && ((e.recurrence && e.recurrence !== "none") || near(e, parseWhenMs(e.startAt, e.allDay ? "09:00" : null))))
+      .map((e) => pick(e, ["id", "title", "startAt", "allDay", "recurrence", "reminders"])),
+    items: (st.items || []).filter((i) => has(i) && near(i, parseWhenMs(itemDateValue(i), "09:00")))
+      .map((i) => pick(i, ["id", "title", "props", "reminders"])),
+  };
+}
+// Os lembretes das próximas 12 h ficam guardados junto do estado da sincronização,
+// presos à revisão da conta: mudou qualquer coisa, refaz.
+async function reminderState(ctx, ownerId) {
+  const now = ctx.now();
+  const [row, sync] = await Promise.all([
+    dbSelectOne(ctx, "settings", { owner_id: ownerId }, "state_revision"),
+    dbSelectOne(ctx, "google_sync_state", { owner_id: ownerId }, "task_cursors,updated_at")]);
+  const rem = sync && sync.task_cursors && sync.task_cursors._rem;
+  if (row && rem && rem.rev === Number(row.state_revision) && now < rem.until && now >= rem.from) return rem.st;
+  const full = await readSettings(ctx, ownerId);
+  if (!sync) return full.appState;
+  const until = now + 12 * 36e5, st = reminderRows(full.appState || {}, now, until);
+  const task_cursors = Object.assign({}, sync.task_cursors || {}, { _rem: { rev: full.revision, from: now, until, st } });
+  // Se uma sincronização gravou no meio, não passa por cima: fica para a próxima.
+  await dbPatch(ctx, "google_sync_state", { owner_id: ownerId, updated_at: sync.updated_at }, { task_cursors }).catch(() => {});
+  return full.appState;
+}
 async function runPushCron(ctx) {
   if (!ctx.env.VAPID_PUBLIC_KEY || !ctx.env.VAPID_PRIVATE_KEY) {
     return { skipped: true, reason: "push_not_configured" };
@@ -2134,8 +2205,7 @@ async function runPushCron(ctx) {
   }
   let sent = 0, removed = 0, failed = 0;
   for (const [ownerId, ownerSubs] of byOwner) {
-    const { appState } = await readSettings(ctx, ownerId);
-    const due = dueReminders(appState, ctx.now());
+    const due = dueReminders(await reminderState(ctx, ownerId), ctx.now());
     if (!due.length) continue;
     const already = await dbRequest(ctx,
       "push_sent?select=dedupe_key,endpoint&owner_id=eq." + q(ownerId) +
@@ -2198,8 +2268,8 @@ async function runCron(ctx) {
       Date.parse(state.last_success_at) < ctx.now() - 5 * 60000;
     if (!due) continue;
     try {
-      const r = await syncOwner(ctx, credential.owner_id, {});
-      results.push({ ownerId: credential.owner_id, ok: !!r.ok, skipped: !!r.skipped });
+      const r = await syncOwner(ctx, credential.owner_id, { cron: true });
+      results.push({ ownerId: credential.owner_id, ok: !!r.ok, skipped: !!r.skipped, quiet: !!r.quiet });
     } catch (err) {
       results.push({ ownerId: credential.owner_id, ok: false, code: err.syncCode || safeErrorCode(err) });
     }
@@ -2286,7 +2356,11 @@ export function createHandler(deps) {
       let result;
       if (body.action === "status") result = await statusFor(ctx, user.id);
       else if (body.action === "connect") result = await connectGoogle(ctx, user, body.code);
-      else if (body.action === "sync") result = await syncOwner(ctx, user.id, { force: !!body.force });
+      else if (body.action === "sync") {
+        result = await syncOwner(ctx, user.id, { force: !!body.force });
+        // O aparelho já tem esta revisão: não devolve o estado inteiro de novo.
+        if (result && result.appState && body.rev != null && Number(body.rev) === Number(result.revision)) delete result.appState;
+      }
       else if (body.action === "create_dest" || body.action === "rename_list") result = await manageDest(ctx, user.id, body.action, body);
       else if (body.action === "disconnect") result = await disconnectGoogle(ctx, user.id);
       else return jsonResponse(ctx, req, 400, { ok: false, code: "unknown_action" });
@@ -2341,6 +2415,9 @@ export const __test = {
   decryptSecret,
   hmacHex,
   dueReminders,
+  reminderRows,
+  reminderState,
+  runCron,
   parseWhenMs,
   encryptPushPayload,
   vapidJwt,
