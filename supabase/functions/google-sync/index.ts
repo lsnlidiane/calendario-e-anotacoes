@@ -1544,7 +1544,8 @@ async function quietRound(ctx, ownerId, credential, syncState) {
   if (mark._rev == null || !mark._sig || syncState.last_error_code) return null;
   const row = await dbSelectOne(ctx, "settings", { owner_id: ownerId }, "state_revision");
   if (!row || Number(row.state_revision) !== Number(mark._rev)) return null;
-  if ((await pendingOutboxItems(ctx, ownerId)).length) return null;
+  // Pedido recusado de vez (held), sem ninguém querendo mais, não conta como trabalho.
+  if ((await pendingOutboxItems(ctx, ownerId)).some((i) => i.status !== "held")) return null;
   let accessToken = await getAccessToken(ctx, ownerId, credential, false);
   const refresh = async () => (accessToken = await getAccessToken(ctx, ownerId, credential, true));
   const pulled = await pullGoogle(ctx, accessToken, refresh, {},
@@ -1706,7 +1707,8 @@ async function syncOwner(ctx, ownerId, opts) {
       task_cursors: Object.assign({}, pulled.cursors.tasks,
         syncState.task_cursors && syncState.task_cursors._rem ? { _rem: syncState.task_cursors._rem } : {},
         // Só marca "está tudo em dia nesta revisão" quando não sobrou nada por fazer.
-        !hasFailures && !rawPendingItems.length && !desiredFinal.length
+        !hasFailures && !desiredFinal.length &&
+          !rawPendingItems.some((i) => i.status !== "held")
           ? { _rev: finalRevision, _sig: pulled.sig } : {}),
       last_sync_at: iso(ctx.now()),
       last_success_at: hasFailures ? syncState.last_success_at : iso(ctx.now()),
