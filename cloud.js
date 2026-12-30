@@ -2592,13 +2592,13 @@
                 if ((old.reminders || []).length) t.reminders = old.reminders;
                 if ((old.tags || []).length) t.tags = old.tags;
                 /* status criado no app e evento da tarefa: o Google não conhece */
-                ['stage', 'evId', 'evM', 'evG', 'evDay'].forEach(function (k) { if (old[k]) t[k] = old[k]; });
+                ['stage', 'evId', 'evM', 'evG', 'evDay', 'places'].forEach(function (k) { if (old[k]) t[k] = old[k]; });
                 if (old.sourceItemId) t.sourceItemId = old.sourceItemId; if (old.shopList) t.shopList = old.shopList; } });
             gEvents.forEach(function (e) { var old = adoptedExtras[e.googleId];
               if (old) { if (old._origin) e._origin = old._origin;
                 if (old._clientMutationId) e._clientMutationId = old._clientMutationId;
                 if ((old.reminders || []).length) e.reminders = old.reminders;
-                if (old.sourceItemId) e.sourceItemId = old.sourceItemId; if (old.shopList) e.shopList = old.shopList; }
+                if (old.sourceItemId) e.sourceItemId = old.sourceItemId; if (old.shopList) e.shopList = old.shopList; if (old.places) e.places = old.places; }
               e._googleUpload = 'uploaded'; });
             gTasks.forEach(function (t) { t._googleUpload = 'uploaded'; });
             keepEvents.concat(keepTasks).forEach(function (x) {
@@ -2866,7 +2866,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261230-rua'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261230-liga'; /* subir junto com sw.js a cada publicação */
   /* a troca de versão (recarregar a tela) mora no index.html: window.__swNovo */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);

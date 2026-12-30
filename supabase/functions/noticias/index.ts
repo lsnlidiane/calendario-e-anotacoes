@@ -270,9 +270,9 @@ const vistos = new Map(); const memo = async (k, f) => { const h = vistos.get(k)
 /** Busca por nome ou endereço; perto da pessoa primeiro, quando ela deixou usar a localização. */
 export async function buscaLugar(b, fetcher) {
   const q = limpa(b.q, 160), lat = num(b.lat), lon = num(b.lon); if (q.length < 2) return [];
-  const u = new URL("https://photon.komoot.io/api/"); u.searchParams.set("q", q); u.searchParams.set("limit", "12"); u.searchParams.set("bbox", "-74.1,-33.8,-28.8,5.4"); if (lat != null && lon != null) { u.searchParams.set("lat", String(Math.round(lat * 100) / 100)); u.searchParams.set("lon", String(Math.round(lon * 100) / 100)); }
+  const u = new URL("https://photon.komoot.io/api/"); u.searchParams.set("q", q); u.searchParams.set("limit", "30"); u.searchParams.set("bbox", "-74.1,-33.8,-28.8,5.4"); if (lat != null && lon != null) { u.searchParams.set("lat", String(Math.round(lat * 100) / 100)); u.searchParams.set("lon", String(Math.round(lon * 100) / 100)); }
   const d = await memo(u.href, async () => { await vez("photon"); return json(u.href, fetcher); }), seen = new Set();
-  return (d.features || []).map((f) => { const p = f.properties || {}, c = f.geometry?.coordinates || [], rua = p.street || (p.osm_key === "highway" ? p.name : ""), end = [[rua, p.housenumber].filter(Boolean).join(", "), p.district || p.locality, [...new Set([p.city || p.county, p.state].filter(Boolean))].join(" - ")].filter(Boolean).join(", ");
+  return (d.features || []).filter((f) => String(f.properties?.countrycode || "BR").toUpperCase() === "BR").map((f) => { const p = f.properties || {}, c = f.geometry?.coordinates || [], rua = p.street || (p.osm_key === "highway" ? p.name : ""), end = [[rua, p.housenumber].filter(Boolean).join(", "), p.district || p.locality, [...new Set([p.city || p.county, p.state].filter(Boolean))].join(" - ")].filter(Boolean).join(", ");
     return { name: limpa(p.osm_key === "highway" ? "" : p.name) || rua, addr: limpa(end, 300), lat: num(c[1]), lon: num(c[0]), kind: KINDS[p.osm_value] || "", osm: /^[NWR]$/.test(p.osm_type) && p.osm_id ? p.osm_type + p.osm_id : "" }; })
     .filter((x) => { const k = flat(x.name + "|" + x.addr); return x.name && !seen.has(k) && seen.add(k); }).slice(0, 10);
 }
