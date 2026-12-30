@@ -1,7 +1,7 @@
 /* LiDesigner — Notícias: leitor de RSS. Sites, pastas, lidas e salvas ficam na conta;
    as matérias ficam só neste aparelho e são buscadas de novo ao abrir. */
 const News=(()=>{
-let D={at:0,feeds:{}},busyN=false,failAt=0,own=null,fl={folder:'',unread:false,saved:false,n:40};
+let topTry=false,D={at:0,feeds:{}},busyN=false,failAt=0,own=null,fl={folder:'',unread:false,saved:false,n:40};
 const key=()=>'ld-noticias:'+(currentOwnerId||'guest');
 const cfg=()=>{const n=S.settings.news||{};return{feeds:n.feeds||[],read:n.read||[],saved:n.saved||[],view:n.view||'lista'}};
 const put=o=>{S.settings.news=Object.assign(cfg(),o);S.settings.updatedAt=NOW();save()};
@@ -10,7 +10,7 @@ function load(){if(own===key())return;own=key();D={at:0,feeds:{}};try{D=Object.a
 function store(){try{localStorage.setItem(own,JSON.stringify(D))}catch(e){}}
 async function call(body){const c=window.CloudAPI&&CloudAPI.client();if(!c)return{error:'login'};const r=await c.sb.functions.invoke('noticias',{body});if(r.error){let d=null;try{d=await r.error.context.json()}catch(e){}return{error:d&&d.error||'rede'}}return r.data||{error:'rede'}}
 const MSG={login:'Entre na sua conta para ler as notícias.',endereco:'Esse endereço não parece um site.',semrss:'Não achei RSS nesse site. Alguns portais não oferecem.',abrir:'Não consegui abrir esse site agora.',rede:'Sem conexão com o servidor. Tente de novo em instantes.',nome:'Escreva pelo menos 2 letras.',dona:'Esta conta não tem acesso às notícias.'};
-async function refresh(force){load();const f=cfg().feeds;if(busyN||!f.length||!currentOwnerId||!(window.CloudAPI&&CloudAPI.client&&CloudAPI.client())||!force&&(D.top&&Date.now()-D.at<15*6e4||Date.now()-failAt<2*6e4))return;busyN=true;paint();const me=own,r=await call({action:'read',feeds:[...new Set(f.map(x=>x.url).concat(gTop))]}).catch(()=>({error:'rede'}));busyN=false;if(me!==key())return;
+async function refresh(force){load();const f=cfg().feeds;if(busyN||!f.length||!currentOwnerId||!(window.CloudAPI&&CloudAPI.client&&CloudAPI.client())||!force&&((D.top||topTry)&&Date.now()-D.at<15*6e4||Date.now()-failAt<2*6e4))return;busyN=true;topTry=true;paint();const me=own,r=await call({action:'read',feeds:[...new Set(f.map(x=>x.url).concat(gTop))]}).catch(()=>({error:'rede'}));busyN=false;if(me!==key())return;
  if(r.error){D.err=r.error;failAt=Date.now();paint();if(force)toast(MSG[r.error]||MSG.rede);return}
  const gt=r.feeds.find(x=>x.url===gTop);if(gt&&!gt.error&&gt.items.length)D.top=gt.items.slice(0,34);
  r.feeds.forEach(x=>{if(x.url===gTop&&!f.some(y=>y.url===gTop))return;if(x.error){(D.feeds[x.url]=D.feeds[x.url]||{items:[]}).err=true;return}const seen=(D.feeds[x.url]||{}).items||[],old=new Map(seen.map(i=>[i.id,i.date]));D.feeds[x.url]={items:x.items.slice(0,40).map(i=>Object.assign(i,{date:i.date||old.get(i.id)||Date.now()}))}});
