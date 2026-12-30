@@ -139,6 +139,8 @@ const ICON_PATHS={
  bus:'M8 6v6M15 6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 18h5M14 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
  bike:'M12 17.5v-2.672a2 2 0 0 0-.586-1.414l-2.006-2.006a.5.5 0 0 1 .053-.754l3.116-2.337a.5.5 0 0 1 .716.123l1.113 1.67a2 2 0 0 0 1.664.89H17M15 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M15 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0M2 17.5a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0',
  plane:'M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2',
+ local:'M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+ route:'M3 11l19-9-9 19-2-8-8-2z',
  map:'M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0zM15 5.764v15M9 3.236v15',
  place:'M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
  health:'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5M3.22 13H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27',
@@ -241,14 +243,14 @@ function plainText(s){return String(s==null?'':s).replace(/<[^>]+>/g,'').replace
 /* ============ Estado ============ */
 function emptyState(){return{version:2,exportedAt:null,bases:[],items:[],relations:[],boards:[],
  settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},hiddenCalendars:[],calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,showTasks:true,showEvents:true,showCalendars:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{},sideCollapsed:{}},
- reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],books:[],shows:[],pets:[],shop:[],shopLists:[],food:[],diario:[],
+ reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],books:[],shows:[],pets:[],shop:[],shopLists:[],food:[],diario:[],places:[],
  calendars:[{id:'cal-padrao',name:'Pessoal',color:'azul'}],events:[],
  taskLists:[{id:'lista-padrao',title:'Tarefas'}],tasks:[]}}
 function markLocalCreate(x){const now=new Date().toISOString();x._origin='local-create';x._googleUpload='pending';x._clientMutationId=String(x.id);x._localCreatedAt=now;return x}
 function isMirrorLocal(x,kind){return !!(x&&!x.googleId&&(x._mirror||x.source==='google'||(kind==='task'?/^(task|gtask)-\d+$/:kind==='event'?/^ev-\d+$/: /^(ev|task|gtask)-\d+$/).test(String(x.id))))}
 function normalize(st){
  const e=emptyState();st=st&&typeof st==='object'?st:{};
- for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists','food','diario'])if(!Array.isArray(st[k]))st[k]=e[k];
+ for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists','food','diario','places'])if(!Array.isArray(st[k]))st[k]=e[k];
  st.settings=Object.assign({},e.settings,st.settings||{});
  st.settings.calendarShow=Object.assign({},e.settings.calendarShow,st.settings.calendarShow||{});
  st.settings.homeSections=Object.assign({hidden:[],order:[]},st.settings.homeSections||{});
@@ -401,7 +403,7 @@ function liveTasks(){return S.tasks.filter(t=>!isDeleted(t))}
 function liveEvents(){return S.events.filter(e=>!isDeleted(e))}
 function liveBoards(){return S.boards.filter(b=>!isDeleted(b))}
 function liveInbox(){return (S.inbox||[]).filter(i=>!isDeleted(i))}
-function trashCount(){return S.items.filter(isDeleted).length+S.tasks.filter(x=>isDeleted(x)&&!x._hide).length+S.events.filter(x=>isDeleted(x)&&!x._hide).length+S.boards.filter(isDeleted).length+(S.inbox||[]).filter(isDeleted).length+(S.books||[]).filter(isDeleted).length+(S.shows||[]).filter(isDeleted).length}
+function trashCount(){return S.items.filter(isDeleted).length+S.tasks.filter(x=>isDeleted(x)&&!x._hide).length+S.events.filter(x=>isDeleted(x)&&!x._hide).length+S.boards.filter(isDeleted).length+(S.inbox||[]).filter(isDeleted).length+(S.books||[]).filter(isDeleted).length+(S.places||[]).filter(isDeleted).length+(S.shows||[]).filter(isDeleted).length}
 function materiaBase(){return S.bases.find(b=>normTxt(b.name)==='materias')||null}
 function materiaItems(){const b=materiaBase();return b?liveItems().filter(i=>String(i.baseId)===String(b.id)&&(i.title||'').trim().length>=4):[]}
 function materiaFromIds(ids){const mb=materiaBase();if(!mb)return null;for(const id of(ids||[])){const it=itemById(id);if(it&&!isDeleted(it)&&String(it.baseId)===String(mb.id))return it}return null}
@@ -705,7 +707,7 @@ const Backups={
  async list(){try{const all=await this.run('readonly',s=>s.getAll())||[];return all.filter(x=>x.owner===this.owner()).sort((a,b)=>b.at.localeCompare(a.at))}catch(e){return[]}},
  /* Traz de volta só o que falta hoje; nada existente é sobrescrito. */
  recover(copy){const old=normalize(JSON.parse(copy.data));let n=0;const now=new Date().toISOString();
-  ['items','boards','inbox','books','shows'].forEach(k=>(old[k]||[]).forEach(x=>{if(x.deletedAt)return;const cur=(S[k]=S[k]||[]).find(y=>same(y.id,x.id));
+  ['items','boards','inbox','books','shows','places'].forEach(k=>(old[k]||[]).forEach(x=>{if(x.deletedAt)return;const cur=(S[k]=S[k]||[]).find(y=>same(y.id,x.id));
    if(!cur){S[k].push(Object.assign(x,{updatedAt:now}));n++}else if(cur.deletedAt){cur.deletedAt=null;cur.updatedAt=now;n++}}));
   /* diário e alimentação: só os dias que sumiram. Compras: só listas que sumiram inteiras, com os produtos delas. */
   const falta=(k,f)=>(old[k]||[]).filter(x=>!x.deletedAt&&!(S[k]||[]).some(y=>same(y.id,x.id))&&(!f||f(x))).map(x=>{(S[k]=S[k]||[]).push(Object.assign(x,{updatedAt:now}));n++;return x});

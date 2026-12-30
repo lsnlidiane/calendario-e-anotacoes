@@ -239,6 +239,73 @@ export async function search(q, fetcher, resolve) {
   return out.sort((a, b) => w(b) - w(a) || (a.top && b.top ? a.n - b.n : b.subs - a.subs) || a.n - b.n).slice(0, 18).map(({ n: _n, top: _t, ...x }) => x);
 }
 
+/* ---------- lugares ----------
+   Do link que o Google Maps compartilha saem nome, endereço e ponto no mapa. Site, telefone e horário vêm do OpenStreetMap, quando o lugar está lá.
+   Photon e Nominatim são serviços abertos: uma consulta por pedido da pessoa, com pausa entre elas e memória curta. */
+const RUA = /^(?:r|rua|av|avenida|al|alameda|p[cç]a?|pra[cç]a|tv|travessa|rod|rodovia|estr|estrada|largo|lgo|via|viela|vila|parque|pq|quadra|sqn|sqs|cln|cls|km|ladeira|passagem|beco|marginal|setor|viaduto)\.?\s/i;
+const limpa = (x, n) => String(x || "").replace(/\s+/g, " ").trim().slice(0, n || 200);
+const num = (x) => { const v = parseFloat(x); return Number.isFinite(v) ? Math.round(v * 1e6) / 1e6 : null; };
+/** "Padaria X, R. Tal, 12 - Bairro, São Paulo - SP" vira nome e endereço. */
+export function nomeEnd(t) {
+  const l = limpa(t, 500).split(/,\s*/); if (l.length < 2) return { name: l[0] || "", addr: "" };
+  if (RUA.test(l[0] + " ") && /^\d|^s\/n/i.test(l[1])) return { name: "", addr: l.join(", ") };
+  let i = l.findIndex((x, k) => k > 0 && RUA.test(x + " ")); if (i < 0) i = l.findIndex((x, k) => k > 0 && (/\d{5}-?\d{3}/.test(x) || /\s-\s[A-Z]{2}$/.test(x))); if (i < 0) i = 1;
+  return { name: l.slice(0, i).join(", "), addr: l.slice(i).join(", ") };
+}
+const doMaps = (h) => /(^|\.)google\.(com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/.test(h) || /^(maps\.app\.goo\.gl|goo\.gl|g\.co|share\.google|maps\.google\.com)$/.test(h);
+/** Lê um endereço do Google Maps, sem abrir a página. */
+export function lerMaps(u) {
+  let x; try { x = new URL(u); } catch { return null; } if (!doMaps(x.hostname)) return null; const o = { name: "", addr: "", lat: null, lon: null }, dec = (v) => { try { return decodeURIComponent(v.replace(/\+/g, " ")); } catch { return v.replace(/\+/g, " "); } };
+  const m = /\/maps\/(?:place|search)\/([^/@?]+)/.exec(x.pathname), cru = m ? dec(m[1]) : x.searchParams.get("query") || x.searchParams.get("q") || x.searchParams.get("destination") || x.searchParams.get("daddr") || "";
+  const pt = /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/.exec(cru); if (pt) { o.lat = num(pt[1]); o.lon = num(pt[2]); } else if (cru && !/^https?:/i.test(cru)) Object.assign(o, nomeEnd(cru));
+  const d = /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(u), a = /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(u), ll = /[?&](?:ll|sll|center)=(-?\d+\.\d+)(?:,|%2C)(-?\d+\.\d+)/i.exec(u), c = d || (o.lat == null && (ll || a)); if (c) { o.lat = num(c[1]); o.lon = num(c[2]); }
+  return o.name || o.addr || o.lat != null ? o : null;
+}
+const KINDS = { bar: "Bar", pub: "Bar", biergarten: "Bar", nightclub: "Balada", cafe: "Café", restaurant: "Restaurante", fast_food: "Lanchonete", ice_cream: "Sorveteria", food_court: "Praça de alimentação", library: "Biblioteca", school: "Escola", university: "Universidade", college: "Faculdade", language_school: "Escola de idiomas", coworking_space: "Coworking", coworking: "Coworking", museum: "Museu", theatre: "Teatro", cinema: "Cinema", arts_centre: "Centro cultural", gallery: "Galeria", artwork: "Obra de arte", park: "Parque", garden: "Jardim", nature_reserve: "Parque", viewpoint: "Mirante", attraction: "Atração", zoo: "Zoológico", theme_park: "Parque de diversões", beach: "Praia", books: "Livraria", bakery: "Padaria", mall: "Shopping", supermarket: "Supermercado", hotel: "Hotel", fitness_centre: "Academia", sports_centre: "Centro esportivo", place_of_worship: "Templo", marketplace: "Mercado", pharmacy: "Farmácia", hospital: "Hospital", clinic: "Clínica", station: "Estação" };
+const pausa = {}; const vez = async (k) => { const t = Math.max(Date.now(), (pausa[k] || 0) + 1100), e = t - Date.now(); pausa[k] = t; if (e > 6000) throw new Error("cheio"); if (e > 0) await new Promise((r) => setTimeout(r, e)); };
+const OSM = "LiDesigner/1.0 (https://app.lidesigner.com.br)";
+const json = async (u, fetcher) => { const r = await fetcher(u, { signal: AbortSignal.timeout(8000), headers: { "User-Agent": OSM, Referer: "https://app.lidesigner.com.br/", Accept: "application/json", "Accept-Language": "pt-BR,pt;q=0.9" } }); if (!r.ok) throw new Error("http " + r.status); return r.json(); };
+const vistos = new Map(); const memo = async (k, f) => { const h = vistos.get(k); if (h && Date.now() - h.t < 36e5) return h.v; const v = await f(); if (vistos.size > 200) vistos.clear(); vistos.set(k, { t: Date.now(), v }); return v; };
+/** Busca por nome ou endereço; perto da pessoa primeiro, quando ela deixou usar a localização. */
+export async function buscaLugar(b, fetcher) {
+  const q = limpa(b.q, 160), lat = num(b.lat), lon = num(b.lon); if (q.length < 2) return [];
+  const u = new URL("https://photon.komoot.io/api/"); u.searchParams.set("q", q); u.searchParams.set("limit", "12"); u.searchParams.set("bbox", "-74.1,-33.8,-28.8,5.4"); if (lat != null && lon != null) { u.searchParams.set("lat", String(Math.round(lat * 100) / 100)); u.searchParams.set("lon", String(Math.round(lon * 100) / 100)); }
+  const d = await memo(u.href, async () => { await vez("photon"); return json(u.href, fetcher); }), seen = new Set();
+  return (d.features || []).map((f) => { const p = f.properties || {}, c = f.geometry?.coordinates || [], rua = p.street || (p.osm_key === "highway" ? p.name : ""), end = [[rua, p.housenumber].filter(Boolean).join(", "), p.district || p.locality, [...new Set([p.city || p.county, p.state].filter(Boolean))].join(" - ")].filter(Boolean).join(", ");
+    return { name: limpa(p.osm_key === "highway" ? "" : p.name) || rua, addr: limpa(end, 300), lat: num(c[1]), lon: num(c[0]), kind: KINDS[p.osm_value] || "", osm: /^[NWR]$/.test(p.osm_type) && p.osm_id ? p.osm_type + p.osm_id : "" }; })
+    .filter((x) => { const k = flat(x.name + "|" + x.addr); return x.name && !seen.has(k) && seen.add(k); }).slice(0, 10);
+}
+/** Site, telefone e horário de um lugar do OpenStreetMap. */
+export async function fichaLugar(osm, fetcher) {
+  if (!/^[NWR]\d{1,14}$/.test(osm || "")) return {}; const d = await memo("osm" + osm, async () => { await vez("nominatim"); return json("https://nominatim.openstreetmap.org/lookup?format=jsonv2&extratags=1&addressdetails=1&accept-language=pt-BR&osm_ids=" + osm, fetcher); }), x = d[0]; if (!x) return {};
+  const t = x.extratags || {}, a = x.address || {}, site = String(t.website || t["contact:website"] || t.url || "").trim(), cep = a.postcode || "";
+  return { site: /^https?:\/\//i.test(site) ? site.slice(0, 500) : /^[\w-]+(\.[\w-]+)+/.test(site) ? "https://" + site.slice(0, 490) : "", tel: limpa(t.phone || t["contact:phone"] || t["contact:whatsapp"], 60), hours: limpa(t.opening_hours, 200), kind: KINDS[x.type] || "", cep };
+}
+const longe = (a, b) => { const k = Math.PI / 180, x = (b.lon - a.lon) * k * Math.cos((a.lat + b.lat) / 2 * k), y = (b.lat - a.lat) * k; return Math.hypot(x, y) * 6371; };
+export async function lugar(b, fetcher, resolve) {
+  const cru = String(b.url || "").slice(0, 3000), m = /https?:\/\/[^\s<>"]+/i.exec(cru); if (!m) throw new Error("endereco"); let u = m[0], o = null, corpo = "", fim = u; const dica = limpa(cru.slice(0, m.index).split(/\r?\n/)[0], 160);
+  if (!doMaps((safe(u) || {}).hostname || "")) { /* site comum: nome pelo título da página */ const p = await open(u, fetcher, resolve), og = (n) => { const t = (p.body.match(/<meta\b[^>]*>/gi) || []).find((x) => new RegExp("(?:property|name)=[\"']" + n + "[\"']", "i").test(x)); return t ? limpa(text(attr(t, "content")), 200) : ""; };
+    const nome = og("og:site_name") || og("og:title") || limpa(text(tag(p.body, "title")), 120); let addr = "", tel = "", lat = null, lon = null; const walk = (v, d) => { if (!v || typeof v !== "object" || d > 6 || addr) return; if (Array.isArray(v)) return v.forEach((z) => walk(z, d + 1)); const a = v.address; if (a) { addr = typeof a === "string" ? limpa(a, 300) : limpa([a.streetAddress, a.addressLocality, a.addressRegion].filter((z) => typeof z === "string").join(", "), 300); tel = limpa(typeof v.telephone === "string" ? v.telephone : "", 60); lat = num(v.geo?.latitude); lon = num(v.geo?.longitude); } Object.values(v).forEach((z) => walk(z, d + 1)); };
+    for (const j of p.body.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) { try { walk(JSON.parse(j[1].trim()), 0); } catch { /* bloco ruim */ } }
+    return { name: dica || nome, addr, lat, lon, tel, site: p.url.slice(0, 500), maps: "", kind: "", img: "" }; }
+  /* segue o link curto até o endereço que traz o lugar escrito */
+  for (let i = 0; i < 7; i++) { const x = safe(u); if (!x) throw new Error("endereco"); if (/^consent\./.test(x.hostname) && x.searchParams.get("continue")) { u = x.searchParams.get("continue"); continue; } if (!doMaps(x.hostname)) break; fim = u;
+    const l = lerMaps(u); if (l) { o = { ...l, ...(o && o.name && !l.name ? { name: o.name, addr: o.addr } : {}) }; if (o.name) break; }
+    if (resolve) { const ips = await resolve(x.hostname); if (ips.some(priv)) throw new Error("endereco"); }
+    const r = await fetcher(x.href, { redirect: "manual", signal: AbortSignal.timeout(9000), headers: { "User-Agent": UA, Accept: "text/html", "Accept-Language": "pt-BR,pt;q=0.9" } });
+    if (r.status >= 300 && r.status < 400 && r.headers.get("location")) { u = abs(r.headers.get("location"), x.href); await r.body?.cancel(); continue; }
+    corpo = r.ok ? (await r.text()).slice(0, 900000) : ""; const pr = /https:\/\/(?:www\.)?google\.[a-z.]+\/maps\/place\/[^"'\\\s<>]+/.exec(decode(corpo)); if (pr && !o?.name) { corpo = ""; if (pr[0] !== u) { u = pr[0]; continue; } } break; }
+  o = o || { name: "", addr: "", lat: null, lon: null }; if (!o.name && dica && !RUA.test(dica)) o.name = dica; if (!o.name && !o.addr && o.lat == null) throw new Error("lugar");
+  /* o que a página do Maps mostra a quem recebe o link: tipo e foto */
+  let kind = "", img = ""; try { const p = corpo ? { body: corpo } : await open(fim, fetcher, resolve), og = (n) => { const t = (p.body.match(/<meta\b[^>]*>/gi) || []).find((x) => new RegExp("(?:property|name|itemprop)=[\"']" + n + "[\"']", "i").test(x)); return t ? limpa(attr(t, "content"), 900) : ""; };
+    const ti = og("og:title") || og("name"), ds = og("og:description") || og("description"), im = og("og:image") || og("image"); if (/ · /.test(ti)) { const [n, ...e] = ti.split(" · "); if (!o.name) o.name = n; if (!o.addr) o.addr = e.join(" · "); } const k = /^(?:[★☆½\s\d.,()]+·\s*)?([^·★☆]{3,40})$/.exec(ds); if (/[★☆]/.test(ds) && k) kind = limpa(k[1], 40); if (/^https:\/\/lh\d\.googleusercontent\.com\//.test(im)) img = im.slice(0, 700); } catch { /* fica o que o link já trouxe */ }
+  /* mesmo lugar no OpenStreetMap: site, telefone, horário e o ponto que faltar */
+  let f = {}; try { const cid = (o.addr.match(/([^,\-]+)\s-\s[A-Z]{2}\b/) || [])[1] || "", l = o.name ? await buscaLugar({ q: o.name + (cid ? " " + limpa(cid) : ""), lat: o.lat, lon: o.lon }, fetcher) : [], n = flat(o.name), a = l.find((x) => { const y = flat(x.name), igual = y === n || (y.length > 5 && n.includes(y)) || (n.length > 5 && y.includes(n)); return igual && (o.lat != null ? longe(o, x) < .4 : !!x.addr && flat(o.addr).includes(flat(x.addr.split(",")[0]).replace(/^(rua|r|avenida|av|alameda|al|praca|pc|travessa|tv|rodovia|rod|estrada|estr|largo) /, ""))); });
+    if (a) { if (o.lat == null) { o.lat = a.lat; o.lon = a.lon; } if (!o.addr) o.addr = a.addr; kind = kind || a.kind; f = await fichaLugar(a.osm, fetcher); }
+    else if (o.lat == null && o.addr) { const g = (await buscaLugar({ q: o.addr.replace(/\s-\s/g, ", ").replace(/,?\s*\d{5}-?\d{3}.*/, "") }, fetcher))[0]; if (g) { o.lat = g.lat; o.lon = g.lon; } } } catch { /* sem o mapa aberto, segue */ }
+  return { name: limpa(o.name) || limpa(o.addr.split(",")[0]) || "Lugar", addr: limpa(o.addr, 300), lat: o.lat, lon: o.lon, site: f.site || "", tel: f.tel || "", hours: f.hours || "", kind: kind || f.kind || "", img, maps: m[0].slice(0, 1500) };
+}
+
 export function createHandler(env, fetcher, resolve) {
   const get = (k) => String(env(k) || "").trim();
   return async (req) => {
@@ -266,6 +333,8 @@ export function createHandler(env, fetcher, resolve) {
     if (b.action === "search") { try { return send(200, { options: await search(b.q, fetcher, resolve) }); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "nome" : "abrir" }); } }
     if (b.action === "pagina") { try { return send(200, await pagina(b.url, fetcher, resolve)); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "indicacoes") { try { return send(200, await lista(b, fetcher, resolve)); } catch (e) { return send(200, { error: String(e?.message) === "endereco" ? "endereco" : "abrir" }); } }
+    if (b.action === "lugar") { try { return send(200, { lugar: b.osm ? await fichaLugar(String(b.osm), fetcher) : await lugar(b, fetcher, resolve) }); } catch (e) { const m = String(e?.message || ""); return send(200, { error: /^(endereco|lugar)$/.test(m) ? m : "abrir" }); } }
+    if (b.action === "lugares") { try { return send(200, { list: await buscaLugar(b, fetcher) }); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "canal") { try { return send(200, { canais: await canal(b.q, fetcher, resolve) }); } catch { return send(200, { error: "abrir" }); } }
     if (b.action === "read") {
       const l = [...new Set((Array.isArray(b.feeds) ? b.feeds : []).map(String))].slice(0, 80), out = []; let i = 0;

@@ -67,8 +67,8 @@ const ib=(a,ic,label,extra)=>'<button class="ib" data-a="'+a+'" title="'+esc(lab
 const empty=(ic,t,s,btn)=>'<div class="empty">'+icon(ic)+'<b>'+esc(t)+'</b>'+esc(s||'')+(btn?'<br>'+btn:'')+'</div>';
 
 /* ---------- navegação ---------- */
-const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',noticias:'Notícias',email:'E-mail',livros:'Livros',filmes:'Filmes e séries',compras:'Compras',alimentacao:'Alimentação',gratidao:'Gratidão',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
-const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',noticias:'news',email:'mail',livros:'book',filmes:'film',compras:'cart',alimentacao:'food',gratidao:'flower',foco:'cat',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
+const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',noticias:'Notícias',email:'E-mail',livros:'Livros',filmes:'Filmes e séries',lugares:'Lugares',compras:'Compras',alimentacao:'Alimentação',gratidao:'Gratidão',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
+const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',noticias:'news',email:'mail',livros:'book',filmes:'film',lugares:'local',compras:'cart',alimentacao:'food',gratidao:'flower',foco:'cat',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
 const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme',compras:'shopId'};
 function hashOf(){const k=IDKEY[UI.view];return '#v='+UI.view+(k&&UI[k]!=null?'&id='+encodeURIComponent(UI[k]):'')}
 function readHash(){const m=location.hash.match(/^#v=([a-z]+)(?:&id=(.*))?$/);if(!m)return false;const v=m[1]==='sessao'?'revisoes':m[1];UI.view=v;if(IDKEY[v])UI[IDKEY[v]]=m[2]?decodeURIComponent(m[2]):null;return true}
@@ -130,7 +130,7 @@ function group(key,label,body,add,def){const open=OPEN.get('s:'+key,def!==false)
 /* ---------- barra lateral do jeito da pessoa ---------- */
 /* settings.side = {view, tree, hide}. Em tree cada nó é uma tela ('livros'), uma página ('p:id'), uma base ('b:id'), um grupo fixo ('g:pag') ou uma pasta {id,name,view,items} */
 const SVIEW=[['lista','Lista','list'],['quadros','Quadrados','board'],['blocos','Retângulos','panel']],SGRP={'g:fav':'Favoritas','g:pag':'Páginas','g:bas':'Bases'},SVIEWS=()=>Object.keys(NICON);
-const sideDef=()=>['inicio','caixa','calendario','tarefas','notas','foco','temas','noticias','email','livros','filmes','compras','alimentacao','gratidao','financas','cofre','revisoes','g:fav','g:pag','g:bas',{id:'mais',name:'Mais',items:['quadros','grafo','lixeira','config']}];
+const sideDef=()=>['inicio','caixa','calendario','tarefas','notas','foco','temas','noticias','email','livros','filmes','lugares','compras','alimentacao','gratidao','financas','cofre','revisoes','g:fav','g:pag','g:bas',{id:'mais',name:'Mais',items:['quadros','grafo','lixeira','config']}];
 function sideOk(k){if(typeof k!=='string')return false;if(k.startsWith('p:')){const x=itemById(k.slice(2));return !!x&&!isDeleted(x)}if(k.startsWith('b:'))return !!baseById(k.slice(2));return !!SGRP[k]||SVIEWS().includes(k)}
 function sideTree(){const s=S.settings.side||{},seen=new Set(),one=k=>sideOk(k)&&!seen.has(k)&&!!seen.add(k),t=(Array.isArray(s.tree)?s.tree:sideDef()).map(n=>n&&n.id?Object.assign({},n,{items:(n.items||[]).filter(k=>!SGRP[k]&&one(k))}):one(n)?n:null).filter(Boolean);
  /* tela nova do app entra sozinha, antes dos grupos */
@@ -278,7 +278,7 @@ function templates(date){dialog({title:'Modelos',body:TEMPLATES.map(t=>'<button 
 A.tpl=(el,e,d)=>{const it=newItem(Object.assign(fromTpl(TEMPLATES.find(t=>t.id===d.id)),{date:d.date||null}));openPage(it.id)};
 function trashIt(coll,x,label){const at=NOW(),before=x.updatedAt;x.deletedAt=at;x.updatedAt=at;save();const here=coll==='item'&&UI.view==='pagina'&&same(UI.pageId,x.id)||coll==='board'&&UI.view==='quadro';
  if(here)go(coll==='board'?'quadros':x.parentId&&itemById(x.parentId)?'pagina':'inicio',x.parentId||undefined,{replace:true});else render();
- toast(label+' na lixeira',()=>{const y={item:itemById,task:taskById,event:eventById,board:boardById,inbox:id=>S.inbox.find(i=>same(i.id,id)),book:id=>S.books.find(i=>same(i.id,id)),show:id=>S.shows.find(i=>same(i.id,id))}[coll](x.id);if(y)restore(coll,y);render()})}
+ toast(label+' na lixeira',()=>{const y={item:itemById,task:taskById,event:eventById,board:boardById,inbox:id=>S.inbox.find(i=>same(i.id,id)),book:id=>S.books.find(i=>same(i.id,id)),show:id=>S.shows.find(i=>same(i.id,id)),place:id=>S.places.find(i=>same(i.id,id))}[coll](x.id);if(y)restore(coll,y);render()})}
 /* ---------- apagar evento ou tarefa: vai para o Google também; se repete, pergunta ---------- */
 /* o que aparece como um compromisso só (cópia importada, duplicata igual) sai junto, senão a cópia ressurgia */
 const twins=x=>liveEvents().filter(e=>e.id!==x.id&&dedupeEventsForDisplay([x,e]).length===1);
@@ -325,6 +325,7 @@ function searchAll(q){const n=normTxt(q),out=[];const add=(score,o)=>out.push(Ob
  liveTasks().forEach(t=>{const r=rank(t.title);if(r<9)add(r+.2+(t.status==='completed'?3:0),{t:t.title||'Tarefa',icon:'task',sub:'Tarefa'+(t.due?' · '+fmtDate(t.due):''),run:()=>taskForm(t)})});
  liveEvents().forEach(t=>{const r=rank(t.title);if(r<9)add(r+.3,{t:t.title||'Evento',icon:'cal',sub:'Evento · '+fmtDate(t.startAt),run:()=>eventForm(t)})});
  Livros.all().forEach(b=>{const r=Math.min(rank(b.title),rank((b.authors||[]).join(' '))+.5);if(r<9)add(r+.2,{t:b.title,icon:'book',sub:'Livro · '+(b.authors||[]).join(', '),run:()=>Livros.open(b.id)})});
+ Lugares.all().forEach(b=>{const r=Math.min(rank(b.name),rank((b.cats||[]).join(' '))+.5,rank(b.addr||'')+.6);if(r<9)add(r+.2,{t:b.name,icon:'local',sub:'Lugar'+((b.cats||[]).length?' · '+b.cats.join(', '):''),run:()=>Lugares.open(b.id)})});
  Filmes.all().forEach(b=>{const r=Math.min(rank(b.title),rank(b.orig||'')+.3);if(r<9)add(r+.2,{t:b.title,icon:b.kind==='serie'?'tv':'film',sub:(b.kind==='serie'?'Série':'Filme')+(b.year?' · '+b.year:''),run:()=>Filmes.open(b.id)})});
  return out.sort((a,b)=>a.score-b.score)}
 function palette(){const cmds=[...Object.keys(TITLES).filter(v=>v!=='sessao'&&v!=='bases').map(v=>({t:TITLES[v],icon:NICON[v],k:'Ir para',run:()=>go(v)})),{t:'Nova página',icon:'plus',k:'Criar',run:()=>createPage({})},{t:'Nova tarefa',icon:'plus',k:'Criar',run:()=>taskForm()},{t:'Novo evento',icon:'plus',k:'Criar',run:()=>eventForm()},{t:'Novo gasto ou ganho',icon:'plus',k:'Criar',run:()=>Fin.form()},{t:'Alternar tema claro e escuro',icon:'moon',run:A.theme}];

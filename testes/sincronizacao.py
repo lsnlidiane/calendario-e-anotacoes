@@ -64,6 +64,9 @@ with sync_playwright() as pw:
     B.evaluate("()=>{window.__off=1;const x=S.food.find(r=>r.id==='f1');x.deletedAt=new Date().toISOString();touch(x);save()}");A.evaluate("()=>{S.food.push({id:'f3',t:'c',d:'2026-01-01',r:'cafe',n:'f3',b:[1,1,1,1],g:1,updatedAt:new Date().toISOString()});save()}");A.wait_for_timeout(2500);B.evaluate("window.__off=0");A.wait_for_timeout(9000)
     for n,q in(('pc',A),('celular',B)):v=q.evaluate("S.food.filter(x=>!x.deletedAt).map(x=>x.id).sort().join()");ok(n+': alimentacao apagar+adicionar '+v,v=='f2,f3')
     v=B.evaluate("((S.diario||[])[0]||{a:[]}).a[0]");ok('celular: diario chegou '+str(v),v=='sol')
+    A.evaluate("()=>{const n=new Date().toISOString();S.places=['l1','l2'].map(i=>({id:i,name:i,cats:['Lazer','Estudos'],st:'quero',createdAt:n,updatedAt:n,deletedAt:null}));save()}");A.wait_for_timeout(4000);B.wait_for_timeout(6000)
+    B.evaluate("()=>{window.__off=1;const x=S.places.find(r=>r.id==='l1');x.st='fui';touch(x);save()}");A.evaluate("()=>{const n=new Date().toISOString();S.places.push({id:'l3',name:'l3',cats:['Bares'],st:'quero',createdAt:n,updatedAt:n,deletedAt:null});const x=S.places.find(r=>r.id==='l2');x.deletedAt=n;touch(x);save()}");A.wait_for_timeout(3000);B.evaluate("window.__off=0");B.wait_for_timeout(14000);A.wait_for_timeout(4000)
+    for n,q in(('pc',A),('celular',B)):v=q.evaluate("S.places.filter(x=>!x.deletedAt).map(x=>x.id+x.st+x.cats.length).sort().join()");ok(n+': lugares dos dois '+v,v=='l1fui2,l3quero1')
     # baixar so quando mudou
     abre=lambda q:(q.goto('http://localhost:8124/index.html'),q.wait_for_timeout(4500))
     A.wait_for_timeout(3000);DB['full'].clear();r0=DB['rev'];abre(A);ok('reabrir sem novidade nao baixa tudo '+str(DB['full']),DB['full']==[] and DB['rev']==r0)
