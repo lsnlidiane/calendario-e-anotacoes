@@ -375,7 +375,7 @@ window.AppState={
  },
  setState(state,opts){opts=opts||{};
   if(opts.ownerId!==undefined&&(opts.ownerId?String(opts.ownerId):null)!==currentOwnerId)return false;
-  S=normalize(JSON.parse(JSON.stringify(state||{})));applyTombstones();saveNow(opts.source||'external');
+  S=mesmasLinhas(S,normalize(JSON.parse(JSON.stringify(state||{}))));applyTombstones();saveNow(opts.source||'external');
   if(opts.render!==false&&typeof renderExternal==='function')renderExternal();return true}
 };
 const itemById=id=>S.items.find(i=>String(i.id)===String(id));
@@ -635,6 +635,10 @@ function tombs(){const t=S.settings.tombstones=S.settings.tombstones||{items:{},
 function registerTombstones(){const t=tombs();S.items.forEach(it=>{const k=String(it.id);
  if(it.deletedAt&&!it.mergedInto&&t.items[k]!==it.deletedAt)t.items[k]=it.deletedAt;
  if(!it.deletedAt&&t.items[k]&&String(it.updatedAt||'')>String(t.items[k]))delete t.items[k]})}
+/* A sincronização troca o estado inteiro. Menus e janelas abertos guardam a linha que mostram; se ela virasse outra,
+   apagar ou renomear mexeria numa cópia solta e nada mudaria na tela. Por isso a linha de mesmo id continua sendo o mesmo objeto, só com o conteúdo novo. */
+function mesmasLinhas(old,nw){if(!old||!nw)return nw;for(const k of ['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists','food','diario','places']){if(!Array.isArray(old[k])||!Array.isArray(nw[k]))continue;const m=new Map();old[k].forEach(r=>{if(r&&r.id!=null)m.set(String(r.id),r)});
+ nw[k]=nw[k].map(r=>{const o=r&&r.id!=null&&m.get(String(r.id));if(!o||o===r)return r;m.delete(String(r.id));for(const f of Object.keys(o))if(!(f in r))delete o[f];return Object.assign(o,r)})}return nw}
 function applyTombstones(){const t=tombs();S.items.forEach(it=>{const ts=t.items[String(it.id)];
  if(ts&&!it.deletedAt&&String(it.updatedAt||'')<=String(ts)){it.deletedAt=ts;it.updatedAt=ts}});
  if(Object.keys(t.bases).length)S.bases=S.bases.filter(b=>!t.bases[String(b.id)])}
