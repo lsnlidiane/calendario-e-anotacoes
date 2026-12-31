@@ -2866,7 +2866,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261231-lista'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261231-juntas'; /* subir junto com sw.js a cada publicação */
   /* a troca de versão (recarregar a tela) mora no index.html: window.__swNovo */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);
@@ -3284,7 +3284,7 @@
         ? gclick(TASKS + '/users/@me/lists', { method: 'POST', body: JSON.stringify({ title: name }) }).then(function (l) { return { id: l.id, googleId: l.id, title: l.title || name, name: l.title || name, source: 'google' }; })
         : gclick(CAL + '/calendars', { method: 'POST', body: JSON.stringify({ summary: name, timeZone: 'America/Sao_Paulo' }) }).then(function (c) { return { id: c.id, googleId: c.id, name: c.summary || name, title: c.summary || name, color: null, primary: false, selected: true, source: 'google', accessRole: 'owner', writable: true }; });
     }
-    window.CloudAPI = { createGoogle: createGoogle, renameGoogleList: renameGoogleList, client: function () { return sb && user ? { sb: sb, user: user } : null; }, mountBtn: mountBtn, refreshAll: refreshAll, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
+    window.CloudAPI = { ready: function () { return !!(activeOwnerId && pulledOwners[String(activeOwnerId)]); }, createGoogle: createGoogle, renameGoogleList: renameGoogleList, client: function () { return sb && user ? { sb: sb, user: user } : null; }, mountBtn: mountBtn, refreshAll: refreshAll, openPanel: openPanel, googleOAuthOptions: googleOAuthOptions, signInWithGoogle: signInWithGoogle,
       diagnostics: function () { return { lastError: lastCloudError, revision: lastKnownRevision,
         pushBytes: lastPushBytes, lastPushAt: lastPushAt, pendingLocal: hasPendingLocal(activeOwnerId),
         confirmedHash: getConfirmedHash(activeOwnerId),
