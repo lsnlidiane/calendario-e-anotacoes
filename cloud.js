@@ -2866,7 +2866,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261231-semanas'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261231-passos'; /* subir junto com sw.js a cada publicação */
   /* a troca de versão (recarregar a tela) mora no index.html: window.__swNovo */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);
