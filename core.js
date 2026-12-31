@@ -243,14 +243,14 @@ function plainText(s){return String(s==null?'':s).replace(/<[^>]+>/g,'').replace
 /* ============ Estado ============ */
 function emptyState(){return{version:2,exportedAt:null,bases:[],items:[],relations:[],boards:[],
  settings:{autoReview:true,calendarShow:{events:true,notes:true,tasks:true},hiddenCalendars:[],calendarView:'mes',colorMode:'claro',homeCalView:'3dias',homeSections:{hidden:[],order:[]},navOrder:Object.keys(NAVS),navPinned:['inicio','notas','calendario','revisoes','tarefas'],quickLinks:{added:[],order:null,removed:[]},viewSavedAt:null,graph:{force:1,distance:130,nodeSize:1,labels:true,showPages:true,showThemes:true,showBases:true,showTasks:true,showEvents:true,showCalendars:true,local:false},defaultTemplate:'sem-modelo',tasksMode:'lista',baseViews:{},sideCollapsed:{}},
- reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],books:[],shows:[],pets:[],shop:[],shopLists:[],food:[],diario:[],places:[],
+ reviews:{sets:[],cards:[],attempts:[],topics:[]},inbox:[],books:[],shows:[],pets:[],shop:[],shopLists:[],food:[],diario:[],places:[],estudo:[],
  calendars:[{id:'cal-padrao',name:'Pessoal',color:'azul'}],events:[],
  taskLists:[{id:'lista-padrao',title:'Tarefas'}],tasks:[]}}
 function markLocalCreate(x){const now=new Date().toISOString();x._origin='local-create';x._googleUpload='pending';x._clientMutationId=String(x.id);x._localCreatedAt=now;return x}
 function isMirrorLocal(x,kind){return !!(x&&!x.googleId&&(x._mirror||x.source==='google'||(kind==='task'?/^(task|gtask)-\d+$/:kind==='event'?/^ev-\d+$/: /^(ev|task|gtask)-\d+$/).test(String(x.id))))}
 function normalize(st){
  const e=emptyState();st=st&&typeof st==='object'?st:{};
- for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists','food','diario','places'])if(!Array.isArray(st[k]))st[k]=e[k];
+ for(const k of['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists','food','diario','places','estudo'])if(!Array.isArray(st[k]))st[k]=e[k];
  st.settings=Object.assign({},e.settings,st.settings||{});
  st.settings.calendarShow=Object.assign({},e.settings.calendarShow,st.settings.calendarShow||{});
  st.settings.homeSections=Object.assign({hidden:[],order:[]},st.settings.homeSections||{});
@@ -637,7 +637,7 @@ function registerTombstones(){const t=tombs();S.items.forEach(it=>{const k=Strin
  if(!it.deletedAt&&t.items[k]&&String(it.updatedAt||'')>String(t.items[k]))delete t.items[k]})}
 /* A sincronização troca o estado inteiro. Menus e janelas abertos guardam a linha que mostram; se ela virasse outra,
    apagar ou renomear mexeria numa cópia solta e nada mudaria na tela. Por isso a linha de mesmo id continua sendo o mesmo objeto, só com o conteúdo novo. */
-function mesmasLinhas(old,nw){if(!old||!nw)return nw;for(const k of ['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists','food','diario','places']){if(!Array.isArray(old[k])||!Array.isArray(nw[k]))continue;const m=new Map();old[k].forEach(r=>{if(r&&r.id!=null)m.set(String(r.id),r)});
+function mesmasLinhas(old,nw){if(!old||!nw)return nw;for(const k of ['bases','items','relations','boards','calendars','events','taskLists','tasks','inbox','books','shows','pets','shop','shopLists','food','diario','places','estudo']){if(!Array.isArray(old[k])||!Array.isArray(nw[k]))continue;const m=new Map();old[k].forEach(r=>{if(r&&r.id!=null)m.set(String(r.id),r)});
  nw[k]=nw[k].map(r=>{const o=r&&r.id!=null&&m.get(String(r.id));if(!o||o===r)return r;m.delete(String(r.id));for(const f of Object.keys(o))if(!(f in r))delete o[f];return Object.assign(o,r)})}return nw}
 function applyTombstones(){const t=tombs();S.items.forEach(it=>{const ts=t.items[String(it.id)];
  if(ts&&!it.deletedAt&&String(it.updatedAt||'')<=String(ts)){it.deletedAt=ts;it.updatedAt=ts}});
@@ -715,7 +715,7 @@ const Backups={
    if(!cur){S[k].push(Object.assign(x,{updatedAt:now}));n++}else if(cur.deletedAt){cur.deletedAt=null;cur.updatedAt=now;n++}}));
   /* diário e alimentação: só os dias que sumiram. Compras: só listas que sumiram inteiras, com os produtos delas. */
   const falta=(k,f)=>(old[k]||[]).filter(x=>!x.deletedAt&&!(S[k]||[]).some(y=>same(y.id,x.id))&&(!f||f(x))).map(x=>{(S[k]=S[k]||[]).push(Object.assign(x,{updatedAt:now}));n++;return x});
-  falta('diario');falta('food');{const l=falta('shopLists');falta('shop',x=>l.some(y=>same(y.id,x.list)))}
+  falta('diario');falta('food');falta('estudo');{const l=falta('shopLists');falta('shop',x=>l.some(y=>same(y.id,x.list)))}
   old.bases.forEach(b=>{if(!baseById(b.id)){delete tombs().bases[String(b.id)];S.bases.push(b);n++}});
   old.relations.forEach(r=>{if(!S.relations.some(y=>same(y.id,r.id)))S.relations.push(r)});
   saveNow('local');return n}

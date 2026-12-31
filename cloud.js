@@ -428,7 +428,7 @@
   /* Base comum: como estava cada ajuste (e as revisões) na última versão confirmada
      pelo servidor. Diz quem mudou de verdade: ajuste que este aparelho não tocou
      fica com o valor do servidor, em vez de devolver o antigo por cima. */
-  var BASE_ROWS = ['bases', 'items', 'relations', 'boards', 'inbox', 'books', 'shows', 'pets', 'shop', 'shopLists', 'food', 'diario', 'places'];
+  var BASE_ROWS = ['bases', 'items', 'relations', 'boards', 'inbox', 'books', 'shows', 'pets', 'shop', 'shopLists', 'food', 'diario', 'places', 'estudo'];
   /* Estas são apagadas de vez (sem lixeira): a base comum diz que sumiu de propósito. */
   var HARD_DELETE = { relations: 1, shop: 1, shopLists: 1, pets: 1, food: 1, diario: 1 };
   function baseKey(ownerId) { return 'ca-base-ajustes:user-' + ownerId; }
@@ -467,7 +467,7 @@
       return ch0;
     }
     var changed = false, known = !sameDevice && (getBaseline(activeOwnerId) || {}).k || {};
-    ['bases','items','relations','boards','inbox','books','shows','pets','shop','shopLists','food','diario','places','calendars','taskLists','events','tasks'].forEach(function (k) {
+    ['bases','items','relations','boards','inbox','books','shows','pets','shop','shopLists','food','diario','places','estudo','calendars','taskLists','events','tasks'].forEach(function (k) {
       var rows = Array.isArray(remote[k]) ? remote[k].slice() : [];
       var byId = {}, byGoogle = {}, byMutation = {};
       rows.forEach(function (r, i) {
@@ -993,7 +993,7 @@
   }
   /* Primeiro login com dados dos dois lados: unir por id em vez de apagar um lado */
   function mergeUnion(target, source) {
-    ['bases', 'items', 'relations', 'boards', 'inbox', 'books', 'shows', 'pets', 'shop', 'shopLists', 'food', 'diario', 'places', 'calendars', 'taskLists', 'events', 'tasks'].forEach(function (k) {
+    ['bases', 'items', 'relations', 'boards', 'inbox', 'books', 'shows', 'pets', 'shop', 'shopLists', 'food', 'diario', 'places', 'estudo', 'calendars', 'taskLists', 'events', 'tasks'].forEach(function (k) {
       var rows = Array.isArray(target[k]) ? target[k].slice() : [];
       var byId = {};
       function indexRow(r, i) { byId[String(r.id)] = i; if (r.googleId) byId['g:' + r.googleId] = i;
@@ -1661,7 +1661,7 @@
   function mergeServerState(localAtStart, localNow, remote) {
     if (!remote) return null;
     var merged = clone(remote);
-    ['bases', 'items', 'relations', 'whiteboards', 'reviewSets', 'inbox', 'books', 'shows', 'pets', 'shop', 'shopLists', 'food', 'diario', 'places', 'trash',
+    ['bases', 'items', 'relations', 'whiteboards', 'reviewSets', 'inbox', 'books', 'shows', 'pets', 'shop', 'shopLists', 'food', 'diario', 'places', 'estudo', 'trash',
      'settings', 'quickLinks', 'themes'].forEach(function (key) {
       if (JSON.stringify(canonicalValue(localAtStart && localAtStart[key])) !==
           JSON.stringify(canonicalValue(localNow && localNow[key]))) merged[key] = clone(localNow[key]);
@@ -2866,7 +2866,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20261231-leitor'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20261231-estudos'; /* subir junto com sw.js a cada publicação */
   /* a troca de versão (recarregar a tela) mora no index.html: window.__swNovo */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);

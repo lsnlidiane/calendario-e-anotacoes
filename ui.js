@@ -77,14 +77,14 @@ const ib=(a,ic,label,extra)=>'<button class="ib" data-a="'+a+'" title="'+esc(lab
 const empty=(ic,t,s,btn)=>'<div class="empty">'+icon(ic)+'<b>'+esc(t)+'</b>'+esc(s||'')+(btn?'<br>'+btn:'')+'</div>';
 
 /* ---------- navegação ---------- */
-const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',noticias:'Notícias',email:'E-mail',livros:'Livros',filmes:'Filmes e séries',lugares:'Lugares',compras:'Compras',alimentacao:'Alimentação',gratidao:'Gratidão',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
-const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',noticias:'news',email:'mail',livros:'book',filmes:'film',lugares:'local',compras:'cart',alimentacao:'food',gratidao:'flower',foco:'cat',financas:'wallet',cofre:'lock',revisoes:'refresh',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
-const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme',compras:'shopId'};
+const TITLES={inicio:'Início',caixa:'Caixa de entrada',calendario:'Calendário',tarefas:'Planner',estudos:'Estudos',noticias:'Notícias',email:'E-mail',livros:'Livros',filmes:'Filmes e séries',lugares:'Lugares',compras:'Compras',alimentacao:'Alimentação',gratidao:'Gratidão',foco:'Foco',financas:'Finanças',cofre:'Cofre',revisoes:'Revisões',sessao:'Revisões',notas:'Páginas',bases:'Bases',quadros:'Quadros',grafo:'Mapa',temas:'Temas',lixeira:'Lixeira',config:'Configurações'};
+const NICON={inicio:'home',caixa:'inbox',calendario:'cal',tarefas:'task',estudos:'grad',noticias:'news',email:'mail',livros:'book',filmes:'film',lugares:'local',compras:'cart',alimentacao:'food',gratidao:'flower',foco:'cat',financas:'wallet',cofre:'lock',notas:'page',quadros:'board',grafo:'graph',temas:'tag',lixeira:'trash',config:'gear'};
+const IDKEY={pagina:'pageId',bases:'baseId',quadro:'boardId',tema:'theme',compras:'shopId',estudos:'estId'};
 function hashOf(){const k=IDKEY[UI.view];return '#v='+UI.view+(k&&UI[k]!=null?'&id='+encodeURIComponent(UI[k]):'')}
-function readHash(){const m=location.hash.match(/^#v=([a-z]+)(?:&id=(.*))?$/);if(!m)return false;const v=m[1]==='sessao'?'revisoes':m[1];UI.view=v;if(IDKEY[v])UI[IDKEY[v]]=m[2]?decodeURIComponent(m[2]):null;return true}
+function readHash(){const m=location.hash.match(/^#v=([a-z]+)(?:&id=(.*))?$/);if(!m)return false;const rv=m[1]==='sessao'||m[1]==='revisoes',v=rv?'estudos':m[1];if(rv&&typeof Estudos!=='undefined')Estudos.aba('revisoes');UI.view=v;if(IDKEY[v])UI[IDKEY[v]]=m[2]?decodeURIComponent(m[2]):null;return true}
 let depth=0;
-function go(view,id,o){o=o||{};closeMenu();closeDialog();document.body.classList.remove('side-open');flushEditor();markPlace();
- const before=hashOf();UI.view=view;if(IDKEY[view]&&id!==undefined)UI[IDKEY[view]]=id;const h=hashOf();
+function go(view,id,o){o=o||{};if(view==='revisoes'){Estudos.aba('revisoes');view='estudos';id=null}closeMenu();closeDialog();document.body.classList.remove('side-open');flushEditor();markPlace();
+ const before=hashOf();UI.view=view;if(IDKEY[view]&&id!==undefined)UI[IDKEY[view]]=id;else if(view==='estudos')UI.estId=null;const h=hashOf();
  if(h!==before||o.force){if(o.replace)history.replaceState(null,'',location.pathname+location.search+h);else{history.pushState(null,'',location.pathname+location.search+h);depth++}}
  render();$('#main').scrollTop=0}
 window.addEventListener('popstate',()=>{if(document.querySelector('.ov:not(.bye)')||!$('#menu').hidden||document.body.classList.contains('side-open')){closeMenu();closeDialog();document.body.classList.remove('side-open');history.pushState(null,'',location.pathname+location.search+hashOf());return}
@@ -93,7 +93,7 @@ function openPage(id){if(/^livro:/.test(id))return Livros.open(String(id).slice(
  try{const k='ld-recent:'+(currentOwnerId||'guest'),l=[String(id),...JSON.parse(localStorage.getItem(k)||'[]').filter(x=>x!==String(id))].slice(0,14);localStorage.setItem(k,JSON.stringify(l))}catch(e){}
  go('pagina',id)}
 const NAVKEY=()=>LS_KEY+':nav:'+(currentOwnerId?'user-'+currentOwnerId:'guest');
-function persistNav(){try{localStorage.setItem(NAVKEY(),JSON.stringify({view:UI.view==='sessao'?'revisoes':UI.view,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme,baseId:UI.baseId}));savePlace()}catch(e){}}
+function persistNav(){try{localStorage.setItem(NAVKEY(),JSON.stringify({view:UI.view==='sessao'?'estudos':UI.view,pageId:UI.pageId,boardId:UI.boardId,theme:UI.theme,baseId:UI.baseId}));savePlace()}catch(e){}}
 /* Lugar exato: rolagem, mês do calendário, abas, buscas e filtros. A aba do navegador
    lembra o seu; ao reabrir o app vale o último, por até 12 horas. */
 const PLACE={},PKEYS=['bv','bq','bqo','tq','pq','psort','showDone','wk'];
@@ -140,7 +140,7 @@ function group(key,label,body,add,def){const open=OPEN.get('s:'+key,def!==false)
 /* ---------- barra lateral do jeito da pessoa ---------- */
 /* settings.side = {view, tree, hide}. Em tree cada nó é uma tela ('livros'), uma página ('p:id'), uma base ('b:id'), um grupo fixo ('g:pag') ou uma pasta {id,name,view,items} */
 const SVIEW=[['lista','Lista','list'],['quadros','Quadrados','board'],['blocos','Retângulos','panel']],SGRP={'g:fav':'Favoritas','g:pag':'Páginas','g:bas':'Bases'},SVIEWS=()=>Object.keys(NICON);
-const sideDef=()=>['inicio','caixa','calendario','tarefas','notas','foco','temas','noticias','email','livros','filmes','lugares','compras','alimentacao','gratidao','financas','cofre','revisoes','g:fav','g:pag','g:bas',{id:'mais',name:'Mais',items:['quadros','grafo','lixeira','config']}];
+const sideDef=()=>['inicio','caixa','calendario','tarefas','estudos','notas','foco','temas','noticias','email','livros','filmes','lugares','compras','alimentacao','gratidao','financas','cofre','g:fav','g:pag','g:bas',{id:'mais',name:'Mais',items:['quadros','grafo','lixeira','config']}];
 function sideOk(k){if(typeof k!=='string')return false;if(k.startsWith('p:')){const x=itemById(k.slice(2));return !!x&&!isDeleted(x)}if(k.startsWith('b:'))return !!baseById(k.slice(2));return !!SGRP[k]||SVIEWS().includes(k)}
 function sideTree(){const s=S.settings.side||{},seen=new Set(),one=k=>sideOk(k)&&!seen.has(k)&&!!seen.add(k),t=(Array.isArray(s.tree)?s.tree:sideDef()).map(n=>n&&n.id?Object.assign({},n,{items:(n.items||[]).filter(k=>!SGRP[k]&&one(k))}):one(n)?n:null).filter(Boolean);
  /* tela nova do app entra sozinha, antes dos grupos */
@@ -151,7 +151,7 @@ const sideName=k=>k.startsWith('p:')?itemById(k.slice(2)).title||'Sem título':k
 function sidePut(k,f){const t=sideTree().map(n=>n.id?Object.assign({},n,{items:n.items.filter(x=>x!==k)}):n).filter(n=>n!==k),d=f&&t.find(n=>n.id===f);if(d)d.items.push(k);else if(!/^[pb]:/.test(k)){const i=t.findIndex(n=>SGRP[n]||n.id);t.splice(i<0?t.length:i,0,k)}sideSet({tree:t})}
 function sideHtml(nav,grp){const s=S.settings.side||{},v=s.view||'lista',hid=new Set(s.hide||[]),
   item=k=>hid.has(k)?'':/^[pb]:/.test(k)?'<button class="si'+(k[0]==='p'&&UI.view==='pagina'&&same(UI.pageId,k.slice(2))||k[0]==='b'&&UI.view==='bases'&&same(UI.baseId,k.slice(2))?' on':'')+'" data-a="'+(k[0]==='p'?'page':'base')+'" data-id="'+esc(k.slice(2))+'" data-n="'+esc(k)+'" data-ctx="snav"><span class="pi">'+(k[0]==='p'?pageIcon(itemById(k.slice(2)).icon):icon('base'))+'</span><span class="trunc">'+esc(sideName(k))+'</span></button>':
-   nav(k,k==='caixa'?grp.caixa:k==='tarefas'?grp.tarefas:k==='revisoes'?grp.revisoes:0).replace('<button ','<button data-n="'+k+'" data-ctx="snav" title="'+esc(sideName(k))+'" ');
+   nav(k,k==='caixa'?grp.caixa:k==='tarefas'?grp.tarefas:k==='estudos'?grp.revisoes:0).replace('<button ','<button data-n="'+k+'" data-ctx="snav" title="'+esc(sideName(k))+'" ');
  return '<div class="sroot sv-'+v+'" data-box="">'+sideTree().map(n=>{if(!n.id)return SGRP[n]?hid.has(n)||!grp[n]?'':n==='g:pag'&&sideMini()?'<div class="sgroup" data-n="g:pag">'+nav('notas')+'</div>':grp[n].replace('<div class="sgroup"','<div class="sgroup" data-n="'+n+'"'):item(n);
   const open=OPEN.get('s:'+n.id,true),h=n.items.map(item).join('');return '<div class="sgroup sfold" data-n="f:'+esc(n.id)+'" data-drop="sfold:'+esc(n.id)+'"><div class="shead"><button data-a="side-flip" data-k="s:'+esc(n.id)+'" data-d="1" aria-expanded="'+open+'">'+icon('folder')+'<span class="trunc">'+esc(n.name)+'</span></button>'+ib('sfold-menu','dots','Opções da pasta','data-id="'+esc(n.id)+'"')+'</div>'+(open?'<div class="sbox sv-'+(n.view||v)+'" data-box="'+esc(n.id)+'">'+h+'</div>'+(h?'':'<p class="shint">Arraste itens para cá</p>'):'')+'</div>'}).join('')+'</div>'}
 function sideHide(v){document.body.classList.toggle('side-closed',v);try{localStorage.setItem('ld-side',v?'1':'')}catch(e){}renderTop()}
@@ -175,7 +175,7 @@ function sideSize(o){const b=document.body.classList;try{if(o&&o.w)localStorage.
 {const g=$('#sgrip');g.onpointerdown=e=>{if(e.button)return;e.preventDefault();const x0=e.clientX,w0=sideW();let on=false;g.setPointerCapture(e.pointerId);g.onpointermove=ev=>{if(!on&&Math.abs(ev.clientX-x0)<4)return;if(!on){on=true;document.body.classList.add('side-size')}ev.clientX<150?sideSize({mini:true}):sideSize({mini:false,w:Math.min(440,Math.max(190,ev.clientX))})};g.onpointerup=g.onpointercancel=()=>{g.onpointermove=g.onpointerup=g.onpointercancel=null;/* terminou em ícones: guarda a largura de antes, para o botão voltar a ela */if(on&&sideMini())sideSize({mini:true,w:w0});document.body.classList.remove('side-size')}};
  g.ondblclick=()=>sideSize({mini:false,w:SW0});g.onkeydown=e=>{const d=e.key==='ArrowRight'?20:e.key==='ArrowLeft'?-20:0;if(!d)return;e.preventDefault();if(sideMini()){if(d>0)sideSize({mini:false,w:190})}else if(sideW()+d<190)sideSize({mini:true});else sideSize({mini:false,w:sideW()+d})}}
 function renderSide(){const live=liveItems(),kids=new Map();live.forEach(i=>{if(i.parentId!=null&&itemById(i.parentId)&&!isDeleted(itemById(i.parentId))){const k=String(i.parentId);(kids.get(k)||kids.set(k,[]).get(k)).push(i)}});
- kids.forEach(l=>l.sort(byTitle));const cur=UI.view==='sessao'?'revisoes':UI.view,e0=new Set();
+ kids.forEach(l=>l.sort(byTitle));const cur=UI.view==='sessao'?'estudos':UI.view,e0=new Set();
  const nav=(v,cnt,k)=>'<button class="si'+(cur===v?' on':'')+'" data-a="nav" data-v="'+v+'">'+icon(NICON[v])+'<span class="trunc">'+(v==='grafo'?'Mapa':TITLES[v])+'</span>'+(cnt?'<span class="cnt">'+cnt+'</span>':'')+(k?'<kbd>'+k+'</kbd>':'')+'</button>';
  const roots=live.filter(i=>(i.baseId==null||i.baseId===''||!baseById(i.baseId))&&(i.parentId==null||!itemById(i.parentId)||isDeleted(itemById(i.parentId)))).sort(byTitle),fav=live.filter(i=>i.pinned).sort(byTitle),t0=todayStr();
  const late=liveTasks().filter(t=>t.status!=='completed'&&t.due&&String(t.due).slice(0,10)<=t0).length;
