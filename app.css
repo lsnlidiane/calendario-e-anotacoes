@@ -657,6 +657,7 @@ body.bsel-on #mobar{display:none}
 .shpr{display:flex;align-items:center;gap:10px;text-align:left;padding:5px;border-radius:10px}.shpr:hover{background:var(--bg)}.shpr>span:last-child{display:flex;flex-direction:column;min-width:0}.shpr b{font-weight:550;font-size:14px}.shpr small{font-size:12px;color:var(--tx2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 
 .shl svg{width:15px;height:15px}.shtp{display:flex;flex-wrap:wrap;gap:6px}
+.shjr{display:flex;flex-wrap:wrap;gap:0 6px}.shsf .lvv,.shsf #shcm,.shsf footer{display:none!important}.shsc{font-size:14px;line-height:1.4;margin:0 0 10px;color:var(--tx2)}.shscb{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:14px 0 4px}.shscb .btn{min-height:42px}.shscb [hidden],#scnw[hidden]{display:none}
 .shjt{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;margin:0 0 10px;border-radius:16px;font-size:13.5px;font-weight:550;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc)}.shjt.no{background:none;border:1px solid var(--bd);color:var(--tx2);font-weight:500}.shjt svg{width:16px;height:16px;flex:none}
 .shag{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 12px;margin:0 0 10px;border-radius:12px;background:var(--bg3)}.shag svg{width:17px;height:17px;flex:none}.shag span{font-weight:600;font-size:14px;text-transform:capitalize}.shag small{margin-left:auto;font-size:12px;color:var(--tx2)}
 
