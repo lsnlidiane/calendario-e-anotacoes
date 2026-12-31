@@ -15,7 +15,9 @@ let menuItems=[],menuOpts={};
 function closeMenu(swap){const m=$('#menu');if(!m||m.hidden)return;if(!swap){const g=m.cloneNode(true),t=m.scrollTop;g.removeAttribute('id');g.className='mgo'+(m.classList.contains('sheet')?' sheet':'');g.setAttribute('aria-hidden','true');g.inert=true;g.querySelectorAll('[id]').forEach(x=>x.removeAttribute('id'));m.after(g);g.scrollTop=t;setTimeout(()=>g.remove(),180)}m.hidden=true;m.className='';m.innerHTML='';m.removeAttribute('style');document.body.classList.remove('menu-sheet');const f=menuOpts.onClose;menuOpts={};if(f)f()}
 function menuHtml(items){menuItems=items.filter(Boolean);return menuItems.map((x,i)=>x==='-'?'<div class="ms"></div>':x.head?'<div class="mh">'+esc(x.head)+'</div>':x.html?x.html:
  '<button class="mi'+(x.dan?' dan':'')+(x.on?' on':'')+'" data-mi="'+i+'">'+(x.pi!==undefined?'<span class="pi">'+pageIcon(x.pi)+'</span>':x.dot?'<i class="dot" style="background:'+x.dot+'"></i>':x.icon?icon(x.icon):'')+'<span class="t trunc">'+(x.lh||esc(x.t))+(x.sub?'<small class="trunc">'+esc(x.sub)+'</small>':'')+'</span>'+(x.k?'<span class="k">'+esc(x.k)+'</span>':'')+(x.ck?icon('check','ckm'):'')+'</button>').join('')}
-function openMenu(at,items,opts){if(at&&at.getBoundingClientRect){const q=at.getBoundingClientRect(),z={left:q.left,right:q.right,top:q.top,bottom:q.bottom};at={getBoundingClientRect:()=>z}}closeMenu(true);opts=opts||{};menuOpts=opts;const m=$('#menu');
+/* aviso antigo não fica por cima do que acabou de abrir */
+const semAviso=()=>{const t=$('#toast');if(t)t.classList.remove('show')};
+function openMenu(at,items,opts){semAviso();if(at&&at.getBoundingClientRect){const q=at.getBoundingClientRect(),z={left:q.left,right:q.right,top:q.top,bottom:q.bottom};at={getBoundingClientRect:()=>z}}closeMenu(true);opts=opts||{};menuOpts=opts;const m=$('#menu');
  m.innerHTML=typeof items==='string'?items:menuHtml(items);m.hidden=false;
  if(isMob()&&opts.sheet!==false){m.className='sheet';document.body.classList.add('menu-sheet');if(opts.onOpen)opts.onOpen(m);return m}
  if(opts.w)m.style.width=opts.w+'px';if(opts.mw)m.style.maxWidth=opts.mw+'px';placeMenu(at,opts);if(opts.onOpen)opts.onOpen(m);
@@ -59,7 +61,7 @@ function openSelect(s){if(s.disabled||s===selShut&&Date.now()-selShutAt<300)retu
 /* ---------- janelas ---------- */
 let dlgOpts=null;
 function closeDialog(){const o=$('#modal-root .ov');if(!o||o.classList.contains('bye'))return;const f=dlgOpts&&dlgOpts.onClose;dlgOpts=null;o.classList.add('bye');setTimeout(()=>o.remove(),200);if(f)f()}
-function dialog(o){$('#modal-root').innerHTML='';closeMenu();dlgOpts=o;const foot=o.foot||[];
+function dialog(o){semAviso();$('#modal-root').innerHTML='';closeMenu();dlgOpts=o;const foot=o.foot||[];
  $('#modal-root').innerHTML='<div class="ov"><div class="dl'+(o.lg?' lg':'')+' '+(o.cls||'')+'" role="dialog" aria-modal="true" aria-label="'+esc(o.title||'')+'">'+
   (o.raw||'<header><h2>'+esc(o.title)+'</h2><button class="ib" data-a="dlg-close" aria-label="Fechar">'+icon('x')+'</button></header><div class="bd">'+o.body+'</div>'+
   (foot.length?'<footer>'+foot.map((b,i)=>'<button class="btn '+(b.cls||'')+(b.left?' l':'')+'" data-f="'+i+'">'+esc(b.t)+'</button>').join('')+'</footer>':''))+'</div></div>';
