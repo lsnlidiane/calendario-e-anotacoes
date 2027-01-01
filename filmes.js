@@ -12,7 +12,7 @@ const mine=x=>live().find(b=>x.tmdb&&b.tmdb?b.tmdb===x.tmdb&&b.kind===x.kind:x.i
 const KN=b=>b.kind==='serie'?'Série':'Filme';
 const HUE=['azul','verde','roxo','laranja','rosa','amarelo','vermelho','marrom'];
 function cover(b){let n=0;for(const c of String(b.title))n=n*31+c.charCodeAt(0)>>>0;const p=pastel(HUE[n%8]);return '<span class="lvc" style="background:'+p[1]+';color:'+p[0]+'"><span>'+esc(String(b.title||'').slice(0,60))+'</span>'+(b.cover?'<img src="'+esc(b.cover)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'')+'</span>'}
-const stars=(n,big)=>'<span class="lvs'+(big?' big':'')+'">'+[1,2,3,4,5].map(i=>big?'<button type="button" data-star="'+i+'" class="'+(i<=n?'on':'')+'" aria-label="Nota '+i+' de 5" aria-pressed="'+(i<=n)+'">'+icon('star')+'</button>':'<i class="'+(i<=n?'on':'')+'">'+icon('star')+'</i>').join('')+'</span>';
+const stars=(n,big)=>Nota.html(n,big);
 const eps=b=>b.seasons||{},total=b=>Object.values(eps(b)).reduce((a,n)=>a+n,0),seen=b=>{let n=+b.ep||0;Object.entries(eps(b)).forEach(([s,c])=>{if(+s<(+b.se||1))n+=c});return n},pct=b=>total(b)&&b.ep?Math.min(100,Math.round(seen(b)/total(b)*100)):0;
 const at=b=>b.ep?"Visto até T"+(b.se||1)+" E"+b.ep:'Ainda no começo';
 /* o próximo episódio; null quando acabou */
@@ -151,7 +151,7 @@ function goalHtml(b){const l=left(b);if(!l||!l.n)return '';const p=plan(b);
 async function pubFetch(id){const b=byId(id);if(!b||!(b.imdb||b.tmdb)||b.pub&&Date.now()-Date.parse(b.pub.at||0)<30*864e5)return;let r=null;try{r=await rateFm(b)}catch(e){}
  const y=byId(id);if(!y)return;put(id,{pub:Object.assign(r||{v:0},{at:NOW()})});if(r&&typeof PubR!=='undefined')PubR.set(fmKey(y),r);const w=document.getElementById('fmpub');if(w&&r&&typeof pubRateHtml==='function')w.innerHTML=pubRateHtml(r)}
 function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Título não encontrado.');
- let vs=0;setTimeout(()=>pubFetch(id),300);const html=()=>{const b=byId(id);return head(b,stars(b.rate||0,true))+'<div id="fmpub">'+(typeof pubRateHtml==='function'?pubRateHtml(b.pub):'')+'</div>'+btns(b.st)+
+ let vs=0;setTimeout(()=>pubFetch(id),300);const html=()=>{const b=byId(id);return head(b,stars(b.rate||0,true))+'<div id="fmpub">'+(typeof pubRateHtml==='function'?pubRateHtml(b.pub):'')+'</div>'+btns(b.st)+(b.st!=='quero'?'<button type="button" class="btn cpb" data-x="card">'+icon('image')+'Criar cartão para postar</button>':'')+
   (b.kind==='serie'&&(b.st==='vendo'||b.st==='parei')?'<div id="fmep">'+epHtml(b,vs)+'</div>':'')+(b.st!=='visto'?'<div id="fmgw">'+goalHtml(b)+'</div>':'')+extra(b)+
   (b.st!=='quero'?'<div class="f2">'+fd('Comecei','<input id="fm1" type="date" value="'+esc(b.start||'')+'">')+(b.st==='vendo'?'':fd(b.st==='visto'?'Terminei':'Parei','<input id="fm2" type="date" value="'+esc(b.end||'')+'">'))+'</div>':'')+
   themeField(b.tags)+fd('Suas anotações','<textarea id="fmn" placeholder="O que achou, cenas, ideias." style="min-height:100px">'+esc(b.notes||'')+'</textarea>')+about(b)+(b.cast?'<p class="small mut" style="margin-bottom:12px">Com '+esc(b.cast)+'</p>':'')+
@@ -159,7 +159,7 @@ function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Título
  const keep=ov=>{const b=byId(id),v=k=>ov.querySelector(k),o={};if(!b)return;const set=(k,x)=>{if((b[k]||null)!==(x||null))o[k]=x};
   if(v('#fmy'))set('by',v('#fmy').value.trim().slice(0,80));if(v('#fmo'))set('where',v('#fmo').value.trim().slice(0,80));if(v('#fml'))set('link',fixUrl(v('#fml').value).slice(0,2000));if(v('#fm1'))set('start',v('#fm1').value||null);if(v('#fmd'))set('due',v('#fmd').value||null);if(v('#fm2'))set('end',v('#fm2').value||null);if(v('#fmn')&&v('#fmn').value!==(b.notes||''))o.notes=v('#fmn').value.slice(0,20000);if(Object.keys(o).length)put(id,o)};
  const wire=ov=>{const bd=ov.querySelector('.bd'),draw=()=>{const y=bd.scrollTop;bd.innerHTML=html();bd.scrollTop=y;bind()},bind=()=>{
-   bd.querySelectorAll('[data-star]').forEach(e=>e.onclick=()=>{keep(ov);const n=+e.dataset.star;put(id,{rate:byId(id).rate===n?0:n});draw()});
+   Nota.liga(bd,()=>byId(id).rate||0,n=>{keep(ov);put(id,{rate:n})});const cp=bd.querySelector('[data-x=card]');if(cp)cp.onclick=()=>{keep(ov);cartao(id)};
    bd.querySelectorAll('[data-st]').forEach(e=>e.onclick=()=>{keep(ov);status(id,e.dataset.st);draw()});
    const gd=bd.querySelector('#fmd');if(gd)gd.onchange=()=>{keep(ov);const w=bd.querySelector('#fmgw');if(w){w.innerHTML=goalHtml(byId(id));bind()}};
    bd.querySelectorAll('#fm1,#fm2,#fmy,#fmo,#fml').forEach(e=>e.onchange=()=>{keep(ov);if(e.id==='fml')linkSoft(bd,byId(id).link)});
@@ -173,6 +173,7 @@ function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Título
    bd.querySelector('[data-x=edit]').onclick=()=>{keep(ov);form(byId(id))};
    const w=bd.querySelector('[data-x=new]');if(w)w.onclick=async()=>{keep(ov);w.disabled=true;const b=byId(id),x=await details({imdb:b.imdb,tmdb:b.tmdb,kind:b.kind}).catch(()=>null);if(!x||!x.seasons){w.disabled=false;return toast('O catálogo não respondeu agora.')}const more=Object.values(x.seasons).reduce((a,c)=>a+c,0)-total(byId(id));put(id,{seasons:x.seasons});if(ov.isConnected)draw();toast(more>0?more+(more>1?' episódios novos':' episódio novo'):'Nenhum episódio novo')}};bind()};
  let ov;return dialog({title:KN(b0),lg:true,cls:'lvdl',body:html(),onOpen:x=>{ov=x;wire(x)},onClose:()=>{keep(ov);setTimeout(()=>{if(UI.view==='filmes'||UI.view==='tema')render()},0)},foot:[{t:'Apagar',cls:'ghost dan',left:true,run:()=>{setTimeout(()=>trashIt('show',byId(id),'Título'),0)}},{t:'Pronto',cls:'pri'}]})}
+function cartao(id){const b=byId(id);Nota.cartao({title:b.title,meta:[KN(b),b.year,(b.genres||[])[0]].filter(Boolean).join(' · '),rate:b.rate,cover:b.cover,txt:b.post!=null?b.post:b.notes||''},t=>{const x=byId(id);if(x&&t!==(x.post!=null?x.post:String(x.notes||'').trim()))put(id,{post:t.slice(0,600)})},()=>sheet(id))}
 function form(b){const n=!b;b=b||{title:fl.q,kind:fl.kind||'filme'};dialog({title:n?'Adicionar à mão':'Editar dados',body:fd('Nome','<input id="ft" value="'+esc(b.title||'')+'">')+'<div class="f2">'+fd('Tipo','<select id="fk">'+opts([['filme','Filme'],['serie','Série']],b.kind)+'</select>')+fd('Ano','<input id="fy" type="number" inputmode="numeric" value="'+(b.year||'')+'">')+'</div>'+fd('Cartaz (opcional)','<input type="file" id="fc" accept="image/*">'),
  foot:[{t:'Cancelar'},{t:n?'Continuar':'Salvar',cls:'pri',run:ov=>{const v=k=>ov.querySelector(k).value.trim(),o={title:v('#ft').slice(0,200),kind:v('#fk'),year:yr(v('#fy'))},f=ov.querySelector('#fc').files[0];if(!o.title){toast('Falta o nome.');return false}
   const go=u=>{if(u)o.cover=u;setTimeout(()=>{if(n)pick(o);else{put(b.id,o);sheet(b.id)}},180)};if(f)shrink(f).then(go,()=>{toast('Não consegui abrir essa imagem.');go()});else go()}}]})}

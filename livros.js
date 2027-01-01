@@ -14,7 +14,7 @@ function pubRateHtml(r){if(!r||!(+r.v>0))return '';const hid=!!S.settings.hidePu
 Object.assign(A,{'pub-show':el=>{const w=el.closest('.pubw');if(w)w.classList.remove('h')},'pub-hide':el=>{S.settings.hidePubRate=true;S.settings.updatedAt=NOW();save();document.querySelectorAll('.pubs').forEach(x=>x.remove());document.querySelectorAll('.pubw').forEach(w=>{w.classList.add('h');const a=w.querySelector('[data-a="pub-always"]');if(!a){const x=w.querySelector('.pubx');if(x)x.insertAdjacentHTML('beforebegin','<button type="button" class="pubx" data-a="pub-always">Mostrar sempre</button>')}})},'pub-always':el=>{S.settings.hidePubRate=false;S.settings.updatedAt=NOW();save();setTimeout(renderMain,10);document.querySelectorAll('.pubw').forEach(w=>{w.classList.remove('h');const a=w.querySelector('[data-a="pub-always"]');if(a)a.remove()})}});
 const Livros=(()=>{
 Object.assign(ICON_PATHS,{headphones:'M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3',tablet:'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'});
-const V='20261231-novidades';
+const V='20261231-cartao';
 const ST={quero:'Quero ler',lendo:'Lendo',lido:'Lidos',abandonei:'Abandonei'},ONE={quero:'Quero ler',lendo:'Estou lendo',lido:'Já li',abandonei:'Abandonei'},SI={quero:'heart',lendo:'book',lido:'check',abandonei:'x'};
 const fl={st:'',q:'',res:[],busy:false,down:false,done:'',seq:0,t:0};
 const live=()=>(S.books||[]).filter(b=>!isDeleted(b)),byId=id=>(S.books||[]).find(b=>same(b.id,id));
@@ -46,7 +46,7 @@ function pagerBind(root){root.querySelectorAll('.lvpgr').forEach(g=>{const inp=r
  g.querySelectorAll('[data-n]').forEach(b=>b.onclick=()=>{set(val()+ +b.dataset.n);flip()});
  let x0=null;bk.onpointerdown=e=>{x0=e.clientX;try{bk.setPointerCapture(e.pointerId)}catch(x){}};bk.onpointerup=e=>{if(x0==null)return;const dx=Math.abs(e.clientX-x0);x0=null;set(val()+stp*(dx>50?Math.min(20,Math.round(dx/35)):1));flip()};bk.onpointercancel=()=>{x0=null};bk.onclick=e=>{if(e.detail===0){set(val()+stp);flip()}}})}
 const pct=b=>b.pages&&b.page?Math.min(100,Math.round(b.page/b.pages*100)):0;
-const stars=(n,big)=>'<span class="lvs'+(big?' big':'')+'">'+[1,2,3,4,5].map(i=>big?'<button type="button" data-star="'+i+'" class="'+(i<=n?'on':'')+'" aria-label="Nota '+i+' de 5" aria-pressed="'+(i<=n)+'">'+icon('star')+'</button>':'<i class="'+(i<=n?'on':'')+'">'+icon('star')+'</i>').join('')+'</span>';
+const stars=(n,big)=>Nota.html(n,big);
 const order={lendo:(a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)),quero:(a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)),lido:(a,b)=>String(b.end||'').localeCompare(String(a.end||''))||String(b.createdAt).localeCompare(String(a.createdAt))};
 const list=st=>live().filter(b=>b.st===st).sort(order[st]||order.quero);
 const tile=b=>'<button class="lvt" data-a="book" data-id="'+esc(b.id)+'">'+cover(b)+'<b class="trunc">'+esc(b.title)+'</b><small class="trunc">'+bkBadge(b)+esc(who(b)||' ')+'</small>'+(b.rate?stars(b.rate):'')+'</button>';
@@ -241,7 +241,7 @@ function sheet(id){const b0=byId(id);if(!b0||isDeleted(b0))return toast('Livro n
   if(v('#lp')){set('page',int(v('#lp')));set('pages',int(v('#lt')))}if(v('#lk'))set('link',fixUrl(v('#lk').value).slice(0,2000));if(v('#ls'))set('start',v('#ls').value||null);if(v('#le'))set('end',v('#le').value||null);if(v('#ldu'))set('due',v('#ldu').value||null);if(v('#lap')&&v('#lap').value.trim())set('app',v('#lap').value.trim().slice(0,40));
   if(isAud(b)&&(v('#lad')||v('#lam'))){const mins=v('#lad')?parseHM(v('#lad').value):b.mins||null,min=v('#lam')?parseHM(v('#lam').value):b.min==null?null:b.min;if(mins!==(b.mins||null)||min!==(b.min==null?null:b.min)){const a=audSet(b,min,mins);Object.keys(a).forEach(k=>{if(b[k]!==a[k])o[k]=a[k]})}}if(v('#ln')&&v('#ln').value!==(b.notes||''))o.notes=v('#ln').value.slice(0,20000);if(Object.keys(o).length)put(id,setPage(b,o))};
  const wire=ov=>{const bd=ov.querySelector('.bd'),draw=()=>{const y=bd.scrollTop;bd.innerHTML=html();bd.scrollTop=y;bind()},bind=()=>{
-   bd.querySelectorAll('[data-star]').forEach(e=>e.onclick=()=>{keep(ov);const n=+e.dataset.star;put(id,{rate:byId(id).rate===n?0:n});draw()});
+   Nota.liga(bd,()=>byId(id).rate||0,n=>{keep(ov);put(id,{rate:n})});
    bd.querySelectorAll('[data-st]').forEach(e=>e.onclick=()=>{keep(ov);status(id,e.dataset.st);draw()});
    bd.querySelector('[data-x=goal]').onclick=e=>{keep(ov);const b=byId(id);openMenu(e.currentTarget,[{head:'Colocar na meta de'},...gYears().map(n=>({t:String(n),icon:'target',ck:+b.goal===n,run:()=>{setGoal(id,n);draw();toast('Na meta de '+n)}})),...(b.goal?['-',{t:'Tirar da meta',icon:'x',dan:true,run:()=>{setGoal(id,null);draw();toast('Saiu da meta')}}]:[])])};
    bd.querySelectorAll('[data-kd]').forEach(e=>e.onclick=()=>{keep(ov);const b=byId(id),au=e.dataset.kd==='audio';if(au===isAud(b))return;put(id,au?{fmt:'audio',app:''}:Object.assign({fmt:'',app:''},b.pagesEq?{pages:null,pagesEq:false,page:null}:{}));draw()});
