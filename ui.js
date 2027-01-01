@@ -89,7 +89,7 @@ function go(view,id,o){o=o||{};if(view==='revisoes'){Estudos.aba('revisoes');vie
  const before=hashOf();UI.view=view;if(IDKEY[view]&&id!==undefined)UI[IDKEY[view]]=id;else if(view==='estudos')UI.estId=null;const h=hashOf();
  if(h!==before||o.force){if(o.replace)history.replaceState(null,'',location.pathname+location.search+h);else{history.pushState(null,'',location.pathname+location.search+h);depth++}}
  render();$('#main').scrollTop=0}
-window.addEventListener('popstate',()=>{if(document.querySelector('.ov:not(.bye)')||!$('#menu').hidden||document.body.classList.contains('side-open')){closeMenu();closeDialog();document.body.classList.remove('side-open');history.pushState(null,'',location.pathname+location.search+hashOf());return}
+window.addEventListener('popstate',()=>{const ft=document.querySelector('.fmft');if(ft){ft.fecha();history.pushState(null,'',location.pathname+location.search+hashOf());return}if(document.querySelector('.ov:not(.bye)')||!$('#menu').hidden||document.body.classList.contains('side-open')){closeMenu();closeDialog();document.body.classList.remove('side-open');history.pushState(null,'',location.pathname+location.search+hashOf());return}
  depth=Math.max(0,depth-1);flushEditor();if(readHash()){render();toPlace()}});
 function openPage(id){if(/^livro:/.test(id))return Livros.open(String(id).slice(6));if(/^filme:/.test(id))return Filmes.open(String(id).slice(6));const it=itemById(id);if(!it)return toast('Página não encontrada.');if(isDeleted(it))return toast('Esta página está na lixeira.');
  try{const k='ld-recent:'+(currentOwnerId||'guest'),l=[String(id),...JSON.parse(localStorage.getItem(k)||'[]').filter(x=>x!==String(id))].slice(0,14);localStorage.setItem(k,JSON.stringify(l))}catch(e){}
