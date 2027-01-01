@@ -47,6 +47,15 @@ export function priv(ip) {
 }
 export const isFeed = (s) => /<(rss|feed|rdf:RDF)[\s>]/i.test(s.slice(0, 3000));
 
+/** Data da matéria. Alguns sites escrevem em português ("qua, 23 dez 2026 16:26:39 -0300"). Sem data confiável devolve null, nunca "agora". */
+const MES = { jan: "Jan", fev: "Feb", feb: "Feb", mar: "Mar", abr: "Apr", apr: "Apr", mai: "May", may: "May", jun: "Jun", jul: "Jul", ago: "Aug", aug: "Aug", set: "Sep", sep: "Sep", out: "Oct", oct: "Oct", nov: "Nov", dez: "Dec", dec: "Dec" };
+export function quando(s, now = Date.now()) {
+  s = String(s || "").trim(); if (!s) return null;
+  const m = /(\d{1,2})(?:\s+de\s+|[\s-]+)(\p{L}{3})\p{L}*\.?(?:\s+de\s+|[\s,-]+)(\d{4})(.*)$/iu.exec(s), me = m && MES[m[2].toLowerCase()];
+  let d = me ? Date.parse(m[1] + " " + me + " " + m[3] + m[4].replace(/\bBRT\b/, "-0300")) : NaN; if (!Number.isFinite(d)) d = Date.parse(s);
+  if (!Number.isFinite(d) || d <= 0 || d > now + 6e5) return null; return Math.min(d, now);
+}
+
 export function parse(s, url, max = 40) {
   const atom = !/<(rss|rdf:RDF)[\s>]/i.test(s.slice(0, 3000)), re = atom ? /<entry[\s>][\s\S]*?<\/entry>/gi : /<item[\s>][\s\S]*?<\/item>/gi, top = s.split(atom ? /<entry[\s>]/i : /<item[\s>]/i)[0];
   const link = (x) => { const ls = x.match(/<(?:atom:)?link\b[^>]*>/gi) || [], l = ls.find((t) => attr(t, "href") && (!attr(t, "rel") || attr(t, "rel") === "alternate")); return l ? attr(l, "href") : text(tag(x, "link")); };
@@ -55,8 +64,8 @@ export function parse(s, url, max = 40) {
     const html = tag(x, "content:encoded") || tag(x, "content") || "", sum = tag(x, "description") || tag(x, "summary") || tag(x, "media:description") || html, gid = text(tag(x, "guid") || tag(x, "id"));
     const href = (link(x) ? abs(link(x), url) : "") || (/^https?:/i.test(gid) ? abs(gid, url) : ""), md = (x.match(/<(?:media:content|media:thumbnail|enclosure|itunes:image)\b[^>]*>/gi) || []).find((t) => !/^(audio|video)/i.test(attr(t, "type")) && attr(t, "medium") !== "video" && (attr(t, "url") || attr(t, "href")));
     const im = (cdata(html) + cdata(sum)).match(/<img\b[^>]*>/gi) || [], pic = md ? attr(md, "url") || attr(md, "href") : (im.map((t) => attr(t, "src") || attr(t, "data-src")).find((u) => u && !/^data:|pixel|feedburner|\/1x1|gravatar|emoji/i.test(u)) || "");
-    const d = Date.parse(text(tag(x, "pubDate") || tag(x, "published") || tag(x, "dc:date") || tag(x, "updated")));
-    return { id: (gid || href).slice(0, 300), title: text(tag(x, "title")).slice(0, 240), link: href, date: Number.isFinite(d) ? Math.min(d, Date.now()) : null, img: (pic ? abs(pic, url) : "").replace(/^http:/, "https:"), text: text(sum).slice(0, 280), by: text(tag(x, "source") || tag(x, "dc:creator") || tag(tag(x, "author"), "name")).slice(0, 80), from: attr((x.match(/<source\b[^>]*>/i) || [""])[0], "url").replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 80) };
+    const d = quando(text(tag(x, "pubDate") || tag(x, "published") || tag(x, "dc:date") || tag(x, "updated")));
+    return { id: (gid || href).slice(0, 300), title: text(tag(x, "title")).slice(0, 240), link: href, date: d, img: (pic ? abs(pic, url) : "").replace(/^http:/, "https:"), text: text(sum).slice(0, 280), by: text(tag(x, "source") || tag(x, "dc:creator") || tag(tag(x, "author"), "name")).slice(0, 80), from: attr((x.match(/<source\b[^>]*>/i) || [""])[0], "url").replace(/^https?:\/\/(www\.)?/, "").split("/")[0].slice(0, 80) };
   }).filter((i) => i.link && i.title).map((i) => {
     // No Google Notícias o título traz " - Veículo" no fim e o resumo só repete o título.
     if (!/^https:\/\/news\.google\.com\//.test(url)) return i;
