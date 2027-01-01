@@ -13,7 +13,7 @@
 <meta property="og:title" content="LiDesigner">
 <meta property="og:description" content="Anotações, calendário, tarefas, finanças, bases e revisões em um só lugar.">
 <meta property="og:type" content="website">
-<link rel="manifest" href="manifest.webmanifest?v=20270101-acougue">
+<link rel="manifest" href="manifest.webmanifest?v=20270101-precoali">
 <link rel="icon" type="image/png" sizes="64x64" href="brand/favicon-64.png">
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="brand/apple-touch.png">
@@ -26,7 +26,7 @@
    publicação, junto com sw.js e cloud.js. */
 (function(){try{
  if(!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;
- var c0=navigator.serviceWorker.controller,had=!!c0,guard=false,V='v=20270101-acougue',tem=function(c){return !!c&&c.scriptURL.indexOf(V)>0};
+ var c0=navigator.serviceWorker.controller,had=!!c0,guard=false,V='v=20270101-precoali',tem=function(c){return !!c&&c.scriptURL.indexOf(V)>0};
  /* A mesma URL pode trazer conteúdo novo (o app ficou aberto e saiu versão). Só não recarrega
     quando foi esta página, já nova, que trocou o ajudante antigo pelo dela. */
  window.__swNovo=function(){
@@ -40,13 +40,13 @@
   })();
  };
  navigator.serviceWorker.addEventListener('controllerchange',window.__swNovo);
- navigator.serviceWorker.register('sw.js?v=20270101-acougue',{updateViaCache:'none'})
+ navigator.serviceWorker.register('sw.js?v=20270101-precoali',{updateViaCache:'none'})
   .then(function(reg){if(reg&&reg.update)return reg.update()}).catch(function(){});
 }catch(e){}})();
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="app.css?v=20270101-acougue">
+<link rel="stylesheet" href="app.css?v=20270101-precoali">
 </head>
 <body>
 <div id="app">
@@ -57,35 +57,36 @@
 <div id="mscrim"></div><div id="menu" hidden></div>
 <div id="modal-root"></div><div id="sheet-root"></div>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="config.js?v=20270101-acougue"></script>
-<script src="core.js?v=20270101-acougue"></script>
-<script src="ui.js?v=20270101-acougue"></script>
-<script src="editor.js?v=20270101-acougue"></script>
-<script src="views.js?v=20270101-acougue"></script>
-<script src="anexos.js?v=20270101-acougue"></script>
-<script src="liga.js?v=20270101-acougue"></script>
-<script src="fin.js?v=20270101-acougue"></script>
-<script src="cofre.js?v=20270101-acougue"></script>
-<script src="news.js?v=20270101-acougue"></script>
-<script src="email.js?v=20270101-acougue"></script>
-<script src="drive.js?v=20270101-acougue"></script>
-<script src="livros.js?v=20270101-acougue"></script>
-<script src="nota.js?v=20270101-acougue"></script>
-<script src="filmes.js?v=20270101-acougue"></script>
-<script src="frutas.js?v=20270101-acougue"></script>
-<script src="compras.js?v=20270101-acougue"></script>
-<script src="juntas.js?v=20270101-acougue"></script>
-<script src="estudos.js?v=20270101-acougue"></script>
-<script src="metas.js?v=20270101-acougue"></script>
-<script src="dia.js?v=20270101-acougue"></script>
-<script src="alimentacao.js?v=20270101-acougue"></script>
-<script src="gratidao.js?v=20270101-acougue"></script>
-<script src="indicar.js?v=20270101-acougue"></script>
-<script src="lugares.js?v=20270101-acougue"></script>
-<script src="mapa.js?v=20270101-acougue"></script>
-<script src="gatinha.js?v=20270101-acougue"></script>
-<script src="foco.js?v=20270101-acougue"></script>
-<script src="tempo.js?v=20270101-acougue"></script>
+<script src="config.js?v=20270101-precoali"></script>
+<script src="core.js?v=20270101-precoali"></script>
+<script src="ui.js?v=20270101-precoali"></script>
+<script src="tamanho.js?v=20270101-precoali"></script>
+<script src="editor.js?v=20270101-precoali"></script>
+<script src="views.js?v=20270101-precoali"></script>
+<script src="anexos.js?v=20270101-precoali"></script>
+<script src="liga.js?v=20270101-precoali"></script>
+<script src="fin.js?v=20270101-precoali"></script>
+<script src="cofre.js?v=20270101-precoali"></script>
+<script src="news.js?v=20270101-precoali"></script>
+<script src="email.js?v=20270101-precoali"></script>
+<script src="drive.js?v=20270101-precoali"></script>
+<script src="livros.js?v=20270101-precoali"></script>
+<script src="nota.js?v=20270101-precoali"></script>
+<script src="filmes.js?v=20270101-precoali"></script>
+<script src="frutas.js?v=20270101-precoali"></script>
+<script src="compras.js?v=20270101-precoali"></script>
+<script src="juntas.js?v=20270101-precoali"></script>
+<script src="estudos.js?v=20270101-precoali"></script>
+<script src="metas.js?v=20270101-precoali"></script>
+<script src="dia.js?v=20270101-precoali"></script>
+<script src="alimentacao.js?v=20270101-precoali"></script>
+<script src="gratidao.js?v=20270101-precoali"></script>
+<script src="indicar.js?v=20270101-precoali"></script>
+<script src="lugares.js?v=20270101-precoali"></script>
+<script src="mapa.js?v=20270101-precoali"></script>
+<script src="gatinha.js?v=20270101-precoali"></script>
+<script src="foco.js?v=20270101-precoali"></script>
+<script src="tempo.js?v=20270101-precoali"></script>
 <script>
 /* Início do app */
 (function(){
@@ -107,7 +108,7 @@
   if(ok||++n>8)history.replaceState(null,'',location.pathname+hashOf());else setTimeout(tryOpen,1000)})();
 })();
 </script>
-<script src="nativo.js?v=20270101-acougue"></script>
-<script src="cloud.js?v=20270101-acougue"></script>
+<script src="nativo.js?v=20270101-precoali"></script>
+<script src="cloud.js?v=20270101-precoali"></script>
 </body>
 </html>

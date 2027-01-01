@@ -2866,7 +2866,7 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  var SW_VERSION = '20270101-acougue'; /* subir junto com sw.js a cada publicação */
+  var SW_VERSION = '20270101-precoali'; /* subir junto com sw.js a cada publicação */
   /* a troca de versão (recarregar a tela) mora no index.html: window.__swNovo */
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);
@@ -3023,11 +3023,11 @@
   function pushUiHtml() {
     if (window.LiNativo) {
       var i = window.LiNativo.info || {}, bt = 'width:100%;padding:11px;margin-top:8px;border-radius:7px;cursor:pointer;';
-      return '<p id="push-status" style="font-size:13px;margin:14px 0 0">' + (i.ok ? 'As ligações estão prontas neste celular.' : 'Falta liberar: ' + esc(i.f || 'permissões') + '.') + '</p>' +
+      return '<p id="push-status" style="font-size:calc(13px*var(--fz,1));margin:14px 0 0">' + (i.ok ? 'As ligações estão prontas neste celular.' : 'Falta liberar: ' + esc(i.f || 'permissões') + '.') + '</p>' +
         (i.ok ? '' : '<button data-push-action="perms" style="' + bt + 'border:0;background:var(--acc,#37352f);color:#fff">Liberar permissões</button>') +
-        (i.v < 3 ? '<button data-push-action="atualizar" style="' + bt + 'border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit">Atualizar o aplicativo</button><p style="color:var(--mut,#777);font-size:12px">A versão nova também liga na hora dos eventos.</p>' : '') +
+        (i.v < 3 ? '<button data-push-action="atualizar" style="' + bt + 'border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit">Atualizar o aplicativo</button><p style="color:var(--mut,#777);font-size:calc(12px*var(--fz,1))">A versão nova também liga na hora dos eventos.</p>' : '') +
         '<button data-push-action="ligar" style="' + bt + 'border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit">Testar ligação</button>' +
-        '<p style="color:var(--mut,#777);font-size:12px">Depois de tocar em testar, bloqueie a tela: a ligação chega em 10 segundos.</p>';
+        '<p style="color:var(--mut,#777);font-size:calc(12px*var(--fz,1))">Depois de tocar em testar, bloqueie a tela: a ligação chega em 10 segundos.</p>';
     }
     var canToggle = pushSupported() && !!CFG.VAPID_PUBLIC_KEY && !!user &&
       notifState.permission !== 'denied';
@@ -3037,11 +3037,11 @@
         ? '<button id="push-disable" data-push-action="disable" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Desativar notificações neste aparelho</button>'
         : '<button id="push-enable" data-push-action="enable" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Ativar notificações neste aparelho</button>';
     }
-    return '<p id="push-status" style="font-size:13px;margin:14px 0 0">' + esc(pushStatusText()) + '</p>' + btn +
+    return '<p id="push-status" style="font-size:calc(13px*var(--fz,1));margin:14px 0 0">' + esc(pushStatusText()) + '</p>' + btn +
       (pushSupported()
         ? '<button id="push-test" data-push-action="test" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Testar notificação</button>'
         : '') +
-      '<p style="color:var(--mut,#777);font-size:12px">Chegam os lembretes que você coloca nas tarefas e eventos, mesmo com o app fechado.</p>';
+      '<p style="color:var(--mut,#777);font-size:calc(12px*var(--fz,1))">Chegam os lembretes que você coloca nas tarefas e eventos, mesmo com o app fechado.</p>';
   }
   function renderPushUi() {
     var panel = document.getElementById('push-panel-slot');
@@ -3146,7 +3146,7 @@
     card.style.cssText = 'background:var(--bg,#fff);color:var(--tx,#37352f);border:1px solid var(--bd,#e9e9e7);border-radius:10px;box-shadow:0 16px 44px rgba(15,15,15,.18);max-width:400px;width:100%;padding:22px;font:14px/1.55 "Helvetica Neue",Helvetica,Arial,sans-serif;animation:cloudIn .21s cubic-bezier(.22,.61,.36,1) both';
     var html = '<div style="display:flex;align-items:center;gap:8px;margin-bottom:14px"><span aria-hidden="true" style="width:21px;height:28px;display:inline-block;color:currentColor"><svg viewBox="575 444 782 1043" aria-hidden="true" style="height:100%;width:auto;display:block"><path fill="#A6A9AD" d="M632 444H1075L1357 726V1258H804V616Z"/><path fill="currentColor" d="M575 502L747 674V1315H1279L1107 1487H575Z"/></svg></span><span role="img" aria-label="LiDesigner" style="display:inline-block;width:104px;height:24px;background:currentColor;-webkit-mask:url(brand/nome.svg) left center/contain no-repeat;mask:url(brand/nome.svg) left center/contain no-repeat"></span></div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center"><strong>Conta e sincronização</strong>' +
-      '<button id="cloud-close" style="background:none;border:0;font-size:18px;cursor:pointer;color:inherit">×</button></div>';
+      '<button id="cloud-close" style="background:none;border:0;font-size:calc(18px*var(--fz,1));cursor:pointer;color:inherit">×</button></div>';
     if (!hasSupabase && !hasGoogle) {
       html += '<p>Você está no <strong>modo local</strong>: tudo fica salvo neste navegador.</p>' +
         '<p>Para sincronizar entre aparelhos e gerar links de leitura, configure o Supabase gratuito; ' +
@@ -3156,30 +3156,30 @@
         html += activeOwnerId ? '<p><strong>Reconectando à sua conta…</strong> Pode continuar usando: o que você fizer fica guardado neste aparelho e sobe sozinho quando a internet voltar.</p>' +
           '<button id="cloud-google-login" style="width:100%;padding:9px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Entrar com Google de novo</button>' : '<p>Você está <strong>sem conta</strong>, no modo local deste navegador — separado das contas. Entre para ver só os seus dados e sincronizar entre aparelhos.</p>' +
           '<button id="cloud-google-login" style="width:100%;padding:11px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer;font-weight:600">Entrar com Google</button>' +
-          '<p style="color:var(--mut,#777);font-size:12px;margin:6px 0 0">Uma conta só: já inclui Google Agenda e Tarefas, sem conectar de novo depois.</p>' +
+          '<p style="color:var(--mut,#777);font-size:calc(12px*var(--fz,1));margin:6px 0 0">Uma conta só: já inclui Google Agenda e Tarefas, sem conectar de novo depois.</p>' +
           '';
       }
       if (user) html += '<p>Conectado como <strong>' + esc(user.email || '') + '</strong>.</p>' +
         '<button id="cloud-sync" style="width:100%;padding:9px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Sincronizar agora</button>' +
         '<button id="cloud-logout" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Sair / trocar de conta</button>';
       if (hasGoogle && (user || !hasSupabase)) {
-        html += '<p id="cloud-google-status" style="font-size:13px;margin:14px 0 0">' + esc(googleStatusText()) + '</p>';
+        html += '<p id="cloud-google-status" style="font-size:calc(13px*var(--fz,1));margin:14px 0 0">' + esc(googleStatusText()) + '</p>';
         /* Sem botão separado de Agenda no uso normal: o login com Google
            já conecta tudo e sincroniza sozinho. Reserva discreta só se o
            Google revogar/exigir nova confirmação. */
         if (serverSync.available && !serverSync.connected) {
           html += '<button id="cloud-server-connect" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:0;background:var(--acc,#37352f);color:#fff;cursor:pointer">Ativar sincronização automática</button>' +
-            '<p style="color:var(--mut,#777);font-size:12px;margin:6px 0 0">Uma confirmação só. Depois o servidor sincroniza sozinho, sem ficar pedindo login.</p>';
+            '<p style="color:var(--mut,#777);font-size:calc(12px*var(--fz,1));margin:6px 0 0">Uma confirmação só. Depois o servidor sincroniza sozinho, sem ficar pedindo login.</p>';
         } else if (serverSync.connected) {
           html += '<button id="cloud-server-disconnect" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">Desativar sincronização no servidor</button>';
         }
         var googleReserve = !serverSync.connected && !googleToken && (googleScopeBlocked || googleNeedsReconnect || !userIsGoogle);
         if (googleReserve) html += '<button id="cloud-google" style="width:100%;padding:9px;margin-top:8px;border-radius:7px;border:1px solid var(--bd2,#d9d9d6);background:transparent;color:inherit;cursor:pointer">' +
           (userIsGoogle ? 'Entrar com Google de novo' : 'Autorizar Agenda e Tarefas') + '</button>';
-        html += '<p style="color:var(--mut,#777);font-size:12px">Eventos levam lembretes e recorrência para o Google Agenda. Tarefas do Google não têm lembrete próprio; os lembretes delas ficam no app.</p>';
+        html += '<p style="color:var(--mut,#777);font-size:calc(12px*var(--fz,1))">Eventos levam lembretes e recorrência para o Google Agenda. Tarefas do Google não têm lembrete próprio; os lembretes delas ficam no app.</p>';
       }
       html += '<div id="push-panel-slot"></div>';
-      html += '<p id="cloud-status" role="status" aria-live="polite" style="color:var(--tx,#37352f);font-size:13px;font-weight:600;margin-top:12px"></p>';
+      html += '<p id="cloud-status" role="status" aria-live="polite" style="color:var(--tx,#37352f);font-size:calc(13px*var(--fz,1));font-weight:600;margin-top:12px"></p>';
     }
     card.innerHTML = html; wrap.appendChild(card); document.body.appendChild(wrap);
     statusEl = card.querySelector('#cloud-status');
