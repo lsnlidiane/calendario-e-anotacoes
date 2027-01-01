@@ -8,9 +8,9 @@
    a versão velha. O cache do SW é só reserva offline. */
 'use strict';
 
-var VERSION = '20270101-sugerido';
+var VERSION = '20270101-frutas';
 var CACHE = 'lidesigner-shell-' + VERSION;
-var SHELL = ['./', './index.html', './brand/marca.svg', './brand/nome.svg', './icon.svg', './app.css', './core.js', './ui.js', './editor.js', './views.js', './anexos.js', './liga.js', './fin.js', './cofre.js', './news.js', './email.js', './compras.js', './juntas.js', './estudos.js', './metas.js', './dia.js', './nota.js', './alimentacao.js', './alimentos.js', './gratidao.js', './indicar.js', './lugares.js', './caveat.woff2', './drive.js', './livros.js', './filmes.js', './mapa.js', './gatinha.js', './foco.js', './tempo.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg', './ronronado.mp3', './gato-comer.mp3', './gato-comer2.mp3', './gato-beber.mp3', './gato-brincar.mp3', './gato-brincar2.mp3'];
+var SHELL = ['./', './index.html', './brand/marca.svg', './brand/nome.svg', './icon.svg', './app.css', './core.js', './ui.js', './editor.js', './views.js', './anexos.js', './liga.js', './fin.js', './cofre.js', './news.js', './email.js', './compras.js', './juntas.js', './estudos.js', './metas.js', './dia.js', './nota.js', './frutas.js', './alimentacao.js', './alimentos.js', './gratidao.js', './indicar.js', './lugares.js', './caveat.woff2', './drive.js', './livros.js', './filmes.js', './mapa.js', './gatinha.js', './foco.js', './tempo.js', './catalogo.js', './nativo.js', './cloud.js', './supabase.js', './config.js', './manifest.webmanifest', './icon.svg', './ronronado.mp3', './gato-comer.mp3', './gato-comer2.mp3', './gato-beber.mp3', './gato-brincar.mp3', './gato-brincar2.mp3'];
 
 function freshFetch(req) {
   /* no-store: ignora o cache HTTP (max-age do GitHub Pages) e busca novo. */
