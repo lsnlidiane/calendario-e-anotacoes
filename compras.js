@@ -392,7 +392,7 @@ function del(id){const r=byId(id);if(!r)return;r.deletedAt=NOW();touch(r);save()
 async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image();i.src=u;await i.decode();const s=Math.min(i.naturalWidth,i.naturalHeight),c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(i,(i.naturalWidth-s)/2,(i.naturalHeight-s)/2,s,s,0,0,96,96);return c.toDataURL('image/jpeg',.72)}finally{URL.revokeObjectURL(u)}}
 Object.assign(A,{
  'shp-mes':(el,e,d)=>{const k=addM(putM(),+d.n);if(k>addM(nowM(),12))return;fl.m=k===nowM()?null:k;render()},
- 'shp-meses':el=>{const L=cur(),R=rows(L.id),now=nowM(),ms=[...new Set(R.map(mOf).concat([now,selM()],[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>addM(now,n))))].filter(k=>k!=='all').sort(),go1=k=>()=>{fl.m=k===now?null:k;render()},
+ 'shp-meses':el=>{const L=cur(),R=rows(L.id),now=nowM(),ms=[...new Set(R.map(mOf).concat([now,selM()],[1,2,3,4,5,6].map(n=>addM(now,n))))].filter(k=>k!=='all').sort(),go1=k=>()=>{fl.m=k===now?null:k;render()},
   it=k=>{const l=R.filter(r=>mOf(r)===k),t=l.reduce((a,r)=>a+tot(r),0);return{t:mTxt(k),sub:l.length?l.length+(l.length===1?' item':' itens')+(t?' · '+money(t):''):'',icon:'calendar',ck:selM()===k,run:go1(k)}},ant=ms.filter(k=>k<now).reverse();
   openMenu(el,[it(now),{head:'Próximos meses'},...ms.filter(k=>k>now).map(it),ant.length&&{head:'Meses anteriores'},...ant.map(it),'-',{t:'Todos os meses',icon:'list',ck:selM()==='all',run:go1('all')}].filter(Boolean))},
  'shp-traz':()=>{const L=cur(),p=late(L),was=p.map(r=>[r.id,r.m]);p.forEach(r=>{r.m=nowM();touch(r)});save();render();toast(p.length===1?'Item trazido':p.length+' itens trazidos',()=>{was.forEach(([i,m])=>{const r=byId(i);if(m)r.m=m;else delete r.m;touch(r)});save();render()})},
